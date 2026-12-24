@@ -34,7 +34,9 @@ pub const TULLE: u64 = 42
 pub const TULLE_REFLECT: u64 = 43
 pub const BEAD: u64 = 44
 pub const TRACER: u64 = 45
-pub const SLOTS: u64 = 51
+pub const SLOTS: u64 = 72
+pub const CONTROL_WORDS: u64 = 128
+pub const REPORT_WORDS: u64 = 160
 const MIRROR_Z: f32 = -1.57
 
 pub struct Game {
@@ -45,8 +47,8 @@ pub struct Game {
     tracker: bxr.input.Tracker
     loco: bxr.interact.Locomotion
     items: Vec<bxr.Entity> = []
-    config: [f32; 64] = [0.0f32; 64]
-    feedback: [f32; 64] = [0.0f32; 64]
+    config: [f32; 128] = [0.0f32; 128]
+    feedback: [f32; 160] = [0.0f32; 160]
     yaw: f32 = 0.0
     height: f32 = 1.34
     pitch: f32 = 0.0
@@ -68,7 +70,14 @@ pub struct Game {
     garnish: u32 = 0
     rack: Rack = Rack {}
     coach: Coach = Coach {}
-    practice: Handwork = Handwork {}
+    practice: [Handwork;2] = [Handwork {};2]
+    hands: Handson = Handson {}
+    lift: f32 = 0.0
+    tuck: f32 = 0.0
+    moving: f32 = 0.0
+    apart: f32 = 0.0
+    away: bool = false
+    strode: f32 = 0.0
     pointing_panel: bool = false
     poking: bool = false
     buttons: u32 = 0
@@ -84,7 +93,7 @@ pub struct Game {
 fn setup(mut w: bxr.World) -> Game {
     let look = bxr.interact.Look.new(mut w)
     let loco = bxr.interact.Locomotion.new(mut w, look)
-    loco.teleport.ground.push(bxr.interact.Ground { center: v(0.0,0.0,0.18), half: math.Vec2.new(3.2,1.52) })
+    loco.teleport.ground.push(bxr.interact.Ground { center: v(0.0,0.0,0.18), half: math.Vec2.new(2.84,1.46) })
     loco.hint.on = false
     loco.run.on = false
     loco.on_page = false
@@ -100,12 +109,22 @@ fn setup(mut w: bxr.World) -> Game {
         flags: bxr.abi.MATF_TWO_SIDED, params: math.Vec4.new(1.0,0.0,0.0,0.0) })
     let drawer = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, texture: 7,
         flags: bxr.abi.MATF_TWO_SIDED, params: math.Vec4.new(1.0,0.0,0.0,0.0) })
+    let sheet = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, texture: 9,
+        flags: bxr.abi.MATF_TWO_SIDED, params: math.Vec4.new(1.0,0.0,0.0,0.0) })
+    let notes = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, texture: 8,
+        flags: bxr.abi.MATF_TWO_SIDED, params: math.Vec4.new(1.0,0.0,0.0,0.0) })
+    let watch = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, texture: 11,
+        flags: bxr.abi.MATF_TWO_SIDED, params: math.Vec4.new(1.0,0.0,0.0,0.0) })
+    let flesh = w.material(bxr.Material { shade: 84, flags: bxr.abi.MATF_TWO_SIDED, texture: 10 })
     let glow = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT,
         color: v(4.5,2.45,1.14), flags: bxr.abi.MATF_TWO_SIDED })
     for i in 0..SLOTS {
-        let k = if i > HAIR && i <= HAIR + REFLECT { i - REFLECT } else if i == EXTRA_REFLECT { EXTRA } else if i == TULLE_REFLECT { TULLE } else if i == LEFT { CURSOR } else { i }
+        let k = if i > HAIR && i <= HAIR + REFLECT { i - REFLECT } else if i == EXTRA_REFLECT { EXTRA } else if i == TULLE_REFLECT { TULLE } else if i == LEFT { CURSOR } else if i == HAND_REFLECT || i == HAND_REFLECT + 1 { i - HAND_REFLECT + HAND_LEFT }
+            else if i == TOOL_REFLECT { TOOL_LEFT } else if i == TOOL_REFLECT + 1 { JOINT_LEFT }
+            else if i == TOOL_REFLECT + 2 { TOOL } else if i == TOOL_REFLECT + 3 { JOINT } else { i }
         let mat = if k == HAIR { strands } else if k == FACE { skin }
-            else if k == TULLE { sheer } else if k == RACK_FACE { drawer } else if k == PANEL { tablet } else if k == CURSOR || k == DRAWER_LIGHT || k == RACK_LIGHT { glow } else { surfaces }
+            else if k == TULLE { sheer } else if k == RACK_FACE { drawer } else if k == PANEL { tablet } else if k == CARD { sheet } else if k == BOARD { notes } else if k == SLATE { watch }
+            else if k == HAND_LEFT || k == HAND_RIGHT { flesh } else if k == CURSOR || k == DRAWER_LIGHT || k == RACK_LIGHT || k == LOADED { glow } else { surfaces }
         // The distant reflection uses fewer ribbons per lock but the same field.
         let mesh = if i == k || k == HAIR { w.mesh(bxr.geo.Mesh.new()) } else { w.mesh_of(g.items[k]) }
         let e = w.spawn(mesh, mat, math.Vec3.ZERO)
@@ -152,15 +171,28 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         }
         g.xr = xr
         g.input = false
+        g.lift = 0.0
     }
     if xr {
         g.loco.settings = bxr.interact.Settings.from_numbers(c[7],c[8],1.12,1.0,0.0)
+        // Pinches and open palms belong to the hair, never to walking.
+        let working = c[64] > 0.5
+        g.loco.hand_teleport = !working
+        g.loco.hand_turn = !working
+        let before = w.rig
+        g.loco.teleport.ground[0].center.y = 0.0
         let _ = g.loco.step(mut w,g.tracker,f)
         let eye = w.rig.to_world(f.rig.to_room(f.head)).pos
         let stop = v(std.f32.clamp(eye.x,-3.23,3.23),eye.y,std.f32.clamp(eye.z,-1.06,1.72))
         w.rig.pos = w.rig.pos.add(stop.sub(eye))
+        if !fresh { g.walk_round(mut w,before,f) }
+        // Taller or shorter than the person really is, in every way of playing.
+        let lift = std.f32.clamp(c[91],-0.6,0.8)
+        g.desk.pos.y += lift - g.lift
+        g.lift = lift
+        w.rig.pos.y = lift
     }
-    let factor = if fresh || c[9] > 0.5 { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 13.0) }
+    let factor = if fresh || c[9] > 0.5 { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * (if g.hands.work[0].turning || g.hands.work[1].turning { 34.0 } else { 13.0 })) }
     let turn = bxr.input.wrap_angle(c[0] - g.yaw) * factor
     let tilt = (c[2] - g.pitch) * factor
     g.yaw += turn
@@ -208,8 +240,11 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     place(mut w,g.items[BASIN],chair,math.Vec3.ONE,c[13],scene == 0 && c[38] > 0.5)
     if g.hair.dirty { g.pins.match_hair(g.hair) }
     g.pins.place_on(mut w,head,c[13],face,mirror)
-    g.practice.view = f.head.rot.conjugate().mul(head.rot)
+    let view = f.head.rot.conjugate().mul(head.rot)
+    g.practice[0].view = view
+    g.practice[1].view = view
     g.interact(mut w,f,head,fresh)
+    g.show_hands(mut w)
     g.demonstrate(mut w,f,head)
     g.feedback[54] = g.pins.mask.to_f32()
     if !g.active { g.hair.finish_comb() }

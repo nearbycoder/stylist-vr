@@ -35,19 +35,52 @@ Select an objective and choose **Inspect section**. Gold marks locks that need m
 
 For detailed work select **Fringe**, **Crown**, **Left side**, **Right side**, **Back**, **Nape** or **Beard**. The whole scalp action leaves a beard intact. Adjust the tool footprint to stay clear of adjacent locks. Drag a portrait comparison handle to see either side. Photos include the style data so a portfolio entry can become an editable Creative session.
 
-## WebXR
+## In VR
 
-Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR permission if prompted, and face your working position. If VR is unavailable, the flat studio remains playable. Everything needed for a booking is on the in-world tablet.
+Open the HTTPS site in your headset's browser and choose **Enter the salon**. Grant permission if asked, and face the way you want to work. If VR is unavailable, the flat studio remains playable.
 
-- Point the tool hand at a lock and squeeze the trigger. With tracked hands, aim and pinch. Twist while using the curling iron to vary the curl. Holding the second controller's grip and moving it sideways or vertically turns or raises the chair.
-- Grip the tool controller to gather a small section. Pull away from the head, keeping the grip closed. Aim the other controller at the exposed hair and squeeze its trigger to work on the held locks. A cut frees the severed ends. Release the grip before selecting another section.
-- With hands, choose **Lift** and pinch to gather hair. You can also pinch near the head with the other hand first and use the preferred hand to work. Tap the tablet with an index fingertip, then withdraw it before tapping again.
-- The tool tray sits on your working side. Reach over a tool and grip or pinch. You can also aim at it from your seat and press. Carry it to the client, release, then press again to start work. The lower arrows switch between Essentials, Barber, Wash and Finish. A dimmed tool marked Training requires a course in My salon.
-- Use **Tools** on the tablet to select an instrument. A or X cycles tools. B or Y hides or summons the tablet and tray. **Brief** shows the reference and requested steps. Use **Chair** to work from another side.
-- In **Tool settings** or **Brief**, toggle **Inspect section** to see missed locks in gold. The changing count appears on the tablet.
-- In **Comfort**, set the tool hand, seated mode, precision assistance, reach and tablet size, or hide the tray. Choose **Calibrate** while facing forward. You can work from a stationary seat. Switch to **Light** detail if the device needs more headroom.
-- By default, aim a teleport with a forward stick push and release to land. Use the right stick sideways to turn. Choose both movement types to use the left stick for continuous movement. Turn options include 30°, 45° and smooth.
-- Reduce motion removes chair easing, secondary hair movement and loose particles. It keeps temperature, length, shape and color changes. In **Settings**, choose **Salon**, **Rain** or **Garden** for the background. Adjust the ambience level separately from overall sound. Setting ambience to zero leaves just the tools. Haptics depend on the input device.
+### Odette's lesson
+
+Your first booking teaches you to play. Each step waits until you have done it, the board above the client shows what to press, and a gold arrow points the way. **Skip step** and **End lesson** are on the board. Taking the headset off keeps your place. To repeat the lesson later, look at your wrist and choose **Menu → Lesson with Odette**. It borrows a practice chair and returns your own client untouched.
+
+### With your hands
+
+| To do this | Controllers | Bare hands |
+| --- | --- | --- |
+| Feel the hair | Move an empty hand through it | The same |
+| Lift a lock | Hold the trigger in the hair | Pinch the hair and hold |
+| Turn or raise the chair | Hold the grip beside the shoulders, pull sideways or up | Make a fist there and pull |
+| Take a tool | Grip or trigger over its slot | Pinch it |
+| Put a tool back | Press over the tray, or press A or X | Pinch over the tray |
+| Change drawer | Touch a tab under the tray | The same |
+| Brush, comb or wash | Touch the hair with the tool. Nothing to press | The same |
+| Cut, dry, curl, shave or paint | Hold the trigger | Pinch |
+| Choose a color | Dip the brush in a pot on the palette | The same |
+| Undo, redo or resize a tool | Turn your free wrist toward you and tap | The same |
+| Take a photo | Pick up the camera and press the trigger | Pick it up and pinch |
+| Finish, or call the next client | Tap the bell twice | The same |
+| Open the menu | B or Y, or **Menu** on your wrist | **Menu** on your wrist |
+
+Each hand can hold its own tool, or one can hold a lock while the other cuts it. Tap a line on the client's card to have its tool set out for you.
+
+### Walking, height and reach
+
+- Push the left stick to walk where you are looking. Furniture stops you. The tools fold away while you move and come back when you are beside the chair. You never need to walk, because the chair turns.
+- The right stick turns you sideways. Pushed forward, it aims a teleport.
+- **Menu → Comfort** has **Height** (40 cm down to 60 cm up) and **Reach** (up to 40 cm). Height moves you, not the furniture, and the chair rises to match. Reach carries your hands further the more you stretch, and changes nothing close to your body.
+- **Calibrate** brings the station to where you are facing. **Joystick** and **Turns** choose between walking, teleporting, both or neither, and between 30°, 45° and smooth turns.
+- Choose a skin tone under **My hands**, or turn off **Odette's voice**. The board always shows her instructions.
+
+### From a distance
+
+Set **Comfort → Play style** to **From a distance** to work with a ray and the in-world tablet instead of your hands.
+
+- Point the tool hand at a lock and squeeze the trigger, or aim and pinch. Twist while using the curling iron to vary the curl. Holding the second controller's grip and moving it turns or raises the chair.
+- Grip the tool controller to gather a small section, pull it away from the head, then aim the other controller at the held hair and squeeze its trigger. With hands, choose **Lift** and pinch.
+- Reach over a tool in the tray and grip or pinch, or aim at it and press. A dimmed tool marked Training requires a course in My salon.
+- A or X cycles tools. B or Y hides or summons the tablet and tray. **Brief** shows the reference and requested steps. **Tool settings** and **Brief** have **Inspect section**, which shows missed locks in gold.
+
+Reduce motion removes chair easing, secondary hair movement and loose particles. It keeps temperature, length, shape and color changes. Under **Background**, choose Salon, Rain or Garden and adjust it separately from the overall sound. Switch to **Light** detail if the device needs more headroom.
 
 ## Service techniques
 

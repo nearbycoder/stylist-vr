@@ -1,3 +1,5 @@
+// The salon worked from a distance, with a ray and the tablet. The hands-on way
+// of playing has its own playthrough in hands.mjs.
 import assert from 'node:assert/strict'
 import { browser, action, frame, state } from './browser.mjs'
 
@@ -82,6 +84,7 @@ try {
   })
   await goto()
   await page.evaluate(() => {
+    document.getElementById('view').game.preference('handsOn', false)
     headset.stereoEnabled = true
     headset.controllers.left.position.set(-0.3, 1.02, 0)
     headset.controllers.right.position.set(0.23, 1.09, -0.06)
@@ -117,8 +120,8 @@ try {
     await frames(6)
   }
   const handAt = [0.11, 1.22, -0.051]
-  const drawer = () => page.evaluate(() => window.drawers.at(-8))
-  const selected = () => page.evaluate(() => window.drawers.at(-7))
+  const drawer = () => page.evaluate(() => window.drawers.at(-12))
+  const selected = () => page.evaluate(() => window.drawers.at(-11))
   assert.equal(await drawer(), 'Essentials')
   await look(-0.72, -0.46)
   await aim(handAt, rack(-0.081, 0.104))
@@ -133,14 +136,14 @@ try {
   await aim([0.12, 1.24, -0.08], [0.089, 1.301, -0.42])
   await hold(0)
   assert.equal((await state(page)).slots[0].grade.work, 0, 'A grab must not cut until release')
-  await aim(handAt, rack(0.117, -0.135))
+  await aim(handAt, rack(-0.04, -0.135))
   await press()
   assert.equal(await drawer(), 'Barber')
   await aim(handAt, rack(0.081, 0.104))
   await press()
   assert.match(await selected(), /24 cm/, 'A new salon should not have clippers')
   await snap('xr-rack-locked')
-  await aim(handAt, rack(-0.117, -0.135))
+  await aim(handAt, rack(-0.121, -0.135))
   await press()
   assert.equal(await drawer(), 'Essentials')
   await aim(handAt, rack(0.081, 0.104))
@@ -225,13 +228,13 @@ try {
     headset.primaryInputMode = 'hand'
   })
   await frames(10)
-  await aim(handAt, rack(0.117, -0.135), 'hands')
+  await aim(handAt, rack(-0.04, -0.135), 'hands')
   await page.evaluate(() => headset.hands.right.updatePinchValue(1))
   await frames(7)
   await page.evaluate(() => headset.hands.right.updatePinchValue(0))
   await frames(7)
   assert.equal(await drawer(), 'Barber', 'Tracked pinch should open the next drawer once')
-  await aim(handAt, rack(-0.117, -0.135), 'hands')
+  await aim(handAt, rack(-0.121, -0.135), 'hands')
   await page.evaluate(() => headset.hands.right.updatePinchValue(1))
   await frames(6)
   await page.evaluate(() => headset.hands.right.updatePinchValue(0))

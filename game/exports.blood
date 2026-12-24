@@ -130,7 +130,7 @@ pub fn salon_controls(h: u64, input: [f32]) {
     if input[46] != last[46] || (input[46] > 0.5 && (input[47] != last[47] || input[14] != last[14] || input[15] != last[15])) {
         s.game.hair.dirty = true
     }
-    for i in 0..64u64 { s.game.config[i] = input[i] }
+    for i in 0..std.num.min(CONTROL_WORDS,input.len()) { s.game.config[i] = input[i] }
     close(move lease,move s)
 }
 
@@ -151,7 +151,7 @@ pub fn salon_report(h: u64, mut data: [f32], mut results: [f32]) {
     s.game.feedback[52] = s.game.inspection.left.to_f32()
     s.game.feedback[53] = s.game.inspection.eligible.to_f32()
     s.game.feedback[38] = revision
-    for i in 0..64u64 { results[i] = s.game.feedback[i] }
+    for i in 0..std.num.min(REPORT_WORDS,results.len()) { results[i] = s.game.feedback[i] }
     close(move lease,move s)
 }
 
@@ -185,8 +185,11 @@ pub fn salon_touch(h: u64, input: [f32]) -> i32 {
         guard: input.len() >= 16 && input[15] > 0.5
     }
     let n = s.game.visit.use_tool(mut s.game.hair,mut s.game.book,stroke)
-    s.game.practice.record(stroke,n)
+    // Two hands can work at once, and each stroke is judged by itself.
+    let which: u64 = if input.len() >= 17 && input[16] > 0.5 { 1 } else { 0 }
+    s.game.practice[which].record(stroke,n)
     if n > 0 {
+        if s.game.hands.work[which].action < 0.09 { s.game.hands.work[which].action = 1.0 }
         if s.game.action < 0.09 { s.game.action = 1.0 }
         s.game.emit(mut s.world,stroke,n.to_u64())
         s.game.finger = stroke.center
@@ -198,7 +201,7 @@ pub fn salon_touch(h: u64, input: [f32]) -> i32 {
 @export("salon_handwork")
 pub fn salon_handwork(h: u64, serial: u32) -> u32 {
     let (lease,s)=open(h)
-    let result=s.game.practice.result(serial)
+    let result=std.num.max(s.game.practice[0].result(serial),s.game.practice[1].result(serial))
     close(move lease,move s)
     result
 }
@@ -292,7 +295,7 @@ pub fn salon_offer(h: u64, mode: u32, seed: u32, request: i32, person: i32, seat
     let new = s.game.book.offer(std.num.min(mode,MODE_COUNT - 1),seed & 0xffffff,request,person)
     if seat != 0 {
         s.game.visit = new
-        s.game.practice = Handwork {}
+        s.game.practice = [Handwork {};2]
         s.game.coach.fresh = true
         new.seat(mut s.game.hair)
         s.game.active = false
@@ -389,4 +392,23 @@ pub fn salon_settle(h: u64, mut d: [f32]) {
     d[7] = if r.passed { 1.0 } else { 0.0 }
     d[8] = r.loyalty.to_f32()
     close(move lease,move s)
+}
+
+/// Two texels a joint for each hand, ready to be sampled by its skin.
+@export("salon_hands")
+pub fn salon_hands(h: u64, mut data: [f32]) {
+    let (lease,s) = open(h)
+    if data.len() >= PALM_WORDS {
+        s.game.hands.palms[0].skin(-1.0,mut data,0)
+        s.game.hands.palms[1].skin(1.0,mut data,200)
+    }
+    close(move lease,move s)
+}
+
+/// The resting right hand, so that the host models flesh around the same
+/// bones that Blood moves.
+@export("salon_bones")
+pub fn salon_bones(mut data: [f32]) {
+    if data.len() < JOINTS * 3 { return }
+    for j in 0..JOINTS { put3(mut data,j * 3,joint_at(j)) }
 }

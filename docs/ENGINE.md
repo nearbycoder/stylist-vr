@@ -8,6 +8,18 @@ The browser supplies the assets and presents the game. [Salon](../src/host/engin
 
 The [instrument tray](../game/rack.blood) is an XR-only part of the calibrated workspace. The [art host](../src/art/rack.js) keeps six tool meshes resident across four drawers. Slot 32 holds the case, 33 through 38 hold tools, 39 and 40 show selection, and 41 carries the printed liner on texture 7. Controls 43 through 45 select the drawer, current slot and training mask. A zero drawer stows the tray. Report words 47 through 51 contain one pickup command, hover slot and 3D sound position. A grip inside the slot volume takes priority over a more distant ray hit. Once grabbed, the hand carries the model until release without starting a stroke.
 
+## Hands-on play
+
+[hands.blood](../game/hands.blood) runs the station when control word 64 is set. That happens in a headset unless the player chose to work from a distance. It decides what each hand is near, in order from the wrist slate to the board, and reports one block of 32 words per hand from word 64. [Hands](../src/host/hands.js) turns those blocks into strokes, sounds and haptics. Each hand owns a stroke serial, so two tools can work at once and one undo covers both.
+
+[palm.blood](../game/palm.blood) poses both hands. Controllers drive a 25-joint skeleton with a grasp for each tool. Tracked hands use the runtime's joints. A held tool rides on the wrist, because fingers travel as they pinch. For the same reason a bare hand keeps the target it was over when the pinch began. [The hand mesh](../src/art/hands.js) is modeled around the same resting skeleton and skinned in the vertex shader from texture 10.
+
+`Hair.near` finds the lock closest to a point, and `Hair.ruffle` pushes strands away from the fingers without editing the style. Both reject a lock by its middle particle and half its length before looking at segments.
+
+Player height is a lift on the tracking rig (word 91). Reach (word 92) moves the hands out along the arm, growing with the distance from the shoulder. Joystick movement uses Blood XR's locomotion. `walk_round` keeps the player out of the furniture but never resists a real step. `gather_station` folds the props away during a walk and places them around the player again beside the chair.
+
+[Lesson](../src/host/lesson.js) reads the same reports. Its steps are in [content/lesson.js](../content/lesson.js), and each one waits for the action itself, not a button.
+
 ## Frame data
 
 1. The host fills Blood XR's view and input words. Flat mode unprojects an off-center pointer ray through the camera. WebXR uses the runtime's eye, aim, grip and hand poses. The game control block includes chair targets, comfort settings, tool, section and brush radius.

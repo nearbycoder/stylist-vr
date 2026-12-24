@@ -22,7 +22,7 @@ export class Textures {
   create(gl) {
     this.gl = gl;
     this.handles = [];
-    this.field = null;
+    this.fields = [];
     this.sizes = [];
     this.noise = null;
     for (const name of COMPRESSED) gl.getExtension(name);
@@ -43,10 +43,11 @@ export class Textures {
   setField(id, width, height, data, revision = 0) {
     // The photo studio and live client share this texture, so compare both
     // the source view and its revision. Context recovery drops both.
-    if (revision && this.field === data && this.fieldId === id && this.revision === revision && this.handles[id]) return;
-    this.field = data;
-    this.fieldId = id;
-    this.revision = revision;
+    // Each field keeps its own revision, so posing the hands every frame
+    // never sends a sleeping hairstyle again.
+    const last = this.fields[id];
+    if (revision && last && last.data === data && last.revision === revision && this.handles[id]) return;
+    this.fields[id] = { data, revision };
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE0);
     if (!this.handles[id]) {
@@ -66,7 +67,7 @@ export class Textures {
 
   /** Frees every texture but those that don't belong to an experience. */
   reset() {
-    this.field = null;
+    this.fields = [];
     for (let id = 0; id < this.handles.length; id++) {
       if (!isShared(id) && this.handles[id]) this.gl.deleteTexture(this.handles[id]);
     }

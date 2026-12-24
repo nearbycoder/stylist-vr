@@ -903,12 +903,15 @@ export function stationKit(engine) {
     engine.mesh(index, model.finish())
 }
 
-export function equip(engine, settings) {
+// The left hand has its own pair of slots, so both can carry something.
+export function equip(engine, settings, slot = 12) {
   const { body, joint } = equipment(settings)
-  engine.mesh(12, body)
-  if (joint) engine.mesh(13, joint)
+  engine.mesh(slot, body)
+  if (joint) engine.mesh(slot + 1, joint)
+  if (slot !== 12) return Boolean(joint)
   engine.controls[35] = 1
   engine.controls[41] = Number(Boolean(joint))
+  return Boolean(joint)
 }
 export function decorate(engine, id) {
   if (id) engine.mesh(26, ornament(id))

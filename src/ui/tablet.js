@@ -29,6 +29,7 @@ import { ornaments, prizeFor, prizeLabel } from '../../content/ornaments.js'
 import { eventsFor, partyRole } from '../../content/events.js'
 import { ratios, maxFormulas } from '../host/formulas.js'
 import { clamp } from '../art/mesh.js'
+import { complexionNames } from '../art/hands.js'
 import { angles, suggestedAngle, portfolio } from '../host/portfolio.js'
 import { money, hex } from './icons.js'
 import { response } from './appointment.js'
@@ -37,7 +38,7 @@ import { clock } from './dom.js'
 const W = 768,
   H = 1024
 const sides = ['Right', 'Left'],
-  paces = ['Both', 'Smooth', 'Teleport', 'Stationary']
+  paces = ['Walk + teleport', 'Walk', 'Teleport', 'Off']
 const paper = '#fff7ed',
   gold = '#f0c998',
   dim = '#caaeb0'
@@ -106,6 +107,36 @@ export class Tablet {
     this.which = which ?? (g.booked || g.freedom ? 'after' : 'target')
     this.still = g.photographer.study(this.which, this.side)
     if (this.page !== 'study') this.navigate('study')
+  }
+  // Styling happens by hand, so the menu only keeps what a salon does
+  // between clients.
+  desk(link) {
+    const { g } = this
+    const s = g.studio
+    const more = g.booked
+      ? link('Before & after', 'study', 'Five camera angles')
+      : link('Tool settings', 'adjust', g.tool.name)
+    if (g.booked) more.run = () => this.study()
+    return [
+      link('Bookings', 'clients', 'Choose your next client'),
+      link('My salon', 'salon', money(s.account.cash)),
+      link('Game modes', 'modes', modes[g.visit.mode].name),
+      link('Portfolio', 'portfolio', 'Your saved looks'),
+      more,
+      link('Adornments', 'extras', 'Veils, pearls and crowns'),
+      link('Technique journal', 'journal', s.techniques + ' / ' + tools.length + ' practiced'),
+      action(
+        'Lesson with Odette',
+        () => {
+          g.togglePanel()
+          g.lesson.finish(true)
+          g.lesson.start(true)
+        },
+        'Learn the basics again',
+      ),
+      link('Comfort', 'settings', 'Hands, height and sound'),
+      action('Leave the headset', () => g.xr.end()),
+    ]
   }
   link(label, page, subtitle = '') {
     return action(label, () => this.navigate(page), subtitle)
@@ -191,6 +222,8 @@ export class Tablet {
             link('Technique journal', 'journal', s.techniques + ' tools practiced'),
             action('Exit VR', () => g.xr.end()),
           ]
+      if (g.handsOn)
+        return heading(clients[v.client].name + ' · ' + modes[v.mode].name, info, this.desk(link))
       if (party)
         work.splice(
           g.booked ? 2 : 3,
@@ -745,19 +778,33 @@ export class Tablet {
       return heading('Studio design', 'Choose the furnishings and lighting for this location.', items)
     }
     if (this.page === 'settings') {
+      const fit = (key, label, value) => [
+        action('− ' + label, () => g.fitPlayer(key, -1), value),
+        action('+ ' + label, () => g.fitPlayer(key, 1), value),
+      ]
       return heading('Comfort', 'Set your hand and movement preferences here.', [
         action('Calibrate', () => g.recenter(), 'Face forward and tap'),
         toggle('seated', 'Seated'),
+        ...fit('stature', 'Height', (p.stature > 0 ? '+' : '') + Math.round(p.stature * 100) + ' cm'),
+        ...fit('arm', 'Reach', p.arm ? '+' + Math.round(p.arm * 100) + ' cm' : 'My own arms'),
+        choose('movement', 'Joystick', paces),
+        choose('turn', 'Turns', ['30°', '45°', 'Smooth']),
+        action(
+          'Play style',
+          () => g.preference('handsOn', !p.handsOn),
+          p.handsOn ? 'Hands-on' : 'From a distance',
+          p.handsOn,
+        ),
+        choose('skin', 'My hands', complexionNames),
+        toggle('voice', 'Odette’s voice'),
         toggle('precision', 'Precision assist'),
         toggle('tray', 'Tool tray'),
         choose('hand', 'Tool hand', sides),
-        choose('movement', 'Movement', paces),
-        choose('turn', 'Turns', ['30°', '45°', 'Smooth']),
         toggle('lowMotion', 'Reduce motion'),
         toggle('guide', 'Guide'),
         toggle('coaching', 'Stroke guide'),
         ...step(
-          'Reach',
+          g.handsOn ? 'Tool assist' : 'Pointer reach',
           (n) => g.preference('reach', clamp(p.reach + n, 0, 0.4)),
           0.04,
           Math.round(p.reach * 100) + ' cm',
@@ -816,7 +863,7 @@ export class Tablet {
       link('Work held hair', 'tools', 'Other trigger while gripping'),
       link('Save looks', 'portfolio'),
       link('Pick up tools', 'tools', 'Grip or pinch over a tray slot'),
-      link('Change drawer', 'tools', 'Point at an arrow and press'),
+      link('Change drawer', 'tools', 'Press a tab under the tray'),
     ])
   }
 
@@ -931,8 +978,8 @@ export class Tablet {
         this.button(entry, 34 + (i % 2) * 356, (state.large ? 630 : 231) + Math.floor(i / 2) * 131, 344, 115),
       )
     this.button(
-      action(this.page === 'home' ? 'Tools' : 'Back', () =>
-        this.page === 'home' ? this.navigate('tools') : this.back(),
+      action(this.page === 'home' ? (g.handsOn ? 'Close' : 'Tools') : 'Back', () =>
+        this.page === 'home' ? (g.handsOn ? g.togglePanel() : this.navigate('tools')) : this.back(),
       ),
       34,
       901,

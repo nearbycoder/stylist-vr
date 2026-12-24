@@ -54,7 +54,7 @@ try {
       !gl.isContextLost() &&
       renderer.textures.get(4) !== texture &&
       renderer.textures.get(6) !== original &&
-      renderer.textures.field === e.fibers
+      renderer.textures.fields[4].data === e.fibers
     const same = e.save().every((v, i) => v === style[i])
     e.stroke({ tool: 3, whole: true })
     e.step(1 / 90)

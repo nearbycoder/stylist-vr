@@ -15,7 +15,8 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | `npm run test:parties` | Bridal and runway casts, reload after the opener, scorecards, abandonment prompts and wearable rewards on desktop and touch |
 | `npm run test:restore` | Download and import a backup with editable portfolio, recover a damaged local save |
 | `npm run test:site` | Responsive layout, campaign controls, both films with captions and seeking, WebGL looks, tools, rooms, comparison sliders, all mode links and launch |
-| `npm run test:xr` | Stereo emulator, controller, hand, virtual tablet, camera picture checks, payment, a three-guest wedding, award and desktop return |
+| `npm run test:hands` | Odette's whole lesson in the stereo emulator, once with controllers and once with tracked hands. Height, reach, walking, two-hand cutting, wrist undo, palette, bell and camera |
+| `npm run test:xr` | Working from a distance. Stereo emulator, controller, hand, virtual tablet, camera picture checks, payment, a three-guest wedding, award and desktop return |
 | `npm run test:profile` | Workload report in `test-results/profile.json` |
 | `npm run test:native` and `npm run test:android` | See [native evidence](NATIVE.md) |
 
@@ -53,6 +54,7 @@ The measured world's WebAssembly memory stayed at 3,968 KiB with zero growth and
 Repeat on Quest 3, Quest 3S and an Android XR headset. Record device, runtime version, browser, chosen refresh rate, render scale, thermal state, input method and quality settings. A simulator cannot establish physical reach, audio placement or device performance.
 
 - [ ] Start seated, calibrate at two heights and complete a whole booking with no physical walking. Repeat standing. Confirm left and right hands, grip, pinch, tablet return and distant targets.
+- [ ] Play Odette's lesson with controllers, then with bare hands. Check that the tray, slate and palette are comfortable for short, tall, seated and left-handed players, and that Height and Reach feel natural.
 - [ ] Test local-floor tracking, recenter, teleport aim and cancel, smooth locomotion, both snap turn angles, tracking loss, resume, headset removal and browser exit.
 - [ ] Check near-field tool occlusion, readable tablet labels, both eyes, mirror handedness, section targeting, pose during washing, haptic strength and positional cues.
 - [ ] Run a minimum 20-minute session with several clients. Include large curls, braided hair, damp guides, a close beard, the mirror, the gallery, rapid tool switches and saved photos. Record p50, p95 and p99 application frame timing, missed frames, peak memory, thermal throttling and viewport changes.

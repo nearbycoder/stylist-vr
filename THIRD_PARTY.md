@@ -32,4 +32,4 @@ Newsreader, Cormorant Garamond and DM Sans are bundled from pinned Fontsource pa
 
 ## Campaign and sound
 
-The three campaign portraits were generated for this project with OpenAI ImageGen. The twelve nonmusical effects were generated with the Sound plugin. The campaign art appears on the website. The interactive previews, gallery and two films use the live game renderer. For inputs, filenames and regeneration steps see [ART.md](docs/ART.md).
+The three campaign portraits were generated for this project with OpenAI ImageGen. The twelve nonmusical effects were generated with the Sound plugin. Odette is not a real person. Her voice was synthesized locally with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), voice `bf_emma`, from the text in [content/lesson.js](content/lesson.js). The campaign art appears on the website. The interactive previews, gallery and two films use the live game renderer. For inputs, filenames and regeneration steps see [ART.md](docs/ART.md).

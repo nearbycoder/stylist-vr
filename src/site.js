@@ -7,6 +7,14 @@ import { fillIcons, icon, esc, hex } from './ui/icons.js'
 import { $, pad } from './ui/dom.js'
 fillIcons()
 
+// In a headset, the first button says what it does there.
+navigator.xr
+  ?.isSessionSupported('immersive-vr')
+  .then((yes) => {
+    if (yes) document.querySelector('.hero-actions .btn.gold').lastChild.data = 'Play in VR'
+  })
+  .catch(() => {})
+
 const slides = ['Copper Waves', 'Sculpted Coils', 'Champagne Bob']
 const covers = document.querySelectorAll('.cover')
 let slide = 0

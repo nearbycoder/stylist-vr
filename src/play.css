@@ -65,6 +65,42 @@ body {
 #loading .brand {
   font-size: clamp(2em, 5vw, 4.4em);
 }
+#door {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 1.1rem;
+  padding: 2rem;
+  background: radial-gradient(ellipse at 50% 45%, #2b0f1b99, #14060bf0 72%);
+}
+#door[hidden] {
+  display: none;
+}
+#door h1 {
+  font-size: clamp(2.4rem, 5.4vw, 4.6rem);
+  max-width: 14em;
+}
+#door p {
+  max-width: 34em;
+  font-size: 1.15rem;
+  margin-bottom: 0.8rem;
+}
+#door .btn.gold {
+  font-size: 1.45rem;
+  min-height: 84px;
+  padding: 0.9em 2.2em;
+}
+#door .toplink {
+  min-height: 52px;
+  padding: 0 1.4em;
+}
+.at-door #hud {
+  visibility: hidden;
+}
 .loading-track {
   height: 1px;
   width: 100%;

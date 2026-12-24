@@ -770,7 +770,7 @@ export function programSource(key) {
   const views = multiview
     ? 'layout(num_views=2) in;\n#define VIEW_COUNT 2\n#define VIEW u_views[gl_ViewID_OVR]'
     : '#define VIEW_COUNT 1\n#define VIEW u_views[0]';
-  if (shade >= 81 && shade <= 83) return salonProgram(shade, top, views, VIEWS, BLOCKS);
+  if (shade >= 81 && shade <= 84) return salonProgram(shade, top, views, VIEWS, BLOCKS);
   const sky = shade === SHADE_SKY;
   return {
     vertex: `${top}\nprecision highp float;\n${views}\n${VIEWS}\n${BLOCKS}\n${sky ? SKY_VERTEX : VERTEX}`,

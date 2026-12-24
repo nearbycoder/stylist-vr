@@ -12,7 +12,8 @@ export const drawers = [
   [12, 13, 14, 15, 16, 7],
   [9, 10, 18, 19, 22, 23],
 ]
-const names = ['Essentials', 'Barber', 'Wash', 'Finish']
+export const drawerNames = ['Essentials', 'Barber', 'Wash', 'Finish']
+const names = drawerNames
 const gold = 0xdeae73
 const wine = 0x532437
 const chrome = 0xac8c72
@@ -64,23 +65,10 @@ export function rackKit(engine) {
         0,
       ])
     }
-    body.tube(
-      [
-        [sign * 0.11, -0.124, 0.004],
-        [sign * 0.124, -0.135, 0.004],
-        [sign * 0.11, -0.146, 0.004],
-      ],
-      0.0023,
-      gold,
-      M.gold,
-      8,
-    )
     frame.box([sign * 0.077, 0, 0.0017], [0.00085, 0.076, 0.0008], gold, M.gold)
     frame.box([0, sign * 0.038, 0.0017], [0.154, 0.00085, 0.0008], gold, M.gold)
   }
-  for (let i = 0; i < 4; i++)
-    body.cylinder([(i - 1.5) * 0.023, -0.135, 0.002], 0.004, 0.003, gold, M.gold, 12, [PI / 2, 0, 0])
-  dot.oval([0, 0, 0], [0.005, 0.005, 0.002], gold, M.lit, 12, 6)
+  dot.box([0, 0, 0], [0.052, 0.0022, 0.0016], gold, M.lit)
   body.cylinder([0, -0.206, -0.09], 0.011, 0.254, chrome, M.gold, 10, [0.61, 0, 0])
   for (const [u, v] of [
     [0, 1],
@@ -133,6 +121,7 @@ export class ToolRack {
     this.paint()
   }
   paint() {
+    if (this.page < 0) return
     const c = this.ctx
     const g = this.g
     const row = drawers[this.page]
@@ -145,13 +134,13 @@ export class ToolRack {
     c.fillText(names[this.page], 22, 43, 230)
     c.font = '500 24px "DM Sans", sans-serif'
     c.textAlign = 'right'
-    c.fillText(toolSummary(g.settings), 634, 43, 372)
+    c.fillText(g.handsOn ? 'Take a tool · put it back here' : toolSummary(g.settings), 634, 43, 372)
     c.textAlign = 'center'
     for (const [i, id] of row.entries()) {
       const x = 328 + (i % 2 ? 162 : -162),
         y = 384 - 208 + 168 * Math.floor(i / 2)
       const locked = !!(this.locked & (1 << i))
-      const active = id === g.settings.tool
+      const active = g.handsOn ? g.hands.has(id) : id === g.settings.tool
       c.fillStyle = locked ? '#251a21' : active ? '#693144' : '#472533'
       c.beginPath()
       c.roundRect(x - 151, y - 74, 302, 148, 14)
@@ -170,6 +159,19 @@ export class ToolRack {
       c.fillStyle = locked ? '#ae9599' : active ? '#ffe5be' : '#f3d8c2'
       c.fillText(locked ? tools[id].name + ' · Training' : tools[id].name, x, y + 53, 286)
     }
+    // Four labelled tabs, one for each drawer. Centres match rack_center().
+    for (const [i, name] of names.entries()) {
+      const x = 328 + (i - 1.5) * 161,
+        y = 384 + 270
+      const on = i === this.page
+      c.fillStyle = on ? '#e2b57d' : '#472533'
+      c.beginPath()
+      c.roundRect(x - 75, y - 36, 150, 68, 12)
+      c.fill()
+      c.font = 'bold 25px "DM Sans", sans-serif'
+      c.fillStyle = on ? '#32131f' : '#f3d8c2'
+      c.fillText(name, x, y - 1, 138)
+    }
     g.e.renderer.setTexture(7, this.canvas)
   }
   take(command) {
@@ -180,7 +182,7 @@ export class ToolRack {
     if (g.prefs.haptics) g.e.xrInput?.pulse(b[13], 0.34 * g.prefs.haptics, 28)
     g.sound.play('clip', p, 0.34)
     if (command >= 7) {
-      this.sync((this.page + (command === 7 ? -1 : 1) + drawers.length) % drawers.length)
+      this.sync(command - 7)
       return
     }
     const slot = command - 1

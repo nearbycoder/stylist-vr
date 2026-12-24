@@ -35,12 +35,19 @@ const initial = () => ({
     hand: 0,
     precision: true,
     reach: 0.075,
-    movement: 2,
+    movement: 0,
     turn: 0,
     quality: 1,
     seated: true,
     tray: true,
     lowMotion: false,
+    handsOn: true,
+    skin: 2,
+    lesson: 0,
+    voice: true,
+    // Metres added to the player's own height and to the length of an arm.
+    stature: 0,
+    arm: 0,
     panelSize: 1,
     eyeHeight: 0,
     largeText: false,
@@ -109,6 +116,11 @@ export class Studio {
     this.undo = []
     this.redo = []
     this.pending = null
+    // The hands that are in the middle of a stroke, and each stroke's serial.
+    this.busy = new Set()
+    this.serials = [0, 0]
+    // A replayed lesson borrows the chair and must leave no trace.
+    this.sandbox = false
     this.changed = false
     this.dirty = false
     this.receipt = null
@@ -155,6 +167,9 @@ export class Studio {
         prefs: { ...fallback.prefs, ...record.prefs },
         practice: { ...fallback.practice, ...record.practice },
       }
+      // Teleport was the only default before the salon could be walked.
+      if (record.prefs && !('handsOn' in record.prefs) && record.prefs.movement === 2)
+        this.data.prefs.movement = 0
     }
     // Original releases counted every successful visit. Recover the
     // distinct roster without rolling back existing purchases or receipts.
@@ -173,7 +188,7 @@ export class Studio {
     this.change(modes[mode] ? mode : modes[this.data.mode] ? this.data.mode : 0)
   }
   checkpoint() {
-    if (!this.visit) return
+    if (!this.visit || this.sandbox) return
     const mode = this.visit.mode
     this.data.slots[mode] = {
       visit: this.visit,
@@ -274,6 +289,7 @@ export class Studio {
   }
   seat(visit, slot = null) {
     const e = this.engine
+    this.busy.clear()
     this.pending = null
     this.changed = false
     this.undo = []
@@ -300,15 +316,23 @@ export class Studio {
   snapshot() {
     return { hair: this.engine.save(), grade: this.engine.grade(), accessory: this.accessory }
   }
-  begin() {
-    if (this.pending) this.end()
-    this.changed = false
-    this.pending = this.snapshot()
+  // Both hands can work at once. The undo step opens with the first stroke
+  // and closes with the last, so it always restores one consistent style.
+  begin(hand = 0) {
+    if (this.busy.has(hand)) this.end(hand)
+    if (!this.busy.size) {
+      if (this.pending) this.end()
+      this.changed = false
+      this.pending = this.snapshot()
+    }
+    this.busy.add(hand)
     this.serial = (this.serial % 0xfffefe) + 1
+    this.serials[hand] = this.serial
   }
   apply(settings) {
-    if (!this.pending) this.begin()
-    const result = this.engine.stroke({ ...settings, serial: this.serial })
+    const hand = settings.hand ?? 0
+    if (!this.pending || !this.busy.has(hand)) this.begin(hand)
+    const result = this.engine.stroke({ ...settings, serial: this.serials[hand] })
     if (result > 0) {
       this.changed = true
       this.dirty = true
@@ -318,16 +342,21 @@ export class Studio {
   get techniques() {
     return Object.keys(this.data.handwork).length
   }
-  end() {
+  end(hand = null) {
     const changed = this.changed
     this.learned = -1
     if (this.pending && changed) {
-      const id = this.engine.handwork(this.serial)
-      if (id >= 0) {
-        const total = this.data.handwork[id] || 0
-        if (total === 0) this.learned = id
-        this.data.handwork[id] = Math.min(99999, total + 1)
+      for (const h of hand === null ? this.busy : [hand]) this.log(this.engine.handwork(this.serials[h]))
+    }
+    if (hand !== null) {
+      this.busy.delete(hand)
+      if (this.busy.size) {
+        if (changed) this.sync()
+        return changed
       }
+    }
+    this.busy.clear()
+    if (this.pending && changed) {
       this.undo.push(this.pending)
       if (this.undo.length > 32) this.undo.shift()
       this.redo = []
@@ -336,6 +365,12 @@ export class Studio {
     this.changed = false
     this.pending = null
     return changed
+  }
+  log(id) {
+    if (id < 0) return
+    const total = this.data.handwork[id] || 0
+    if (total === 0) this.learned = id
+    this.data.handwork[id] = Math.min(99999, total + 1)
   }
   whole(settings) {
     this.begin()
@@ -390,6 +425,7 @@ export class Studio {
     // Keep the appointment and its paid products, team and account intact.
     this.begin()
     if (!this.engine.restore(this.before)) {
+      this.busy.clear()
       this.pending = null
       return false
     }

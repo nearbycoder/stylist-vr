@@ -1,0 +1,61 @@
+namespace velour
+
+test "the two hands mirror each other and every joint follows its parent" {
+    let wrist = bxr.input.Pose.IDENTITY
+    for curl in [0.0f32,0.5,1.0] {
+        let right = pose_fingers(wrist,1.0,[curl;5])
+        let left = pose_fingers(wrist,-1.0,[curl;5])
+        for j in 0..JOINTS {
+            let p = left[j].pos.mul(v(-1.0,1.0,1.0))
+            assert p.distance(right[j].pos) < 0.0001
+            if j > 0 {
+                let bone = right[j].pos.distance(right[joint_parent(j)].pos)
+                assert (bone - joint_at(j).distance(joint_at(joint_parent(j)))).abs() < 0.0001
+            }
+        }
+    }
+    // A fist brings the fingertips back toward the palm.
+    let open = pose_fingers(wrist,1.0,[0.0f32;5])
+    let fist = pose_fingers(wrist,1.0,[1.0f32;5])
+    for j in [9u64,14,19,24] { assert fist[j].pos.length() < open[j].pos.length() * 0.80 }
+}
+
+test "every instrument works close in front of the hand on either side" {
+    let hold = bxr.input.Pose { pos: v(0.2,1.1,-0.3),rot: math.Quat.from_rotation_y(0.4) }
+    for tool in 0..24u32 {
+        for side in [-1.0f32,1.0] {
+            let end = working_end(hold,tool,side).pos.distance(hold.pos)
+            assert end < 0.24
+            if !lathers(tool) { assert end > 0.02 }
+        }
+    }
+    assert touches(BRUSH) && touches(SHAMPOO) && !touches(SHEARS)
+}
+
+test "a hand feels only the hair within its reach" {
+    let h = Hair.new()
+    h.reset(37,0.41,0.22,rgb(0x211822),0.0,0.0)
+    let p = h.locks[19].pos[6]
+    let pick = h.near(p,0.03,-1)
+    assert pick.zone >= 0 && pick.distance < 0.0001
+    assert h.near(p.scale(4.0),0.05,-1).zone == -1
+    let zone = h.locks[19].zone.to_i32()
+    let other = h.near(p,0.05,(zone + 1) % 6)
+    assert other.zone == -1 || other.zone == (zone + 1) % 6
+}
+
+test "fingers part the hair without cutting, coloring or keeping it" {
+    let h = Hair.new()
+    h.reset(37,0.41,0.22,rgb(0x211822),0.0,0.0)
+    let length = h.locks[19].style.length
+    let color = h.locks[19].style.ends
+    let balls = [v(9.0,9.0,9.0);12]
+    balls[0] = h.locks[19].pos[9].add(v(0.002,0.0,0.0))
+    let before = h.locks[19].pos[9]
+    assert h.ruffle(balls,6) > 0.0
+    assert h.locks[19].pos[9].distance(before) > 0.001
+    assert h.locks[19].style.length == length && h.locks[19].style.ends == color
+    // Hands that rest elsewhere leave it alone.
+    balls[0] = v(9.0,9.0,9.0)
+    assert h.ruffle(balls,6) == 0.0
+}

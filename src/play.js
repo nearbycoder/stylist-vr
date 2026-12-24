@@ -106,6 +106,8 @@ class StudioUI {
   }
   event(key, value) {
     const g = this.game
+    if (g.handsOn && ['booking', 'edit', 'finish', 'tool', 'preferences', 'lamp', 'redraw'].includes(key))
+      g.hands.refresh()
     if (
       g.xr &&
       [
@@ -134,9 +136,11 @@ class StudioUI {
       this.refresh()
     } else if (key === 'xr') {
       this.close()
+      if (value) this.door(false)
       if (!value) this.refresh()
     } else if (key === 'notice') {
       if (g.xr) g.tablet?.notice(value)
+      if (g.handsOn) g.hands.board.notice(value)
       const t = $('toast')
       t.textContent = value
       t.classList.add('visible')
@@ -162,6 +166,7 @@ class StudioUI {
       this.category = g.tool.category
       this.workbench()
     } else if (key === 'capabilities' || key === 'connecting') {
+      if (key === 'capabilities' && g.vrAvailable && !g.xr && !g.connecting) this.door(true)
       $('top').innerHTML = header(g)
     } else if (key === 'tick') {
       this.timer()
@@ -529,6 +534,9 @@ class StudioUI {
         document.querySelector('.restore-ui').hidden = !g.immersive
         g.layout()
         break
+      case 'flat':
+        this.door(false)
+        break
       case 'xr':
       case 'retryXR':
         this.close()
@@ -562,6 +570,24 @@ class StudioUI {
         this.redraw()
     }
   }
+  // A headset browser opens on the way in, not on a screen full of controls.
+  door(open) {
+    const first = this.game.prefs.lesson < 99
+    document.body.classList.toggle('at-door', open)
+    const door = $('door')
+    door.hidden = !open
+    if (!open) return
+    door.innerHTML =
+      '<div class="eyebrow">Velour Hair Studio</div><h1>' +
+      (first ? 'Your first client is waiting.' : 'Welcome back.') +
+      '</h1><p>' +
+      (first
+        ? 'Use your own hands, or your controllers. Odette will show you the rest.'
+        : 'Your chair is ready.') +
+      '</p>' +
+      btn('xr', 'Enter the salon', 'vr', 'btn gold') +
+      btn('flat', 'Play on this screen instead', '', 'toplink')
+  }
   sheetNotice(message) {
     const status = $('sheet').querySelector('.eyebrow')
     if (status) status.textContent = message
@@ -572,6 +598,8 @@ const mode = new URLSearchParams(location.search).get('mode')
 try {
   const game = await Runtime.start($('view'), mode !== null && modes[Number(mode)] ? Number(mode) : null)
   const ui = new StudioUI(game)
+  // Lets the browser console and the playtests read the running salon.
+  $('view').game = game
   $('loading').hidden = true
   if (game.saves?.message) game.notice(game.saves.message)
   else if (!game.saved) game.notice('Browser storage is unavailable. This session is in memory only.')

@@ -10,10 +10,13 @@ Velour is an open-source salon simulator written in [Blood](https://blood-lang.o
 
 Open **Play Now** in a WebGL 2 browser. Drag the brush over Sofia's hair. Drag the background to turn her chair. Select a request to prepare the right tool, then use it on the hair. Click the eye or press **I** to light up missed locks. **Apply to all** can cover the rest of a section. Save the finished look to the portfolio to compare the results or reopen it in Creative.
 
-On a headset, open the same HTTPS page, choose **Enter VR** and use the in-world tablet. Pick up a tool from the four-drawer tray on your working side. Aim and squeeze the trigger, or pinch with a tracked hand where available. Grip a section with one controller and cut it with the other. You can work seated for an entire booking. All saves and photos stay in the browser's local storage and IndexedDB. Export a backup before clearing site data or moving to another device.
+On a headset, open the same HTTPS page and choose **Enter the salon**. Your first booking is a spoken lesson with Odette. She has you ring a bell, set your height and reach, run your fingers through Sofia's hair, turn the chair, take a brush from the tray, lift a lock, cut it, undo it on your wrist, mix copper on a palette and show the result. A gold arrow points at whatever comes next. Everything works with controllers or bare hands, sitting or standing, and the left stick walks you around the salon.
+
+All saves and photos stay in the browser's local storage and IndexedDB. Export a backup before clearing site data or moving to another device.
 
 ## In the salon
 
+- **Use your hands.** In VR the tools, the bell, the camera and the paint are objects you pick up, one in each hand. Menus stay on your wrist until you ask for them.
 - **Cut and sculpt.** Freehand length, measured cuts, layers, a blunt perimeter, guards, fades, tapers, razor designs, facial hair and nine gathered styles.
 - **Treat and color.** Wet, lather, rinse, condition, detangle and style with heat. Mix pigments and paint roots, lengths, highlights, balayage and ombré. Foils and clips protect sections.
 - **Practice by hand.** The optional stroke guide shows a motion on the visible hair. Record technique marks for 24 tools and unlock two ornaments across modes.
@@ -21,7 +24,7 @@ On a headset, open the same HTTPS page, choose **Enter VR** and use the in-world
 - **Style an event.** Eight wedding parties and runway shows link three clients each. Finish a set with consistent results to earn a tiara or pair of silver pins.
 - **Build a business.** Choose bookings, replenish products, buy training, hire a team, equip more stations and open up to three locations with their own interiors.
 - **Try ten modes.** Career, Creative, Barbershop, Makeover, Bridal Studio, Fashion Week, Hair Emergency, Daily Challenge, ASMR and Competition keep separate in-progress appointments.
-- **Work at your pace.** Adjust reach, input hand, chair height, recline, camera, movement, haptics, audio, detail and motion. The competition clock begins with the first successful stroke.
+- **Work at your pace.** Adjust your own height and reach, input hand, chair height, recline, camera, movement, haptics, audio, detail and motion. The competition clock begins with the first successful stroke.
 
 The catalog includes 28 fictional clients, 40 brief templates, 24 tools and 24 base pigments. The simulation uses 384 scalp guides and up to 136 beard guides, with 17 particles per guide. Strand ribbons, lighting, physical poses and the mirror are rendered from the live state. The [architecture notes](docs/ENGINE.md) explain the physics and tradeoffs.
 

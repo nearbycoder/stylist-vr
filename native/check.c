@@ -58,9 +58,9 @@ int main(void) {
   float results[128] = {0};
   salon_offer(h, 0, 1, -1, -1, 1, results, 128);
   CHECK(results[2] == 0 && results[3] == 0 && results[12] == 3);
-  float control[64] = {0,1.34f,0,.65f,1,0,0,2,0,1,1};
+  float control[128] = {0,1.34f,0,.65f,1,0,0,2,0,1,1};
   uint32_t output[OUT_WORDS] = {0};
-  float env[ENV_WORDS] = {0}, feedback[64] = {0};
+  float env[ENV_WORDS] = {0}, feedback[160] = {0};
   float stroke[15] = {5,-1,1,0,0,0,.03f,0,0xb35b32,1,0,0,0,0,1};
   for (int n = 0; n < 300; ++n) {
     if (n == 1 || n == 50 || n == 120) {
@@ -80,12 +80,12 @@ int main(void) {
     eye(input + IN_VIEWS, -.032f);
     eye(input + IN_VIEWS + VIEW_STRIDE, .032f);
     control[0] = sinf(input[IN_TIME]);
-    salon_controls(h, control, 64);
+    salon_controls(h, control, 128);
     bxr_frame(h, input, IN_WORDS, output, OUT_WORDS, instances, ni,
               draws, nd, events, ne, env, ENV_WORDS);
     CHECK(!blood_cdylib_last_trap());
     CHECK(output[OUT_INSTANCES] > 0 && output[OUT_DRAWS] > 0);
-    salon_report(h, data, FIBER_WORDS, feedback, 64);
+    salon_report(h, data, FIBER_WORDS, feedback, 160);
     CHECK(!blood_cdylib_last_trap() && isfinite(feedback[0]));
     for (size_t i = 0; i < FIBER_WORDS; ++i) CHECK(isfinite(data[i]));
     control[9] = 0;

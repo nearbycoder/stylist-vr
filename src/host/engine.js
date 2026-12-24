@@ -51,8 +51,9 @@ export class Salon {
     this.h = x.h
     this.at = {}
     this.geometry = {}
-    this.alloc('controls', 64)
-    this.alloc('feedback', 64)
+    this.alloc('controls', 128)
+    this.alloc('feedback', 160)
+    this.alloc('palms', 400)
     this.alloc('fibers', GPU_WORDS)
     this.alloc('style', STYLE_WORDS)
     this.alloc('anchors', 136 * 3)
@@ -160,6 +161,7 @@ export class Salon {
     serial = 0,
     force = 1,
     guard = false,
+    hand = 0,
   }) {
     this.input.set([
       tool,
@@ -174,6 +176,7 @@ export class Salon {
       serial,
       force,
       Number(guard),
+      hand,
     ])
     const count = this.api.salon_touch(this.h, ...this.at.input)
     this.updateViews()
@@ -184,6 +187,12 @@ export class Salon {
   }
   stir(ax, ay, bx, by) {
     return this.api.salon_stir(ax, ay, bx, by)
+  }
+  // The resting skeleton. Flesh is modelled around the bones Blood moves.
+  bones() {
+    this.api.salon_bones(this.at.input[0], 75)
+    this.updateViews()
+    return Array.from({ length: 25 }, (_, i) => Array.from(this.input.subarray(i * 3, i * 3 + 3)))
   }
   handwork(serial) {
     return this.api.salon_handwork(this.h, serial) - 1
@@ -408,6 +417,11 @@ export class Salon {
     if (renderer.lost) return
     x.sync(renderer)
     renderer.textures.setField(4, 21, COUNT, this.fibers, this.feedback[38])
+    if (pose) {
+      this.api.salon_hands(this.h, ...this.at.palms)
+      this.updateViews()
+      renderer.textures.setField(10, 50, 2, this.palms)
+    }
     renderer.begin(x)
     if (pose) renderer.drawXR(x, frame, pose)
     else renderer.drawFlat(x)

@@ -29,15 +29,15 @@ fn rack_pose(desk: bxr.input.Pose, side: f32) -> bxr.input.Pose {
 }
 
 fn rack_center(id: u64) -> math.Vec3 {
-    if id >= 6 { return v(if id == 6 { -0.117 } else { 0.117 },-0.135,0.0) }
+    if id >= 6 { return v((id.to_f32() - 7.5) * 0.0805,-0.135,0.0) }
     v(if id % 2 == 0 { -0.081 } else { 0.081 },0.104 - (id / 2).to_f32() * 0.084,0.0)
 }
 
 fn rack_slot(p: math.Vec3) -> i32 {
     if p.x.abs() > 0.165 || p.y.abs() > 0.157 { return -1 }
-    for i in 0..8u64 {
+    for i in 0..10u64 {
         let a = p.sub(rack_center(i))
-        let r = if i < 6 { 0.078f32 } else { 0.042f32 }
+        let r = if i < 6 { 0.078f32 } else { 0.038f32 }
         let h = if i < 6 { 0.040f32 } else { 0.021f32 }
         if a.x.abs() < r && a.y.abs() < h { return i.to_i32() }
     }
@@ -62,7 +62,7 @@ fn rack_point(rack: bxr.input.Pose, a: bxr.interact.Actor) -> RackHit {
 
 /// Config 43 is one plus the drawer number. Zero stows the tray, including
 /// for native hosts that have no tray meshes. Commands 1..6 select a tool,
-/// 7 and 8 change drawer. A held button may only issue one command.
+/// 7 to 10 open a drawer. A held button may only issue one command.
 fn Game.rack_controls(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, side: f32, f: bxr.input.Frame, was: bool) -> bool {
     let c = g.config
     let page = c[43]
@@ -92,11 +92,6 @@ fn Game.rack_controls(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, side
             place(mut w,g.items[BEAM],ray,v(1.0,1.0,std.f32.max(d,0.001)),0.0,true)
         }
     }
-    place(mut w,g.items[RACK],pose,math.Vec3.ONE,c[13],true)
-    place(mut w,g.items[RACK_FACE],pose,math.Vec3.ONE,0.0,true)
-    let dot = bxr.input.Pose { pos: pose.point(v((page-2.5)*0.023,-0.135,0.006)),rot: pose.rot }
-    place(mut w,g.items[DRAWER_LIGHT],dot,math.Vec3.ONE,0.0,true)
-    let k = if c[36] > 0.5 { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 21.0) }
     // Wait until the host has equipped the selected model. The instrument
     // follows the hand away from its pad but cannot touch any hair yet.
     let carrying = a.active && g.rack.carrying != -1 && g.rack.carrying + 1 == c[44].to_i32()
@@ -104,10 +99,28 @@ fn Game.rack_controls(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, side
         let tip = a.pinch.add(a.aim.forward().scale(0.096))
         g.display_tool(mut w,a.aim,tip,c[14].to_u32(),f.time,g.hand.to_f32())
     }
+    g.lay_rack(mut w,pose,f,[if focus { hit.id } else { -1 },-1],if carrying { c[44].to_i32() - 1 } else { -1 })
+    focus || g.rack.captured
+}
+
+/// Draw the open drawer. In the hands-on station a tool that is being used
+/// leaves its pad empty, and the marker floats over the one to take next.
+fn Game.lay_rack(mut g: Game, mut w: bxr.World, pose: bxr.input.Pose, f: bxr.input.Frame, hover: [i32;2], away: i32) {
+    let c = g.config
+    let hands = c[64] > 0.5
+    place(mut w,g.items[RACK],pose,math.Vec3.ONE,c[13],true)
+    place(mut w,g.items[RACK_FACE],pose,math.Vec3.ONE,0.0,true)
+    let dot = bxr.input.Pose { pos: pose.point(v((c[43]-2.5)*0.0805,-0.1545,0.006)),rot: pose.rot }
+    place(mut w,g.items[DRAWER_LIGHT],dot,math.Vec3.ONE,0.0,true)
+    let k = if c[36] > 0.5 { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 21.0) }
     for i in 0..6u64 {
-        let selected = (i + 1).to_u32() == c[44].to_u32()
-        let hovered = focus && i.to_i32() == hit.id
-        let available = c[45].to_u32() & (1u32 << i.to_u32()) == 0
+        let id = i.to_i32()
+        let bit = 1u32 << i.to_u32()
+        let marked = hands && c[66].to_u32() == ON_SLOT && c[67].to_i32() == id
+        let selected = if hands { marked } else { id + 1 == c[44].to_i32() }
+        let hovered = id == hover[0] || id == hover[1]
+        let available = c[45].to_u32() & bit == 0
+        let taken = if hands { c[90].to_u32() & bit != 0 } else { id == away }
         let lift = if hovered && available { 0.021f32 } else if selected { 0.004f32 } else { 0.0f32 }
         g.rack.raise[i] += k * (lift - g.rack.raise[i])
         let at = rack_center(i)
@@ -115,11 +128,10 @@ fn Game.rack_controls(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, side
         let e = g.items[FIRST_SLOT+i]
         let lum = if available { 1.0f32 } else { 0.28f32 }
         w.set_color(e,bxr.rgba(lum,lum,lum,1.0))
-        place(mut w,e,model,math.Vec3.ONE,c[13],!selected || !carrying)
-        if selected {
+        place(mut w,e,model,math.Vec3.ONE,c[13],!taken)
+        if selected || hands && hovered && available && hover[0] != hover[1] {
             let light = bxr.input.Pose { pos: pose.point(at),rot: pose.rot }
             place(mut w,g.items[RACK_LIGHT],light,math.Vec3.ONE,0.0,true)
         }
     }
-    focus || g.rack.captured
 }

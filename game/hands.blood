@@ -1,0 +1,839 @@
+/// Working with both hands. Each one carries its own instrument, touches the
+/// hair where the instrument is, and can pick up, press or turn whatever is
+/// within reach of the chair. The host gives meaning to a short list of
+/// commands and never has to know about poses.
+namespace velour
+
+pub const TOOL_LEFT: u64 = 51
+pub const JOINT_LEFT: u64 = 52
+pub const HAND_LEFT: u64 = 53
+pub const HAND_RIGHT: u64 = 54
+pub const SHELF: u64 = 55
+pub const BELL: u64 = 56
+pub const SHUTTER: u64 = 57
+pub const CARD: u64 = 58
+pub const BOARD: u64 = 59
+pub const BOARD_FRAME: u64 = 60
+pub const SLATE: u64 = 61
+pub const SLATE_BODY: u64 = 62
+pub const PALETTE: u64 = 63
+pub const LOADED: u64 = 64
+pub const ARROW: u64 = 65
+pub const HAND_REFLECT: u64 = 66
+pub const TOOL_REFLECT: u64 = 68
+
+/// The photo camera sits after the last styling tool.
+pub const CAMERA: u32 = 24
+
+// What a hand is over, and what it just did.
+const ON_SLOT: u32 = 1
+const ON_STOW: u32 = 2
+const ON_TAB: u32 = 3
+const ON_BELL: u32 = 4
+const ON_SLATE: u32 = 5
+const ON_POT: u32 = 6
+const ON_BOARD: u32 = 7
+const ON_SHUTTER: u32 = 8
+const ON_CAMERA: u32 = 9
+const ON_CARD: u32 = 10
+const ON_TABLET: u32 = 11
+const ON_CHAIR: u32 = 12
+const ON_HAIR: u32 = 13
+const ON_RECALL: u32 = 14
+const ON_MENU: u32 = 15
+
+// The parts of the station that are out. A first lesson brings them one by one.
+const HAS_RACK: u32 = 1
+const HAS_CARD: u32 = 2
+const HAS_BELL: u32 = 4
+const HAS_CAMERA: u32 = 8
+const HAS_SLATE: u32 = 16
+const HAS_PALETTE: u32 = 32
+const HAS_BOARD: u32 = 64
+const HAS_CHAIR: u32 = 128
+const HAS_HAIR: u32 = 256
+const HAS_BUTTONS: u32 = 512
+
+const POTS: u64 = 24
+
+@derive(Copy)
+struct Focus {
+    kind: u32 = 0
+    a: f32 = 0.0
+    b: f32 = 0.0
+    point: math.Vec3 = math.Vec3.ZERO
+    /// Reached with a ray instead of the hand itself.
+    far: f32 = 0.0
+}
+
+@derive(Copy)
+struct Worker {
+    /// What an open hand was over, kept while its fingers close.
+    aimed: Focus = Focus {}
+    felt: Pick = Pick {}
+    closing: f32 = 1.0
+    pot: f32 = -1.0
+    tool: i32 = -1
+    /// A trigger that took something must open before it works on the client.
+    armed: bool = false
+    was: bool = false
+    last: math.Vec3 = math.Vec3.ZERO
+    twist: f32 = 0.0
+    touched: bool = false
+    turning: bool = false
+    angle: f32 = 0.0
+    level: f32 = 0.0
+    raising: bool = false
+    action: f32 = 0.0
+    buttons: u32 = 0
+    busy: bool = false
+}
+
+pub struct Handson {
+    palms: [Palm;2] = [Palm {};2]
+    work: [Worker;2] = [Worker {};2]
+    carried: i32 = -1
+    lead: u64 = 1
+    slate: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    slate_on: bool = false
+    palette: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    palette_on: bool = false
+    ring: f32 = 0.0
+}
+
+/// The lock closest to a point, within `reach`. This is what a hand feels.
+fn Hair.near(h: Hair, p: math.Vec3, reach: f32, zone: i32) -> Pick {
+    let best = Pick {}
+    let limit = reach * reach
+    for index in 0..h.locks.len() {
+        let l = h.locks[index]
+        if l.style.length <= 0.0 || (zone >= 0 && l.zone.to_i32() != zone) { continue }
+        if h.grip.latched && l.held_node == 0 { continue }
+        // No part of a lock is further than half its length from the middle.
+        let far = l.style.length * 0.5 + reach + 0.02
+        if l.pos[STEPS / 2].distance_sq(p) > far * far { continue }
+        for j in 0..STEPS {
+            let a = l.pos[j]
+            let edge = l.pos[j + 1].sub(a)
+            let q = p.sub(a)
+            let u = sat(q.dot(edge) / std.f32.max(0.0000001,edge.length_sq()))
+            let d = q.sub(edge.scale(u)).length_sq()
+            if d >= limit { continue }
+            limit = d
+            best.guide = index
+            best.distance = std.f32.sqrt(d)
+            best.point = a.add(edge.scale(u))
+            best.zone = l.zone.to_i32()
+            best.length = (j.to_f32() + u) * l.style.length / STEPS.to_f32()
+        }
+    }
+    best
+}
+
+/// Open fingers part the hair. Nothing is edited, so it falls back into
+/// place, which makes it safe to explore a finished style.
+fn Hair.ruffle(mut h: Hair, balls: [math.Vec3;12], count: u64) -> f32 {
+    if count == 0 { return 0.0 }
+    let moved: f32 = 0.0
+    for l in mut h.locks {
+        if l.held_node > 0 || l.style.clipped || l.style.braid > 0 || l.style.length < 0.05 { continue }
+        for k in 0..count {
+            let c = balls[k]
+            let r: f32 = if k % 6 == 5 { 0.034 } else { 0.0145 }
+            let far = l.style.length * 0.5 + r + 0.02
+            if l.pos[STEPS / 2].distance_sq(c) > far * far { continue }
+            for j in 2..=STEPS {
+                let d = l.pos[j].sub(c)
+                let q = d.length_sq()
+                if q >= r * r || q < 0.00000001 { continue }
+                let n = std.f32.sqrt(q)
+                let push = d.scale(std.f32.min(r - n,0.011) / n)
+                l.pos[j] = l.pos[j].add(push)
+                l.old[j] = l.old[j].add(push.scale(0.78))
+                moved += r - n
+            }
+        }
+    }
+    if moved > 0.0 { h.wake() }
+    moved
+}
+
+fn shelf_pose(desk: bxr.input.Pose, side: f32) -> bxr.input.Pose {
+    desk.compose(bxr.input.Pose { pos: v(-side * 0.345,-0.350,-0.350),rot: math.Quat.from_rotation_y(side * 0.66) })
+}
+fn bell_pose(desk: bxr.input.Pose, side: f32) -> bxr.input.Pose {
+    shelf_pose(desk,side).compose(bxr.input.Pose { pos: v(side * 0.078,0.008,0.028),rot: math.Quat.IDENTITY })
+}
+fn camera_rest(desk: bxr.input.Pose, side: f32) -> bxr.input.Pose {
+    shelf_pose(desk,side).compose(bxr.input.Pose { pos: v(-side * 0.066,0.041,0.022),rot: math.Quat.from_rotation_y(3.45) })
+}
+fn card_pose(desk: bxr.input.Pose, side: f32) -> bxr.input.Pose {
+    desk.compose(bxr.input.Pose { pos: v(-side * 0.392,-0.170,-0.436),rot: math.Quat.from_euler(.Yxz,side * 0.71,-0.33,0.0) })
+}
+fn board_pose(desk: bxr.input.Pose) -> bxr.input.Pose {
+    desk.compose(bxr.input.Pose { pos: v(0.0,0.300,-0.880),rot: math.Quat.from_rotation_x(0.33) })
+}
+
+/// The slate is worn like a watch on the hand that holds the hair.
+fn slate_pose(p: Palm, side: f32) -> bxr.input.Pose {
+    let wrist = p.joints[0]
+    let normal = wrist.rot.mul_vec3(math.Vec3.Y)
+    let up = wrist.rot.mul_vec3(v(side,0.0,0.0))
+    bxr.input.Pose { pos: wrist.point(v(0.0,0.041,0.052)).add(p.nudge),rot: frame_of(normal.neg(),up) }
+}
+
+fn pot_center(i: u64) -> math.Vec3 {
+    if i >= POTS { return v(0.112,0.0,0.0) }
+    v(((i % 6).to_f32() - 2.5) * 0.031 - 0.014,(1.5 - (i / 6).to_f32()) * 0.0305,0.0)
+}
+
+/// Where a hand meets a flat screen. A fingertip presses by going through.
+/// Holding a trigger near it, or pointing from further away, works too.
+fn Game.screen(g: Game, h: u64, a: bxr.interact.Actor, pose: bxr.input.Pose, size: math.Vec3, kind: u32, ray: bool) -> Focus {
+    let palm = g.hands.palms[h]
+    let points = [palm.tip,palm.tip]
+    if g.hands.work[h].tool >= 0 {
+        points[0] = palm.hold.pos
+        points[1] = working_end(palm.hold,g.hands.work[h].tool.to_u32(),if h == 0 { -1.0 } else { 1.0 }).pos
+    }
+    for p in points {
+        let q = pose.rot.conjugate().mul_vec3(p.sub(pose.pos))
+        if q.x.abs() <= size.x * 0.52 && q.y.abs() <= size.y * 0.52 && q.z > -0.028 && q.z < 0.050 {
+            return Focus {
+                kind,a: sat(q.x / size.x + 0.5),b: sat(0.5 - q.y / size.y)
+                point: pose.point(v(q.x,q.y,0.004)),far: std.f32.min(0.0,q.z - 0.050)
+            }
+        }
+    }
+    if !ray { return Focus {} }
+    let local = pose.relative(a.aim)
+    let dir = local.forward()
+    if dir.z > -0.05 || local.pos.z < 0.0 { return Focus {} }
+    let t = -local.pos.z / dir.z
+    let p = local.pos.add(dir.scale(t))
+    if t > 2.0 || p.x.abs() > size.x * 0.5 || p.y.abs() > size.y * 0.5 { return Focus {} }
+    Focus { kind,a: p.x / size.x + 0.5,b: 0.5 - p.y / size.y,point: pose.point(v(p.x,p.y,0.004)),far: t }
+}
+
+/// The station waits by the chair, so it is out of reach across the room.
+fn Game.has(g: Game, bit: u32) -> bool {
+    if g.tuck > 0.45 && bit & (HAS_RACK | HAS_CARD | HAS_BELL | HAS_CAMERA) != 0 { return false }
+    g.config[65].to_u32() & bit != 0
+}
+
+/// Keep a walking stylist out of the furniture. A real step or a lean is
+/// never pushed back.
+fn Game.walk_round(mut g: Game, mut w: bxr.World, before: bxr.input.Rig, f: bxr.input.Frame) {
+    let step = w.rig.pos.sub(before.pos)
+    step.y = 0.0
+    let turned = bxr.input.wrap_angle(w.rig.yaw - before.yaw).abs()
+    g.strode = step.length()
+    if step.length() < 0.0004 && turned < 0.002 { return }
+    let eye = w.rig.to_world(f.rig.to_room(f.head)).pos
+    let round = [v(0.0,0.31,-g.distance),v(-0.59,0.33,-0.32),v(-2.38,0.46,-0.52),v(2.38,0.46,-0.52),v(-3.02,0.42,0.93),v(3.02,0.42,0.93)]
+    if step.length() > 0.0004 {
+        for c in round {
+            let d = v(eye.x - c.x,0.0,eye.z - c.z)
+            let n = d.length()
+            if n < c.y && n > 0.001 {
+                let shift = d.scale((c.y - n) / n)
+                eye = eye.add(shift)
+                w.rig.pos = w.rig.pos.add(shift)
+            }
+        }
+    }
+    g.desk = w.rig.carry(before,g.desk)
+    g.moving = 0.30
+}
+
+/// After a walk, or a few real steps, the tools come to the stylist. They
+/// face the client whichever side the stylist stopped on.
+fn Game.gather_station(mut g: Game, f: bxr.input.Frame, placed: bool) {
+    let eye = f.head.pos
+    let to = v(-eye.x,0.0,-g.distance - eye.z)
+    let near = to.length() < 1.15
+    if placed {
+        g.moving = 0.0
+        g.tuck = 0.0
+        g.away = !near
+        return
+    }
+    let drift = v(eye.x - g.desk.pos.x,0.0,eye.z - g.desk.pos.z).length()
+    g.apart = if drift > 0.42 { g.apart + f.dt } else { 0.0 }
+    // A few real steps, or a real walk back to the chair, call it over too.
+    if g.moving <= 0.0 && (g.apart > 0.8 && !g.away || g.away && near) { g.moving = 0.30 }
+    let was = g.moving
+    g.moving = std.f32.max(0.0,g.moving - f.dt)
+    if was > 0.0 && g.moving <= 0.0 {
+        g.apart = 0.0
+        let heading = bxr.input.heading(f.head)
+        // Close to the chair but looking away still means working here.
+        let yaw = if near && to.length() > 0.05 { bxr.input.heading_of(to) } else { heading }
+        g.desk = bxr.input.Pose { pos: v(eye.x,g.desk.pos.y,eye.z),rot: math.Quat.from_rotation_y(yaw) }
+        if (eye.y - g.desk.pos.y).abs() > 0.16 { g.desk.pos.y = eye.y }
+        g.away = !near
+    }
+    let want: f32 = if was > 0.0 || g.away { 1.0 } else { 0.0 }
+    let rate: f32 = if want > g.tuck { 16.0 } else { 9.0 }
+    g.tuck += (want - g.tuck) * (if g.config[36] > 0.5 { 1.0 } else { 1.0 - std.f32.exp(-f.dt * rate) })
+    if g.tuck < 0.004 { g.tuck = 0.0 }
+}
+
+fn Game.reach_for(g: Game, h: u64, a: bxr.interact.Actor, side: f32, eye: math.Vec3) -> Focus {
+    let palm = g.hands.palms[h]
+    let work = g.hands.work[h]
+    let own: f32 = if h == 0 { -1.0 } else { 1.0 }
+    let tool = work.tool
+    let end = if tool >= 0 { working_end(palm.hold,tool.to_u32(),own).pos } else { palm.tip }
+    let empty = tool < 0
+    let size = std.f32.clamp(g.config[32],0.69,1.51)
+    // The slate is on the other wrist.
+    if g.hands.slate_on && own == side {
+        let f = g.screen(h,a,g.hands.slate,v(0.118,0.084,0.0),ON_SLATE,false)
+        if f.kind != 0 { return f }
+    }
+    if g.hands.palette_on && own == side {
+        let q = g.hands.palette.rot.conjugate().mul_vec3(end.sub(g.hands.palette.pos))
+        if q.z > -0.035 && q.z < 0.034 {
+            for i in 0..=POTS {
+                let d = q.sub(pot_center(i))
+                let r: f32 = if i == POTS { 0.022 } else { 0.0158 }
+                if d.x.abs() < r && d.y.abs() < r {
+                    return Focus { kind: ON_POT,a: i.to_f32(),point: g.hands.palette.point(pot_center(i)) }
+                }
+            }
+        }
+    }
+    if g.config[28] > 0.5 {
+        let f = g.screen(h,a,g.tablet_pose(side),v(0.36 * size,0.48 * size,0.0),ON_TABLET,true)
+        if f.kind != 0 { return f }
+    }
+    if g.has(HAS_BELL) {
+        let bell = bell_pose(g.desk,side).point(v(0.0,0.032,0.0))
+        for p in [palm.tip,palm.middle,end] {
+            if p.distance(bell) < 0.052 { return Focus { kind: ON_BELL,point: bell } }
+        }
+        if empty && a.aim.pos.distance(bell) < 0.9 {
+            let along = bell.sub(a.aim.pos).dot(a.aim.forward())
+            if along > 0.0 && a.aim.pos.add(a.aim.forward().scale(along)).distance(bell) < 0.036 {
+                return Focus { kind: ON_BELL,point: bell,far: along }
+            }
+        }
+    }
+    if g.has(HAS_CAMERA) && empty && g.hands.carried < 0 {
+        let at = camera_rest(g.desk,side).pos
+        if palm.hold.pos.distance(at) < 0.085 || palm.middle.distance(at) < 0.075 {
+            return Focus { kind: ON_CAMERA,point: at }
+        }
+    }
+    if g.has(HAS_RACK) {
+        let rack = rack_pose(g.desk,side)
+        // The grip takes tools. Only a fingertip, or the end of a tool, presses.
+        for n in 0..2u64 {
+            let p = if n == 0 { palm.hold.pos } else if empty { palm.tip } else { end }
+            let q = rack.rot.conjugate().mul_vec3(p.sub(rack.pos))
+            if q.z > -0.05 && q.z < 0.088 {
+                let id = rack_slot(q)
+                if id >= 6 && n == 0 { continue }
+                if id >= 6 { return Focus { kind: ON_TAB,a: (id - 6).to_f32(),point: rack.point(v(q.x,q.y,0.01)),far: std.f32.min(0.0,q.z - 0.05) } }
+                if id >= 0 { return Focus { kind: ON_SLOT,a: id.to_f32(),point: rack.point(rack_center(id.to_u64()).add(v(0.0,0.0,0.03))) } }
+                if !empty && q.x.abs() < 0.19 && q.y.abs() < 0.20 { return Focus { kind: ON_STOW,point: rack.pos } }
+            }
+        }
+        if empty {
+            let ray = rack_point(rack,a)
+            if ray.id >= 6 { return Focus { kind: ON_TAB,a: (ray.id - 6).to_f32(),point: ray.point,far: ray.point.distance(a.aim.pos) } }
+            if ray.id >= 0 { return Focus { kind: ON_SLOT,a: ray.id.to_f32(),point: ray.point,far: ray.point.distance(a.aim.pos) } }
+        }
+    }
+    if g.has(HAS_CARD) && g.config[28] < 0.5 {
+        let f = g.screen(h,a,card_pose(g.desk,side),v(0.23,0.30,0.0),ON_CARD,empty)
+        if f.kind != 0 { return f }
+    }
+    if g.has(HAS_BOARD) && g.has(HAS_BUTTONS) {
+        let f = g.screen(h,a,board_pose(g.desk),v(0.50,0.25,0.0),ON_BOARD,true)
+        // Only the strip along the bottom of the board has buttons.
+        if f.kind != 0 && f.b > 0.74 { return f }
+    }
+    Focus {}
+}
+
+fn Game.tablet_pose(g: Game, side: f32) -> bxr.input.Pose {
+    let c = g.config
+    g.desk.compose(bxr.input.Pose {
+        // Hands-on, it hangs clear of the shelf.
+        pos: v(-side * (0.406 + c[29]),(if c[64] > 0.5 { -0.020 } else { -0.128 }) + c[30],-0.478)
+        rot: math.Quat.from_euler(.Yxz,side * 0.645,-0.19,0.0)
+    })
+}
+
+fn Game.settle_desk(mut g: Game, f: bxr.input.Frame, fresh: bool) {
+    if !fresh && g.config[39] < 0.5 { return }
+    let at = if fresh { v(0.0,f.head.pos.y,0.0) } else { f.head.pos }
+    let yaw = if fresh { 0.0f32 } else { bxr.input.heading(f.head) }
+    g.desk = bxr.input.Pose { pos: at,rot: math.Quat.from_rotation_y(yaw) }
+    g.pointing_panel = false
+    g.rack.captured = false
+    g.poking = false
+    g.gripping = false
+}
+
+/// Pose both hands, in either way of playing. Returns after filling `palms`.
+fn Game.follow_hands(mut g: Game, f: bxr.input.Frame, mut actors: [bxr.interact.Actor;2], near_screen: [bool;2]) {
+    for h in 0..2u64 {
+        let raw = g.config[72 + h * 8].to_i32() - 1
+        let tool = if g.config[64] < 0.5 && raw >= 0 { -1i32 } else if raw >= 0 && lathers(raw.to_u32()) { -1 } else { raw }
+        // Longer arms for anyone who cannot, or would rather not, stretch.
+        // Nothing changes close to the body, and the rest grows smoothly.
+        let shoulder = f.head.point(v(if h == 0 { -0.17 } else { 0.17 },0.0,0.02))
+        shoulder.y = f.head.pos.y - 0.20
+        let arm = actors[h].grip.pos.sub(shoulder)
+        let out = sat((arm.length() - 0.16) * 2.6)
+        let stretch = arm.normalize_or_zero().scale(std.f32.clamp(g.config[92],0.0,0.6) * out * out * (3.0 - 2.0 * out))
+        let a = actors[h]
+        a.grip.pos = a.grip.pos.add(stretch)
+        a.aim.pos = a.aim.pos.add(stretch)
+        a.pinch = a.pinch.add(stretch)
+        a.tip = a.tip.add(stretch)
+        actors[h] = a
+        g.hands.palms[h].follow(f,a,h,tool,near_screen[h],stretch)
+    }
+}
+
+fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.input.Pose, fresh: bool) {
+    let c = g.config
+    let actors = bxr.interact.actors(g.tracker,f)
+    let preferred: u64 = if c[27] > 0.5 { 0 } else { 1 }
+    let side: f32 = if preferred == 1 { 1.0 } else { -1.0 }
+    let closed = c[40] > 0.5
+    g.settle_desk(f,fresh)
+    g.gather_station(f,fresh || c[39] > 0.5)
+    // Sink out of the way while walking, and rise again on arrival.
+    let level = g.desk.pos.y
+    g.desk.pos.y -= g.tuck * 0.30
+    if fresh {
+        g.hands.work = [Worker {};2]
+        g.hair.let_go()
+        g.hands.carried = -1
+    }
+    let ready = [false;2]
+    for h in 0..2u64 { ready[h] = g.hands.work[h].busy }
+    g.follow_hands(f,mut actors,ready)
+    let other = 1 - preferred
+    let worn = g.hands.palms[other]
+    g.hands.slate_on = g.has(HAS_SLATE) && worn.live
+    if g.hands.slate_on {
+        g.hands.slate = slate_pose(worn,-side)
+        let facing = g.hands.slate.rot.mul_vec3(math.Vec3.Z).dot(f.head.pos.sub(g.hands.slate.pos).normalize_or_zero())
+        if facing < 0.12 { g.hands.slate_on = false }
+    }
+    let painting = g.has(HAS_PALETTE) && !closed && (c[72 + preferred * 8].to_i32() - 1 == TINT.to_i32() || c[72 + preferred * 8].to_i32() - 1 == FOIL.to_i32())
+    g.hands.palette_on = painting
+    if painting {
+        let free = worn.live && c[72 + other * 8] < 0.5 && !g.hands.work[other].turning && !(g.hair.grip.latched)
+        let at = if free { worn.middle.add(v(0.0,0.070,-0.012)) } else { g.desk.point(v(-side * 0.13,-0.33,-0.27)) }
+        let eye = f.head.pos.sub(at)
+        let face = math.Quat.from_rotation_y(std.f32.atan2(eye.x,eye.z)).mul(math.Quat.from_rotation_x(-0.80))
+        let k = if g.hands.palette.pos.distance(at) > 0.4 { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 22.0) }
+        g.hands.palette = bxr.input.Pose { pos: g.hands.palette.pos.lerp(at,k),rot: g.hands.palette.rot.slerp(face,k) }
+    }
+    let balls = [math.Vec3.ZERO;12]
+    let count: u64 = 0
+    let hover: [i32;2] = [-1,-1]
+    let lead = g.hands.lead
+    let turned = false
+    g.active = false
+    g.input = false
+    for h in 0..2u64 {
+        let a = actors[h]
+        let base = 64 + h * 32
+        let own: f32 = if h == 0 { -1.0 } else { 1.0 }
+        let at = 72 + h * 8
+        let work = g.hands.work[h]
+        let wanted = c[at].to_i32() - 1
+        if work.tool != wanted {
+            work.tool = wanted
+            work.armed = false
+            work.was = false
+        }
+        work.action = sat(work.action - f.dt * 5.5)
+        let palm = g.hands.palms[h]
+        g.feedback[base] = if a.active { 1.0 } else { 0.0 }
+        g.feedback[base + 2] = -1.0
+        if !a.active {
+            work.was = false
+            work.turning = false
+            g.hands.work[h] = work
+            continue
+        }
+        g.feedback[base + 23] = if palm.bare { 1.0 } else { 0.0 }
+        g.feedback[base + 20] = a.select.value
+        put3(mut g.feedback,base + 25,palm.middle)
+        let press = a.select.down || a.grab.down
+        let held = a.select.held || a.grab.held
+        if !held { work.armed = true }
+        let tool = work.tool
+        put3(mut g.feedback,132 + h * 3,palm.hold.pos)
+        put3(mut g.feedback,138 + h * 3,if tool >= 0 { working_end(palm.hold,tool.to_u32(),own).pos } else { palm.tip })
+        let empty = tool < 0 || tool == GATHER.to_i32()
+        let soapy = tool >= 0 && lathers(tool.to_u32())
+        let command: u32 = 0
+        let arg: f32 = 0.0
+
+        // Face buttons are a shortcut for what the hands can already do.
+        let bits = f.hands[h].buttons
+        if bits & bxr.abi.BTN_PRIMARY != 0 && work.buttons & bxr.abi.BTN_PRIMARY == 0 { command = if tool >= 0 { ON_STOW } else { ON_RECALL } }
+        if bits & bxr.abi.BTN_SECONDARY != 0 && work.buttons & bxr.abi.BTN_SECONDARY == 0 { command = ON_MENU }
+        work.buttons = bits
+
+        // Instruments stop at the skull and shoulders instead of passing through.
+        let hold = palm.hold
+        let end = if tool >= 0 && !soapy { working_end(hold,tool.to_u32(),own) } else { bxr.input.Pose { pos: palm.tip,rot: hold.rot } }
+        if soapy || empty && !palm.bare { end.pos = palm.joints[9].pos.lerp(palm.joints[14].pos,0.5) }
+        let local = head.relative(end)
+        if local.pos.y > -0.40 && local.pos.length() < 0.52 && tool != CAMERA.to_i32() && !work.turning {
+            let free = g.hair.posture.project(local.pos,if soapy || empty { 0.02 } else { 0.05 })
+            let shift = free.sub(local.pos)
+            if shift.length() < 0.13 {
+                local.pos = free
+                palm.nudge = palm.nudge.lerp(head.rot.mul_vec3(shift),1.0 - std.f32.exp(-f.dt * 40.0))
+            } else { palm.nudge = math.Vec3.ZERO }
+        } else { palm.nudge = palm.nudge.scale(std.f32.exp(-f.dt * 22.0)) }
+        if palm.nudge.length_sq() < 0.0000002 { palm.nudge = math.Vec3.ZERO }
+        g.hands.palms[h].nudge = palm.nudge
+        end.pos = head.point(local.pos)
+
+        let busy = work.was || work.turning || (g.hair.grip.latched && g.hand == h)
+        let focus = if busy { Focus {} } else { g.reach_for(h,a,side,f.head.pos) }
+        // A closer lock wins over a screen that is merely behind it.
+        let feel = if closed || !g.has(HAS_HAIR) || focus.kind != 0 && focus.far <= 0.0 { Pick {} }
+            else if empty || soapy { g.hair.near(local.pos,0.046,-1) }
+            else { Pick {} }
+        if focus.far > 0.0 && feel.zone >= 0 { focus = Focus {} }
+        // An instrument in the hair is working, however near the tray is.
+        if focus.kind == ON_STOW && !soapy && g.hair.near(local.pos,0.05,-1).zone >= 0 { focus = Focus {} }
+        // Every pot is a new touch, so sliding along the palette works.
+        if focus.kind == ON_POT && focus.a != work.pot { work.touched = false }
+        work.pot = if focus.kind == ON_POT { focus.a } else { -1.0 }
+        // Fingers travel as they pinch. The choice was made before they moved.
+        if palm.bare && !busy {
+            if a.select.value < 0.2 && !held {
+                work.aimed = focus
+                work.felt = feel
+                work.closing = 0.0
+            } else {
+                work.closing += f.dt
+                if work.closing < 0.45 && work.aimed.kind != 0 {
+                    focus = work.aimed
+                    feel = Pick {}
+                } else if work.closing < 0.45 && work.felt.zone >= 0 {
+                    focus = Focus {}
+                    feel = work.felt
+                } else if work.closing < 0.45 && focus.kind == ON_STOW { focus = Focus {} }
+            }
+        }
+        // Beside the chair a grip or a fist is for the chair, even through long
+        // hair. The trigger still points, and a pinch still lifts a lock.
+        let axis = v(0.0,g.height,-g.distance)
+        let away = palm.middle.sub(axis)
+        let across = std.f32.sqrt(away.x * away.x + away.z * away.z)
+        let beside = across < 0.47 && away.y < -0.09 && away.y > -0.80
+        if beside && empty && !busy && a.grab.held && !a.select.held && !closed && g.has(HAS_CHAIR) && (focus.kind == 0 || focus.far > 0.0) {
+            focus = Focus {}
+            feel = Pick {}
+        }
+        if focus.kind == ON_SLOT || focus.kind == ON_TAB { hover[h] = focus.a.to_i32() + (if focus.kind == ON_TAB { 6 } else { 0 }) }
+        let screen = focus.kind == ON_SLATE || focus.kind == ON_CARD || focus.kind == ON_BOARD || focus.kind == ON_TABLET || focus.kind == ON_TAB
+        if focus.kind != 0 {
+            g.feedback[base + 29] = focus.kind.to_f32()
+            g.feedback[base + 30] = focus.a
+            g.feedback[base + 31] = focus.b
+            // A finger 5 cm in front of the glass is at -0.0, the glass is -0.05.
+            let through = screen && focus.far <= -0.043
+            let touch = through || focus.kind == ON_BELL && focus.far <= 0.0 || focus.kind == ON_POT
+            let choose = press && work.armed
+            if (touch || choose) && !work.touched {
+                command = focus.kind
+                arg = focus.a
+                work.armed = false
+                work.touched = true
+            }
+            if focus.kind == ON_STOW && !choose { work.touched = false }
+            if !touch && !held && (focus.far > -0.030 || !screen) { work.touched = false }
+            if screen && focus.kind != ON_SLATE || focus.far > 0.0 {
+                place(mut w,g.items[if h == 0 { LEFT } else { CURSOR }],bxr.input.Pose { pos: focus.point,rot: f.head.rot },math.Vec3.splat(0.006),0.0,true)
+            }
+            if focus.far > 0.05 { place(mut w,g.items[BEAM],a.aim,v(1.0,1.0,focus.far),0.0,true) }
+        } else if !held { work.touched = false }
+        work.busy = focus.kind != 0 && screen
+
+        // Empty hands turn the chair by its shoulders, or raise it.
+        let on_chair = empty && g.has(HAS_CHAIR) && !closed && focus.kind == 0 && feel.zone < 0 && across > 0.07
+            && (beside || a.grab.held && !palm.bare && across < 0.62 && away.y > -0.8)
+        if work.turning {
+            if !held { work.turning = false } else {
+                let angle = std.f32.atan2(away.x,away.z)
+                if !turned {
+                    g.feedback[18] = std.f32.clamp(bxr.input.wrap_angle(angle - work.angle),-0.3,0.3)
+                    if (palm.middle.y - work.level).abs() > 0.055 { work.raising = true }
+                    if work.raising { g.feedback[19] = std.f32.clamp(palm.middle.y - work.level,-0.035,0.035) }
+                }
+                if work.raising { work.level = palm.middle.y }
+                work.angle = angle
+                turned = true
+            }
+        } else if on_chair && press && work.armed {
+            work.turning = true
+            work.raising = false
+            work.angle = std.f32.atan2(away.x,away.z)
+            work.level = palm.middle.y
+            work.armed = false
+        }
+        if (on_chair || work.turning) && focus.kind == 0 {
+            g.feedback[base + 29] = ON_CHAIR.to_f32()
+            g.feedback[base + 30] = if work.turning { 1.0 } else { 0.0 }
+        }
+
+        if command == 0 && tool == CAMERA.to_i32() && a.select.down && work.armed {
+            command = ON_SHUTTER
+            work.armed = false
+        }
+        // Styling. A free hand lifts a lock. An instrument works at its own tip.
+        let working = false
+        let lifting = false
+        let pick = feel
+        let hit = false
+        if !closed && g.has(HAS_HAIR) && focus.kind == 0 && !work.turning && tool != CAMERA.to_i32() {
+            if empty {
+                let mine = g.hair.grip.latched && g.hand == h
+                let grab = a.select.held || a.grab.held
+                if mine && !grab { g.hair.let_go() }
+                else if mine {
+                    pick = g.hair.follow(local)
+                    lifting = true
+                    hit = true
+                } else if press && work.armed && pick.zone >= 0 && !g.hair.grip.latched {
+                    g.hair.grasp(local,pick,0.029,-1)
+                    if g.hair.grip.latched {
+                        g.hand = h
+                        lifting = true
+                        hit = true
+                        g.last = pick.point
+                        work.last = pick.point
+                    }
+                }
+            } else {
+                let kind = tool.to_u32()
+                let zone = c[at + 1].to_i32()
+                let assist: f32 = if c[26] > 0.5 { 0.036 + c[31] * 0.16 } else { 0.019 }
+                let toss = heft(kind).throw
+                let reach = local.rot.mul_vec3(v(0.0,0.0,-1.0))
+                if toss > 0.0 {
+                    pick = g.hair.hit(local.pos,reach,0.026,zone)
+                    if pick.distance > toss { pick = Pick {} }
+                }
+                if pick.zone < 0 || toss == 0.0 { pick = g.hair.near(local.pos,assist + (if soapy { 0.014 } else { 0.0 }),zone) }
+                hit = pick.zone >= 0
+                if kind == RAZOR && hit && pick.zone != 6 {
+                    let ray = pick.point.sub(local.pos).normalize_or_zero()
+                    pick.point = razor_point(local.pos.sub(reach.scale(0.05)),if ray.length_sq() > 0.5 { ray } else { reach },pick)
+                }
+                working = hit && (touches(kind) || a.select.held && work.armed)
+            }
+        }
+        if lifting || working {
+            if a.select.down || lifting && !work.was { work.twist = a.aim.rot.mul_vec3(math.Vec3.Y).x }
+            g.feedback[base + 13] = std.f32.clamp((a.aim.rot.mul_vec3(math.Vec3.Y).x - work.twist) * 0.21,-0.24,0.24)
+            let moved = if lifting { pick.point.sub(work.last) } else { local.pos.sub(work.last) }
+            if work.was && moved.length() < 0.115 { put3(mut g.feedback,base + 6,moved) }
+            work.last = if lifting { pick.point } else { local.pos }
+        } else { work.last = local.pos }
+        work.was = lifting || working
+        if hit {
+            let style = g.hair.locks[pick.guide].style
+            g.feedback[base + 1] = 1.0
+            g.feedback[base + 2] = pick.zone.to_f32()
+            put3(mut g.feedback,base + 3,pick.point)
+            g.feedback[base + 14] = style.wet
+            g.feedback[base + 15] = style.knots
+            g.feedback[base + 16] = style.density * g.hair.density
+            g.feedback[base + 17] = style.length
+            g.feedback[base + 18] = hex_color(style.ends).to_f32()
+        }
+        put3(mut g.feedback,base + 10,head.point(if hit { pick.point } else { local.pos }))
+        g.feedback[base + 9] = if working || lifting { 1.0 } else { 0.0 }
+        g.feedback[base + 19] = if lifting { g.hair.grip.count.to_f32() } else { 0.0 }
+        if feel.zone >= 0 && !lifting { g.feedback[base + 28] = 1.0 }
+        if empty && !lifting && !work.turning && !closed && c[36] < 0.5 && g.has(HAS_HAIR) && local.pos.length() < 0.42 {
+            for k in 0..5u64 {
+                let joint = if k == 0 { 4u64 } else { 4 + k * 5 }
+                balls[count] = head.rot.conjugate().mul_vec3(palm.joints[joint].pos.add(palm.nudge).sub(head.pos))
+                count += 1
+            }
+            balls[count] = head.rot.conjugate().mul_vec3(palm.middle.add(palm.nudge).sub(head.pos))
+            count += 1
+        }
+        if command != 0 {
+            g.feedback[base + 21] = command.to_f32()
+            g.feedback[base + 22] = arg
+        }
+        if working || lifting { lead = h }
+        g.hands.work[h] = work
+        g.carry_tool(mut w,h,side,f)
+    }
+    if g.hair.grip.latched && !actors[g.hand].active { g.hair.let_go() }
+    if count == 6 { for k in 6..12u64 { balls[k] = v(9.0,9.0,9.0) } }
+    let stirred = g.hair.ruffle(balls,count)
+    for h in 0..2u64 { if g.feedback[64 + h * 32 + 28] > 0.5 { g.feedback[64 + h * 32 + 24] = stirred } }
+    // One hand speaks for both wherever only one instrument is expected.
+    if !g.hands.work[lead].was && c[72 + lead * 8] < 0.5 && c[72 + (1 - lead) * 8] > 0.5 { lead = 1 - lead }
+    g.hands.lead = lead
+    let base = 64 + lead * 32
+    g.input = actors[lead].active
+    g.active = g.feedback[73] > 0.5 || g.feedback[105] > 0.5
+    g.feedback[4] = g.feedback[base + 1]
+    g.feedback[5] = g.feedback[base + 2]
+    for i in 0..3u64 {
+        g.feedback[6 + i] = g.feedback[base + 3 + i]
+        g.feedback[9 + i] = g.feedback[base + 6 + i]
+        g.feedback[21 + i] = g.feedback[base + 10 + i]
+    }
+    g.feedback[12] = g.feedback[base + 9]
+    g.feedback[13] = lead.to_f32()
+    for i in 0..3u64 { g.feedback[42 + i] = g.feedback[base + 14 + i] }
+    g.feedback[35] = if g.feedback[base + 19] > 0.5 { 1.0 } else { 0.0 }
+    g.feedback[36] = g.feedback[base + 19]
+    g.furnish(mut w,f,side,hover)
+    g.point_out(mut w,f,head,side)
+    g.feedback[144] = g.strode
+    g.feedback[145] = if g.away { 1.0 } else { 0.0 }
+    g.desk.pos.y = level
+}
+
+/// The instrument and its moving half, plus their mirror images.
+fn Game.carry_tool(mut g: Game, mut w: bxr.World, h: u64, side: f32, f: bxr.input.Frame) {
+    let c = g.config
+    let own: f32 = if h == 0 { -1.0 } else { 1.0 }
+    let raw = g.hands.work[h].tool
+    if raw < 0 || lathers(raw.to_u32()) || raw == GATHER.to_i32() { return }
+    let tool = raw.to_u32()
+    let palm = g.hands.palms[h]
+    let hold = palm.hold
+    hold.pos = hold.pos.add(palm.nudge)
+    let mirror = c[10] > 0.5 && c[5].to_u32() == 0
+    let flip = v(own,1.0,1.0)
+    let body = carry_pose(hold,tool,own)
+    let slot = if h == 0 { TOOL_LEFT } else { TOOL }
+    if tool == CAMERA {
+        place(mut w,g.items[SHUTTER],body,math.Vec3.ONE,0.0,true)
+        g.hands.carried = h.to_i32()
+        return
+    }
+    place(mut w,g.items[slot],body,flip,0.0,true)
+    place(mut w,g.items[TOOL_REFLECT + h * 2],reflect(body),flip.mul(v(1.0,1.0,-1.0)),0.0,mirror)
+    if c[78 + h * 8] < 0.5 { return }
+    let squeeze = std.f32.max(sat(g.feedback[64 + h * 32 + 20]),std.f32.sin(g.hands.work[h].action * std.f32.PI))
+    if g.hands.work[h].was { squeeze = 0.5 + 0.5 * std.f32.sin(f.time * 15.0) }
+    let moving = body
+    if tool == SHEARS || tool == THIN || tool == CLIP || tool == IRON || tool == CURLER {
+        moving.rot = body.rot.mul(math.Quat.from_rotation_z(own * (0.485 - squeeze * 0.47)))
+    } else if tool == CLIPPERS || tool == DETAIL {
+        moving.pos = body.point(v(0.0,0.0,0.0015 * std.f32.sin(f.time * 99.0) * (if g.hands.work[h].was { 1.0 } else { 0.0 })))
+    }
+    place(mut w,g.items[slot + 1],moving,flip,0.0,true)
+    place(mut w,g.items[TOOL_REFLECT + h * 2 + 1],reflect(moving),flip.mul(v(1.0,1.0,-1.0)),0.0,mirror)
+}
+
+/// Lay out the station around the chair.
+fn Game.furnish(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, side: f32, hover: [i32;2]) {
+    let c = g.config
+    let menu = c[28] > 0.5
+    if menu {
+        let size = std.f32.clamp(c[32],0.69,1.51)
+        let tablet = g.tablet_pose(side)
+        place(mut w,g.items[PANEL],tablet,math.Vec3.splat(size),0.0,true)
+        place(mut w,g.items[FRAME],tablet,math.Vec3.splat(size),0.0,true)
+    }
+    if g.has(HAS_RACK) { g.lay_rack(mut w,rack_pose(g.desk,side),f,hover,-1) }
+    let shelf = g.has(HAS_CARD) || g.has(HAS_BELL) || g.has(HAS_CAMERA)
+    place(mut w,g.items[SHELF],shelf_pose(g.desk,side),v(side,1.0,1.0),0.0,shelf)
+    place(mut w,g.items[CARD],card_pose(g.desk,side),math.Vec3.ONE,0.0,g.has(HAS_CARD) && !menu)
+    for h in 0..2u64 { if g.feedback[64 + h * 32 + 21].to_u32() == ON_BELL { g.hands.ring = 1.0 } }
+    g.hands.ring = sat(g.hands.ring - f.dt * 1.7)
+    let bell = bell_pose(g.desk,side)
+    bell.rot = bell.rot.mul(math.Quat.from_rotation_z(0.10 * g.hands.ring * std.f32.sin(f.time * 47.0)))
+    place(mut w,g.items[BELL],bell,math.Vec3.ONE,0.0,g.has(HAS_BELL))
+    let out = c[72].to_u32() == CAMERA + 1 || c[80].to_u32() == CAMERA + 1
+    if !out {
+        g.hands.carried = -1
+        place(mut w,g.items[SHUTTER],camera_rest(g.desk,side),math.Vec3.ONE,0.0,g.has(HAS_CAMERA))
+    }
+    let board = board_pose(g.desk)
+    place(mut w,g.items[BOARD],board,math.Vec3.ONE,0.0,g.has(HAS_BOARD))
+    place(mut w,g.items[BOARD_FRAME],board,math.Vec3.ONE,0.0,g.has(HAS_BOARD))
+    place(mut w,g.items[SLATE],g.hands.slate,math.Vec3.ONE,0.0,g.hands.slate_on)
+    place(mut w,g.items[SLATE_BODY],g.hands.slate,math.Vec3.ONE,0.0,g.hands.slate_on)
+    place(mut w,g.items[PALETTE],g.hands.palette,math.Vec3.ONE,0.0,g.hands.palette_on)
+    let loaded = c[88].to_i32()
+    if loaded >= 0 && loaded.to_u64() < POTS {
+        let ring = bxr.input.Pose { pos: g.hands.palette.point(pot_center(loaded.to_u64())),rot: g.hands.palette.rot }
+        place(mut w,g.items[LOADED],ring,math.Vec3.splat(0.0145),0.0,g.hands.palette_on)
+    }
+}
+
+/// Two drawn hands and their reflections. The skeleton itself goes to the
+/// host in one small texture.
+fn Game.show_hands(mut g: Game, mut w: bxr.World) {
+    let c = g.config
+    let mirror = c[10] > 0.5 && c[5].to_u32() == 0
+    let tone = rgb(c[89].to_u32())
+    for h in 0..2u64 {
+        let live = g.xr && g.hands.palms[h].live && c[19] > 0.5
+        let raw = c[72 + h * 8].to_i32() - 1
+        let foam = if raw >= 0 && lathers(raw.to_u32()) { 0.9f32 } else { 0.0 }
+        let e = g.items[HAND_LEFT + h]
+        let m = g.items[HAND_REFLECT + h]
+        w.set_color(e,bxr.rgba(tone.x,tone.y,tone.z,1.0))
+        w.set_color(m,bxr.rgba(tone.x,tone.y,tone.z,1.0))
+        place(mut w,e,bxr.input.Pose.IDENTITY,math.Vec3.ONE,h.to_f32() * 2.0 + foam,live)
+        let back = bxr.input.Pose { pos: v(0.0,0.0,2.0 * MIRROR_Z),rot: math.Quat.IDENTITY }
+        place(mut w,m,back,v(1.0,1.0,-1.0),h.to_f32() * 2.0 + foam,live && mirror)
+    }
+}
+
+/// A gold marker hovers over the next thing to use. When it is out of sight,
+/// it waits at the edge of the view and points the way.
+fn Game.point_out(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.input.Pose, side: f32) {
+    let c = g.config
+    let kind = c[66].to_u32()
+    if kind == 0 || c[68] < 0.5 { return }
+    let arg = c[67]
+    let preferred: u64 = if side > 0.0 { 1 } else { 0 }
+    let rack = rack_pose(g.desk,side)
+    let at = if kind == ON_SLOT { rack.point(rack_center(std.num.min(arg.to_u64(),5)).add(v(0.0,0.0,0.055))) }
+        else if kind == ON_TAB { rack.point(rack_center(6 + std.num.min(arg.to_u64(),3)).add(v(0.0,0.0,0.03))) }
+        else if kind == ON_STOW { rack.point(v(0.0,0.02,0.05)) }
+        else if kind == ON_BELL { bell_pose(g.desk,side).point(v(0.0,0.070,0.0)) }
+        else if kind == ON_CAMERA { camera_rest(g.desk,side).point(v(0.0,0.055,0.0)) }
+        else if kind == ON_CARD { card_pose(g.desk,side).point(v(0.0,0.17,0.02)) }
+        else if kind == ON_POT { g.hands.palette.point(pot_center(std.num.min(arg.to_u64(),POTS)).add(v(0.0,0.0,0.026))) }
+        else if kind == ON_SLATE { g.hands.palms[1 - preferred].joints[0].pos.add(v(0.0,0.10,0.0)) }
+        else if kind == ON_CHAIR { v(side * 0.235,g.height - 0.215,-g.distance + 0.02) }
+        else { head.point(v(if arg < 0.0 { -0.092 } else { 0.092 },0.105,0.055)) }
+    put3(mut g.feedback,128,at)
+    let bob = if c[36] > 0.5 { 0.0f32 } else { 0.011 * std.f32.sin(f.time * 4.4) }
+    let toward = at.sub(f.head.pos)
+    let local = f.head.rot.conjugate().mul_vec3(toward).normalize_or_zero()
+    let cone = std.f32.sqrt(local.x * local.x + local.y * local.y)
+    if local.z > -0.68 || local.y < -0.60 {
+        let edge = v(local.x,local.y,0.0).normalize_or_zero()
+        if cone < 0.001 { edge = v(side,0.0,0.0) }
+        let point = f.head.point(v(edge.x * 0.150,edge.y * 0.120,-0.335).add(edge.scale(bob)))
+        let rot = f.head.rot.mul(math.Quat.from_rotation_arc(math.Vec3.NEG_Y,edge))
+        place(mut w,g.items[ARROW],bxr.input.Pose { pos: point,rot },math.Vec3.splat(0.66),0.0,true)
+        g.feedback[131] = 1.0
+        return
+    }
+    let pose = bxr.input.Pose { pos: at.add(v(0.0,0.016 + bob,0.0)),rot: math.Quat.from_rotation_y(f.time * (if c[36] > 0.5 { 0.0 } else { 1.3 })) }
+    place(mut w,g.items[ARROW],pose,math.Vec3.ONE,0.0,true)
+}

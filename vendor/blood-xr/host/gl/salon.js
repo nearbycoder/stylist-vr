@@ -1,9 +1,9 @@
-// Velour's three forward shaders share Blood XR's instancing, UBOs and multiview path.
+// Velour's four forward shaders share Blood XR's instancing, UBOs and multiview path.
 // One guide texture supplies the live hairstyle and the mirror, including in stereo.
 export function salonProgram(kind, top, views, layout, blocks) {
   const start = top + '\nprecision highp float;\nprecision highp int;\n'
-  const vertex = start + views + '\n' + layout + blocks + common + (kind === 83 ? hairVertex : solidVertex)
-  const fragment = start + blocks + shade + (kind === 83 ? hairFragment : solidFragment)
+  const vertex = start + views + '\n' + layout + blocks + common + (kind === 83 ? hairVertex : kind === 84 ? handVertex : solidVertex)
+  const fragment = start + blocks + shade + (kind === 83 ? hairFragment : kind === 84 ? handFragment : solidFragment)
   return { vertex, fragment }
 }
 
@@ -266,7 +266,7 @@ void main(){
   float lips=band(here.y+.061,.017)*band(here.x,.031)*smoothstep(.079,.091,here.z);
   result=mix(result,result*vec3(.88,.60,.65)+spec*.024,lips);
   float blush=band(abs(here.x)-.046,.024)*band(here.y+.025,.028)*smoothstep(.05,.072,here.z);
-  result+=vec3(.045,-.008,.003)*blush;
+  result+=vec3(.045,-.008,.003)*blush*clamp(dot(result,vec3(1.1)),.2,1.);
   result*=shadow*mix(vec3(1.),vec3(.51,.426,.392),details.z);
   result*=lampTint(details.w);
   result*=.975+.05*hash(floor(here.xy*1640.+here.z*99.));
@@ -667,5 +667,77 @@ void main(){
     c=mix(c,mix(vec3(.78,.82,.94),vec3(1.,.83,.68),across*.5+.5)*foil*(.6+light*.64),wrap);
   }
   color=vec4(film(c*.70),1.);
+}
+`
+
+// Each hand is one resting mesh. Two bones carry every vertex, and both eyes
+// and the mirror read the same skeleton from a 50 by 2 texture.
+const handVertex = `
+layout(location=9) in vec4 a_skin;
+uniform highp sampler2D u_texture;
+vec3 swing(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+void main(){
+  int hand=int(i_scale.w*.5+.001);
+  ivec2 bones=ivec2(a_skin.xy*65535./1024.+.5);
+  vec4 qa=texelFetch(u_texture,ivec2(bones.x*2,hand),0);
+  vec4 qb=texelFetch(u_texture,ivec2(bones.y*2,hand),0);
+  vec3 ta=texelFetch(u_texture,ivec2(bones.x*2+1,hand),0).xyz;
+  vec3 tb=texelFetch(u_texture,ivec2(bones.y*2+1,hand),0).xyz;
+  float w=a_skin.z;
+  vec3 p=mix(swing(qa,a_pos)+ta,swing(qb,a_pos)+tb,w);
+  vec3 n=normalize(mix(swing(qa,a_normal.xyz),swing(qb,a_normal.xyz),w));
+  here=a_pos;
+  normal=n*sign(i_scale.xyz);
+  pigment=i_tint.rgb;
+  details=vec4(a_uv.y,i_scale.w-float(hand)*2.,a_uv.x,a_skin.w);
+  finishVertex(i_pos+p*i_scale.xyz);
+}
+`
+
+const handFragment = `
+float band(float x,float w){return 1.-smoothstep(w*.3,w,abs(x));}
+void main(){
+  vec3 N=normalize(normal);
+  vec3 V=normalize(viewDir);
+  if(dot(N,V)<0.)N=-N;
+  float ndv=sat(dot(N,V));
+  float k=sat(dot(N,keyLight));
+  float r=sat(dot(N,rimLight));
+  float fres=pow(1.-ndv,3.);
+  vec3 H=normalize(keyLight+V);
+  float spec=pow(sat(dot(N,H)),34.);
+  int m=int(details.x+.5);
+  vec3 result;
+  if(m==0){
+    vec3 base=pigment*pigment;
+    // The palm and fingertips are a little pinker than the back.
+    float palm=details.w;
+    base=mix(base,base*vec3(1.09,.88,.84)+vec3(.035,.012,.010),palm*.72);
+    float pores=hash(floor(here.xz*2300.+here.y*900.));
+    float crease=band(sin(here.z*760.+sin(here.x*240.)*1.4),.42)*.06*palm;
+    float facing=sat(.42+.58*dot(N,keyLight));
+    float fill=sat(.55+.45*dot(N,vec3(.4,.2,.84)));
+    result=base*(.33+.62*facing+.22*fill)*mix(vec3(.60,.42,.37),vec3(1.,.95,.93),facing);
+    result+=base*vec3(.80,.45,.36)*r*r*.45;
+    result+=warm*(.055*spec+.16*fres*(.35+r));
+    result*=.965+.05*pores-crease;
+    float foam=details.y;
+    if(foam>.02){
+      float bubbles=hash(floor(here.xz*410.+here.y*300.));
+      float cover=smoothstep(1.-foam*.94,1.,.55*bubbles+.5*sat(N.y*.5+.72));
+      result=mix(result,vec3(.68,.64,.61)*(.42+.55*facing+.18*bubbles)+.25*spec,cover);
+    }
+  }else if(m==1){
+    result=vec3(.20,.022,.045)*(.42+.62*k+.2*r)+vec3(.62)*pow(sat(dot(N,H)),90.)+.10*fres;
+  }else if(m==2){
+    vec3 cloth=vec3(.065,.013,.024);
+    float weave=.88+.18*sin(here.z*2600.)*sin(atan(here.y,here.x)*170.);
+    result=cloth*weave*(.55+.75*k+.5*r)+vec3(.12,.035,.05)*pow(1.-ndv,2.2);
+  }else{
+    vec3 gold=vec3(.72,.42,.16);
+    result=gold*(.28+.5*k+.35*r)+warm*(.7*spec+.2*fres);
+  }
+  result*=mix(.46,1.,details.z);
+  color=vec4(film(result*.75),1.);
 }
 `

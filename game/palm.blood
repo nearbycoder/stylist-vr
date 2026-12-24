@@ -1,0 +1,282 @@
+/// Two visible hands. A headset that tracks fingers supplies the joints. For
+/// a controller the same skeleton closes around the grip as buttons move.
+/// Everything the hands can do is measured from these poses, so what the
+/// stylist sees touch the hair is what touches the hair.
+namespace velour
+
+pub const JOINTS: u64 = 25
+pub const PALM_WORDS: u64 = 400
+
+@derive(Copy)
+pub struct Palm {
+    live: bool = false
+    bare: bool = false
+    joints: [bxr.input.Pose;25] = [bxr.input.Pose.IDENTITY;25]
+    curl: [f32;5] = [0.2f32;5]
+    /// Between the finger and thumb. Forward continues the fingers and up
+    /// is the thumb's side, with either kind of input.
+    hold: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    tip: math.Vec3 = math.Vec3.ZERO
+    middle: math.Vec3 = math.Vec3.ZERO
+    /// A surface under the instrument holds the drawn hand back.
+    nudge: math.Vec3 = math.Vec3.ZERO
+    fresh: bool = true
+}
+
+/// An orthonormal frame with -Z along `forward` and +Y as near to `up` as it can be.
+fn frame_of(forward: math.Vec3, up: math.Vec3) -> math.Quat {
+    let z = forward.neg().normalize_or_zero()
+    let x = up.cross(z).normalize_or_zero()
+    if z.length_sq() < 0.5 || x.length_sq() < 0.5 { return math.Quat.IDENTITY }
+    let y = z.cross(x)
+    let trace = x.x + y.y + z.z
+    if trace > 0.0 {
+        let s = std.f32.sqrt(trace + 1.0) * 2.0
+        return math.Quat { x: (y.z - z.y) / s,y: (z.x - x.z) / s,z: (x.y - y.x) / s,w: 0.25 * s }
+    }
+    if x.x > y.y && x.x > z.z {
+        let s = std.f32.sqrt(1.0 + x.x - y.y - z.z) * 2.0
+        return math.Quat { x: 0.25 * s,y: (y.x + x.y) / s,z: (z.x + x.z) / s,w: (y.z - z.y) / s }
+    }
+    if y.y > z.z {
+        let s = std.f32.sqrt(1.0 + y.y - x.x - z.z) * 2.0
+        return math.Quat { x: (y.x + x.y) / s,y: 0.25 * s,z: (z.y + y.z) / s,w: (z.x - x.z) / s }
+    }
+    let s = std.f32.sqrt(1.0 + z.z - x.x - y.y) * 2.0
+    math.Quat { x: (z.x + x.z) / s,y: (z.y + y.z) / s,z: 0.25 * s,w: (x.y - y.x) / s }
+}
+
+/// A right hand, palm down with the fingers slightly spread. Metres from the
+/// wrist. A left hand is the same with X reversed.
+fn joint_at(j: u64) -> math.Vec3 {
+    match j {
+        0 => v(0.0,0.0,0.0)
+        1 => v(-0.017,-0.009,-0.021)
+        2 => v(-0.040,-0.016,-0.050)
+        3 => v(-0.058,-0.020,-0.079)
+        4 => v(-0.070,-0.022,-0.104)
+        5 => v(-0.014,0.001,-0.030)
+        6 => v(-0.026,0.003,-0.090)
+        7 => v(-0.033,0.002,-0.130)
+        8 => v(-0.037,0.001,-0.154)
+        9 => v(-0.040,0.000,-0.175)
+        10 => v(-0.003,0.002,-0.031)
+        11 => v(-0.003,0.005,-0.093)
+        12 => v(-0.003,0.004,-0.138)
+        13 => v(-0.003,0.003,-0.165)
+        14 => v(-0.003,0.002,-0.188)
+        15 => v(0.009,0.001,-0.030)
+        16 => v(0.018,0.003,-0.088)
+        17 => v(0.025,0.002,-0.129)
+        18 => v(0.029,0.001,-0.154)
+        19 => v(0.032,0.000,-0.175)
+        20 => v(0.018,-0.001,-0.028)
+        21 => v(0.036,-0.002,-0.079)
+        22 => v(0.048,-0.003,-0.109)
+        23 => v(0.055,-0.004,-0.128)
+        _ => v(0.061,-0.005,-0.145)
+    }
+}
+
+fn joint_rest(j: u64, side: f32) -> bxr.input.Pose {
+    let flip = v(side,1.0,1.0)
+    let p = joint_at(j)
+    let tip = j == 4 || j == 9 || j == 14 || j == 19 || j == 24
+    let dir = if j == 0 { v(0.0,0.0,-1.0) } else if tip { p.sub(joint_at(j - 1)) } else { joint_at(j + 1).sub(p) }
+    let up = if j >= 1 && j <= 4 { v(-0.74,0.67,0.06) } else { v(0.0,1.0,0.0) }
+    bxr.input.Pose { pos: p.mul(flip),rot: frame_of(dir.mul(flip),up.mul(flip)) }
+}
+
+fn joint_parent(j: u64) -> u64 { if j % 5 == 1 && j == 1 || j == 5 || j == 10 || j == 15 || j == 20 { 0 } else { j - 1 } }
+
+/// Bend each finger about its own knuckles.
+fn joint_bend(j: u64, curl: [f32;5]) -> f32 {
+    if j <= 4 {
+        return if j == 2 { -0.62 * curl[0] } else if j == 3 { -0.95 * curl[0] } else { 0.0 }
+    }
+    let finger = j / 5
+    let c = curl[finger]
+    match (j - 5) % 5 {
+        1 => -1.30 * c
+        2 => -1.72 * c
+        3 => -0.98 * c
+        _ => 0.0
+    }
+}
+
+fn pose_fingers(wrist: bxr.input.Pose, side: f32, curl: [f32;5]) -> [bxr.input.Pose;25] {
+    let out = [wrist;25]
+    for j in 1..JOINTS {
+        let parent = joint_parent(j)
+        let local = joint_rest(parent,side).relative(joint_rest(j,side))
+        // The thumb swings across the palm to meet a closing finger.
+        if j == 1 {
+            local.rot = math.Quat.from_rotation_z(-side * 0.55 * curl[0]).mul(local.rot)
+        }
+        local.rot = local.rot.mul(math.Quat.from_rotation_x(joint_bend(j,curl)))
+        out[j] = out[parent].compose(local)
+    }
+    out
+}
+
+/// WebXR puts the grip in the middle of the palm, with -Z towards the thumb
+/// and the back of the right hand on +X.
+fn wrist_of_grip(grip: bxr.input.Pose, side: f32) -> bxr.input.Pose {
+    let forward = grip.rot.mul_vec3(v(0.0,-1.0,0.0))
+    let back = grip.rot.mul_vec3(v(side,0.0,0.0))
+    let rot = frame_of(forward,back)
+    bxr.input.Pose { pos: grip.pos.sub(rot.mul_vec3(v(side * 0.004,-0.024,-0.074))),rot }
+}
+
+/// How the fingers of a controller hand rest around what it is doing.
+fn grasp_shape(a: bxr.interact.Actor, tool: i32, pointing: bool) -> [f32;5] {
+    let press = sat(a.select.value)
+    let squeeze = sat(a.grab.value)
+    if tool == SHEARS.to_i32() || tool == THIN.to_i32() {
+        return [0.42 + 0.30 * press,0.62 + 0.06 * press,0.56 + 0.20 * press,0.62 + 0.2 * press,0.72]
+    }
+    if tool >= 0 { return [0.60 + 0.08 * press,0.52 + 0.18 * press,0.70,0.76,0.80] }
+    if pointing { return [0.62,0.03,0.80,0.86,0.88] }
+    let close = std.f32.max(press,squeeze)
+    [0.14 + 0.62 * close,0.12 + 0.50 * close,0.16 + (if press > squeeze { 0.30 } else { 0.55 }) * close,0.20 + 0.62 * squeeze + 0.16 * press,0.25 + 0.62 * squeeze + 0.14 * press]
+}
+
+fn Palm.follow(mut p: Palm, f: bxr.input.Frame, a: bxr.interact.Actor, h: u64, tool: i32, pointing: bool, stretch: math.Vec3) {
+    let side: f32 = if h == 0 { -1.0 } else { 1.0 }
+    p.live = a.active
+    if !a.active {
+        p.fresh = true
+        p.nudge = math.Vec3.ZERO
+        return
+    }
+    p.bare = a.kind == bxr.abi.HAND_TRACKED_HAND
+    let hold = p.hold
+    if p.bare && f.has_joints(h) {
+        for j in 0..JOINTS {
+            p.joints[j] = f.joint(h,j)
+            p.joints[j].pos = p.joints[j].pos.add(stretch)
+        }
+        let at = p.joints[4].pos.lerp(p.joints[9].pos,0.5)
+        if tool >= 0 {
+            // A held instrument rides on the wrist. Closing the fingers to work
+            // it must not carry its tip away from the hair.
+            let size = p.joints[6].pos.distance(p.joints[0].pos) / joint_at(6).distance(joint_at(0))
+            at = p.joints[0].point(v(-side * 0.032,-0.040,-0.112).scale(std.f32.clamp(size,0.7,1.35)))
+        }
+        let base = p.joints[0].pos.lerp(p.joints[6].pos,0.55)
+        let rot = frame_of(at.sub(base),p.joints[6].pos.sub(p.joints[21].pos))
+        hold = bxr.input.Pose { pos: at,rot }
+        // Fingertips quiver as they close. Steady the angle of the tool
+        // without letting its position trail the hand.
+        if !p.fresh { hold.rot = p.hold.rot.slerp(rot,1.0 - std.f32.exp(-f.dt * 24.0)) }
+    } else {
+        let wrist = if p.bare {
+            bxr.input.Pose { pos: a.grip.pos,rot: a.grip.rot }
+        } else { wrist_of_grip(a.grip,side) }
+        let want = grasp_shape(a,tool,pointing)
+        let k = if p.fresh { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 26.0) }
+        for i in 0..5u64 { p.curl[i] += (want[i] - p.curl[i]) * k }
+        p.joints = pose_fingers(wrist,side,p.curl)
+        // The anchor stays put while a trigger moves the finger.
+        hold = bxr.input.Pose { pos: wrist.point(v(-side * 0.032,-0.040,-0.112)),rot: a.aim.rot }
+    }
+    p.hold = hold
+    p.tip = p.joints[9].pos
+    p.middle = p.joints[0].pos.lerp(p.joints[11].pos,0.72)
+    p.fresh = false
+}
+
+/// Two texels for each joint, a rotation then a translation, that carry the
+/// resting mesh to where the bones are now.
+fn Palm.skin(p: Palm, side: f32, mut out: [f32], at: u64) {
+    for j in 0..JOINTS {
+        let rest = joint_rest(j,side)
+        let pose = p.joints[j]
+        let rot = pose.rot.mul(rest.rot.conjugate())
+        let shift = pose.pos.add(p.nudge).sub(rot.mul_vec3(rest.pos))
+        let k = at + j * 8
+        out[k] = rot.x
+        out[k + 1] = rot.y
+        out[k + 2] = rot.z
+        out[k + 3] = rot.w
+        put3(mut out,k + 4,shift)
+        out[k + 7] = 1.0
+    }
+}
+
+/// The part of an instrument that rests in the hand and the part that meets
+/// the hair, in the space of its model. The model points along -X.
+@derive(Copy)
+struct Heft {
+    grip: math.Vec3 = v(0.05,0.0,0.0)
+    head: math.Vec3 = v(-0.05,0.0,0.0)
+    /// Which way the working face looks.
+    face: math.Vec3 = v(-1.0,0.0,0.0)
+    /// Nose up from the pointing direction, then the turn about the handle.
+    pitch: f32 = 0.0
+    roll: f32 = 0.0
+    /// Air, water and mist carry past the nozzle.
+    throw: f32 = 0.0
+}
+
+const QUARTER: f32 = 1.5707963
+
+fn heft(tool: u32) -> Heft {
+    if tool == BRUSH || tool == GATHER {
+        return Heft { grip: v(0.052,0.0,0.0),head: v(-0.031,0.0,-0.024),face: v(0.0,0.0,-1.0),pitch: 0.80,roll: 1.0 }
+    }
+    if tool == COMB || tool == BRAID {
+        return Heft { grip: v(0.045,0.0,0.0),head: v(-0.040,0.017,0.0),face: v(0.0,1.0,0.0),pitch: 0.72,roll: 2.0 }
+    }
+    if tool == RINSE {
+        return Heft { grip: v(0.045,0.0,0.0),head: v(-0.044,0.0,-0.017),face: v(0.0,0.0,-1.0),pitch: 0.70,roll: 1.0,throw: 0.24 }
+    }
+    if tool == SHEARS || tool == THIN {
+        return Heft { grip: v(0.052,-0.004,0.0),head: v(-0.044,0.0,0.0),pitch: 0.10,roll: 1.0 }
+    }
+    if tool == CLIPPERS || tool == DETAIL {
+        return Heft { grip: v(0.046,0.0,0.0),head: v(-0.054,0.0,-0.004),pitch: 0.18,roll: 1.0 }
+    }
+    if tool == RAZOR { return Heft { grip: v(0.045,-0.016,0.0),head: v(-0.052,0.017,0.0),pitch: 0.12,roll: 2.0 } }
+    if tool == DRYER || tool == DIFFUSER {
+        return Heft { grip: v(0.068,-0.074,0.0),head: v(-0.064,0.0,0.0),throw: if tool == DRYER { 0.26 } else { 0.10 } }
+    }
+    if tool == MIST { return Heft { grip: v(0.014,-0.070,0.0),head: v(-0.055,0.004,0.0),throw: 0.24 } }
+    if tool == CURLER || tool == IRON { return Heft { grip: v(0.055,0.0,0.0),head: v(-0.050,0.0,0.0),pitch: 0.15 } }
+    if tool == TINT || tool == FOIL { return Heft { grip: v(0.048,0.0,0.0),head: v(-0.053,0.0,0.0),pitch: 0.16,roll: 1.0 } }
+    if tool == EXTEND { return Heft { grip: v(-0.010,0.0,0.0),head: v(-0.034,0.0,0.0) } }
+    if tool == CAMERA { return Heft { grip: v(0.0,-0.030,0.0),head: v(0.0,0.0,-0.06),face: v(0.0,0.0,-1.0) } }
+    // Bottles stay on the stand. Lather, conditioner and masks go on by hand.
+    if lathers(tool) { return Heft { grip: math.Vec3.ZERO,head: math.Vec3.ZERO } }
+    Heft { grip: v(0.022,0.0,0.0),head: v(-0.052,0.0,0.0),pitch: 0.12,roll: 1.0 }
+}
+
+pub fn lathers(tool: u32) -> bool { tool == SHAMPOO || tool == CONDITION || tool == MASK }
+
+/// These work on touch alone. The rest wait for a trigger or a pinch.
+pub fn touches(tool: u32) -> bool { tool == COMB || tool == BRUSH || lathers(tool) }
+
+fn heft_turn(kind: Heft, side: f32) -> math.Quat {
+    math.Quat.from_rotation_x(kind.pitch)
+        .mul(math.Quat.from_rotation_z(-side * QUARTER * kind.roll))
+        .mul(math.Quat.from_rotation_y(-side * QUARTER))
+}
+
+/// Where the model goes so that its handle sits between finger and thumb.
+/// The left hand holds a mirrored model.
+fn carry_pose(hold: bxr.input.Pose, tool: u32, side: f32) -> bxr.input.Pose {
+    let kind = heft(tool)
+    if tool == CAMERA { return bxr.input.Pose { pos: hold.point(kind.grip.neg()),rot: hold.rot } }
+    let rot = hold.rot.mul(heft_turn(kind,side))
+    bxr.input.Pose { pos: hold.pos.sub(rot.mul_vec3(kind.grip.mul(v(side,1.0,1.0)))),rot }
+}
+
+/// The business end, looking the way the instrument works.
+fn working_end(hold: bxr.input.Pose, tool: u32, side: f32) -> bxr.input.Pose {
+    let kind = heft(tool)
+    if lathers(tool) { return hold }
+    let flip = v(side,1.0,1.0)
+    let body = carry_pose(hold,tool,side)
+    let face = body.rot.mul_vec3(kind.face.mul(flip))
+    bxr.input.Pose { pos: body.point(kind.head.mul(flip)),rot: frame_of(face,hold.rot.mul_vec3(math.Vec3.Y)) }
+}

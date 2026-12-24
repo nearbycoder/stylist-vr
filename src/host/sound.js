@@ -124,6 +124,83 @@ export class Soundstage {
     }
     return this.buffers.get(key)
   }
+  // Struck metal is a handful of partials, so the bell needs no recording.
+  strike(partials, strength, at = null) {
+    const ctx = this.ctx
+    if (!ctx || this.hidden || !this.prefs.volume) return
+    const t = ctx.currentTime
+    for (const [hz, gain, length, wait = 0] of partials) {
+      const tone = ctx.createOscillator(),
+        amp = ctx.createGain()
+      tone.frequency.value = hz
+      amp.gain.setValueAtTime(0, t + wait)
+      amp.gain.linearRampToValueAtTime(gain * strength, t + wait + 0.004)
+      amp.gain.exponentialRampToValueAtTime(0.0001, t + wait + length)
+      tone.connect(amp)
+      amp.connect(this.master)
+      tone.onended = () => amp.disconnect()
+      tone.start(t + wait)
+      tone.stop(t + wait + length + 0.02)
+    }
+  }
+  ring() {
+    this.strike(
+      [
+        [2093, 0.5, 1.7],
+        [2101, 0.3, 1.5],
+        [4186, 0.16, 0.8],
+        [5588, 0.13, 0.55],
+        [7902, 0.05, 0.25],
+      ],
+      0.34,
+    )
+  }
+  chime() {
+    this.strike(
+      [
+        [784, 0.3, 0.7],
+        [1175, 0.3, 0.9, 0.09],
+        [1568, 0.22, 1.1, 0.18],
+      ],
+      0.3,
+    )
+  }
+  // Odette's voice. A new line replaces the last one, and the room drops back.
+  async speak(id) {
+    this.hush()
+    const ctx = this.ctx
+    if (!ctx || !this.prefs.volume || !this.prefs.voice) return
+    const line = (this.line = { id })
+    const buffer = await this.load('voice/' + id)
+    if (this.line !== line || !buffer || this.hidden) return
+    const src = ctx.createBufferSource(),
+      gain = ctx.createGain()
+    src.buffer = buffer
+    gain.gain.value = 0.95
+    src.connect(gain)
+    gain.connect(this.master)
+    Object.assign(line, { src, gain })
+    this.ambience.gain.setTargetAtTime(this.prefs.room * 0.3, ctx.currentTime, 0.2)
+    src.onended = () => {
+      src.disconnect()
+      gain.disconnect()
+      this.buffers.delete('voice/' + id)
+      if (this.line === line) {
+        this.line = null
+        this.mix()
+      }
+    }
+    src.start()
+  }
+  hush() {
+    const { line } = this
+    this.line = null
+    if (!line?.src) return
+    const t = this.ctx.currentTime
+    line.gain.gain.setTargetAtTime(0, t, 0.05)
+    line.src.stop(t + 0.25)
+    this.mix()
+  }
   async room() {
     const ctx = this.ctx
     if (!ctx) return
@@ -182,6 +259,7 @@ export class Soundstage {
     if (hidden) {
       this.muteTicket++
       this.release()
+      this.hush()
     }
   }
   follow(b) {

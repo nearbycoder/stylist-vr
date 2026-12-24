@@ -18,6 +18,20 @@ export const feedbackMessages = {
   0: 'No change here. Check the length, section or clips.',
 }
 
+// How much one frame of contact does. Heat and liquid follow time, bristles
+// follow distance, and a blade acts once.
+export function strokeForce(id, first, dt, travel) {
+  if (gradual.has(id)) {
+    // A short initial dose gives taps immediate feedback. A heater or
+    // liquid then runs on contact time alone, including during a sweep.
+    return first ? 0.17 : dt * (id === 8 || id === 9 ? 3.8 : 5.7)
+  }
+  // Bristles work through knots with distance. A stationary brush
+  // shouldn't repeatedly detangle the same patch or vibrate forever.
+  if (id === 4 || id === 5) return first ? 0.18 : clamp(travel * 9.5)
+  return !first && travel < 0.00001 && id !== 20 ? 0 : 1
+}
+
 // One gesture may visit many locks. Lock IDs are de-duplicated in Blood by
 // the gesture serial. Between sparse pointer samples we reproject short steps.
 export class StylistInput {
@@ -68,18 +82,8 @@ export class StylistInput {
     this.contactTime = now
     const travel = Math.hypot(dx, dy, dz)
     const point = Array.from(b.subarray(6, 9))
-    let force = 1
-    if (gradual.has(id)) {
-      // A short initial dose gives taps immediate feedback. A heater or
-      // liquid then runs on contact time alone, including during a sweep.
-      force = first ? 0.17 : dt * (id === 8 || id === 9 ? 3.8 : 5.7)
-      if (!force) return
-    } else if (id === 4 || id === 5) {
-      // Bristles work through knots with distance. A stationary brush
-      // shouldn't repeatedly detangle the same patch or vibrate forever.
-      force = first ? 0.18 : clamp(travel * 9.5)
-      if (!force) return
-    } else if (!first && travel < 0.00001 && id !== 20) return
+    const force = strokeForce(id, first, dt, travel)
+    if (!force) return
     const options = { ...settings, tool: id, point, drag: [dx, dy, dz], force }
     if (id === 8) options.length = clamp(settings.length + b[20], 0.24, 1)
     const n = game.studio.apply(options)
@@ -93,12 +97,11 @@ export class StylistInput {
       this.effect(Array.from(b.subarray(21, 24)), b[13], n, id)
     }
   }
-  effect(position, hand, n, id = this.game.settings.tool) {
+  effect(position, hand, n, id = this.game.settings.tool, material = this.e.feedback.subarray(42, 45)) {
     const { game, e } = this
     const tool = tools[id]
-    const wet = e.feedback[42],
-      knots = e.feedback[43],
-      density = e.feedback[44] || 1
+    const [wet, knots] = material
+    const density = material[2] || 1
     const shearing = id <= 3 || id === 21
     const bristles = id === 4 || id === 5 || id === 20
     const weight = clamp(0.25 + density * 0.25 + n / 120)
@@ -134,6 +137,7 @@ export class StylistInput {
     this.game.sound.release()
   }
   cancel() {
+    this.game.hands?.cancel()
     this.end()
     this.e.controls[17] = this.e.controls[18] = 0
     this.action = null

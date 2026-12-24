@@ -73,7 +73,11 @@ export async function browser({
     }
     const goto = async (path = 'play.html') => {
       await page.goto(url + path, { waitUntil: 'domcontentloaded' })
-      if (path.startsWith('play.html')) await page.waitForSelector('#loading[hidden]', { state: 'attached' })
+      if (!path.startsWith('play.html')) return
+      // A studio that cannot start says so on the page. Don't wait it out.
+      await page.waitForSelector('#loading[hidden], #loading .error', { state: 'attached' })
+      const failed = await page.locator('#loading .error').count()
+      if (failed) throw Error('The studio did not open. ' + errors.join('\n'))
     }
     return {
       page,

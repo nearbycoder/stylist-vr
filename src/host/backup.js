@@ -71,7 +71,11 @@ function preferences(values, defaults) {
   requireValid(plain(values))
   for (const [name, value] of Object.entries(defaults)) {
     // Early v2 exports predate the physical tray and stroke guide.
-    if ((name === 'tray' || name === 'coaching') && !(name in values)) continue
+    if (
+      ['tray', 'coaching', 'handsOn', 'skin', 'lesson', 'voice', 'stature', 'arm'].includes(name) &&
+      !(name in values)
+    )
+      continue
     const item = values[name]
     if (typeof value === 'boolean') requireValid(typeof item === 'boolean')
   }
@@ -81,6 +85,10 @@ function preferences(values, defaults) {
   )
   requireValid(
     (!('ambience' in values) || bounded(values.ambience, 2)) &&
+      (!('stature' in values) || number(values.stature, 0.6, -0.4)) &&
+      (!('arm' in values) || number(values.arm, 0.4)) &&
+      (!('skin' in values) || bounded(values.skin, 5)) &&
+      (!('lesson' in values) || bounded(values.lesson, 99)) &&
       bounded(values.quality, 2) &&
       bounded(values.hand, 1) &&
       bounded(values.turn, 2) &&

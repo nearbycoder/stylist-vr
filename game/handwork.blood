@@ -2,6 +2,7 @@
 /// for a client's requested result. A section shortcut cannot earn one.
 namespace velour
 
+@derive(Copy)
 pub struct Handwork {
     serial: u32 = 0
     tool: u32 = 0

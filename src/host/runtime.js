@@ -15,6 +15,9 @@ import { Photographer, portfolio } from './portfolio.js'
 import { StylistInput, feedbackMessages } from './input.js'
 import { Soundstage } from './sound.js'
 import { ToolRack } from '../art/rack.js'
+import { complexions } from '../art/hands.js'
+import { Hands } from './hands.js'
+import { Lesson } from './lesson.js'
 
 const moneyErrors = {
   '-1': 'This upgrade is complete.',
@@ -59,6 +62,15 @@ export class Runtime {
   }
   get prefs() {
     return this.studio.prefs
+  }
+  // Hands-on work is for a headset. A pointer or a ray keeps one tool.
+  get handsOn() {
+    return !!this.xr && this.prefs.handsOn && !!this.hands
+  }
+  // The first thing left to do for one request, in salon order.
+  firstStep(task) {
+    const next = this.suggestion
+    return next?.task === task ? next : instructions(this.visit).find((x) => x.task === task)
   }
   get tool() {
     return tools[this.settings.tool]
@@ -179,6 +191,10 @@ export class Runtime {
     c[36] = +p.lowMotion
     c[48] = +p.coaching
     c[49] = +p.lowMotion
+    c[64] = +this.handsOn
+    c[91] = p.stature
+    c[92] = p.arm
+    c[89] = complexions[p.skin] ?? complexions[2]
     this.rack?.sync()
     if (e.quality !== p.quality) e.setQuality(p.quality)
     this.sound.mix()
@@ -189,6 +205,9 @@ export class Runtime {
     p[key] = value
     if (key === 'seated' || key === 'eyeHeight') this.recenter()
     if (key === 'mirror' && !value) this.mirrorView = false
+    if (key === 'handsOn' && this.xr) this.regrip()
+    // The chair follows once the new eye level has reached the tracker.
+    if (key === 'stature' && this.xr) this.waitingForHeight = 3
     this.applyPreferences()
     this.resize()
     this.studio.dirty = true
@@ -202,13 +221,17 @@ export class Runtime {
     this.stash = {}
     this.inspecting = false
     e.controls[46] = 0
+    this.hands?.empty()
     this.settings = null
     this.resetChair()
     this.refreshDesign()
     e.setHead({ ...clients[this.visit.client], seed: this.visit.seed })
     this.paintFurther()
     const guide = studio.prefs.guide && this.suggestion
-    this.choose(guide || toolDefault(this.visit.mode === 2 ? 2 : 5), false)
+    const first = guide || toolDefault(this.visit.mode === 2 ? 2 : 5)
+    // Hands start empty. The settings still describe what comes first.
+    if (this.handsOn) this.adopt({ ...toolDefault(first.tool), ...first })
+    else this.choose(first, false)
     if (picture && this.ready) this.portrait = this.photographer.reference()
     this.emit('booking')
     this.persist()
@@ -281,14 +304,12 @@ export class Runtime {
       return
     }
     const last = this.settings
-    const s = (this.settings = { ...toolDefault(next.tool), ...next })
-    this.stash[s.tool] = s
-    if (last?.tool !== s.tool) this.sound.prepare(tools[s.tool].sound)
-    this.e.controls.set([s.tool, s.zone, s.radius], 14)
-    this.e.controls[19] = 1
-    this.e.controls[33] = s.length
-    this.e.controls[34] = s.variant
-    this.e.controls[47] = this.inspectionGoal(s)
+    const s = this.adopt({ ...toolDefault(next.tool), ...next })
+    if (this.handsOn) {
+      this.hands.hold(this.hands.target ?? this.hands.main, s)
+      if (redraw) this.emit('tool')
+      return
+    }
     const rinse = [13, 14, 15, 16].includes(s.tool)
     const atBasin = this.e.controls[38] === 1
     this.e.controls[38] = +rinse
@@ -300,6 +321,33 @@ export class Runtime {
     if (!last || last.tool !== s.tool || last.color !== s.color || last.length !== s.length) equip(this.e, s)
     this.rack?.sync()
     if (redraw) this.emit('tool')
+  }
+  // The settings that menus, guides and the inspection lamp describe.
+  adopt(s) {
+    const last = this.settings
+    this.settings = s
+    this.stash[s.tool] = s
+    if (last?.tool !== s.tool) this.sound.prepare(tools[s.tool].sound)
+    const c = this.e.controls
+    c.set([s.tool, s.zone, s.radius], 14)
+    c[19] = 1
+    c[33] = s.length
+    c[34] = s.variant
+    c[47] = this.inspectionGoal(s)
+    return s
+  }
+  // Move between the two ways of playing without leaving the headset.
+  regrip() {
+    const { e } = this
+    this.input.cancel()
+    this.hands.empty()
+    this.lesson.finish(true)
+    this.panelOpen = !this.handsOn
+    e.controls[28] = +this.panelOpen
+    e.controls[64] = +this.handsOn
+    e.controls[39] = 1
+    this.choose(this.settings)
+    if (this.handsOn) this.hands.empty()
   }
   inspectionGoal(s) {
     if (this.freedom) return 0
@@ -481,7 +529,7 @@ export class Runtime {
     }
     this.inspecting = false
     this.e.controls[46] = 0
-    if (this.xr && !this.panelOpen) this.togglePanel()
+    if (this.xr && !this.handsOn && !this.panelOpen) this.togglePanel()
     this.paintFurther()
     this.persist()
     this.emit('finish', receipt)
@@ -560,6 +608,12 @@ export class Runtime {
     this.e.controls[1] = clamp(height - 0.061, 1.09, 1.86)
     this.e.controls[3] = this.prefs.seated ? 0.48 : 0.58
   }
+  // How tall the player stands in the salon, and how far their hands go.
+  fitPlayer(key, dir) {
+    const [min, max, by] = key === 'stature' ? [-0.4, 0.6, 0.05] : [0, 0.4, 0.04]
+    const value = clamp(Math.round((this.prefs[key] + dir * by) * 100) / 100, min, max)
+    if (value !== this.prefs[key]) this.preference(key, value)
+  }
   recenter() {
     if (this.xr) {
       this.e.controls[6] = 1
@@ -571,7 +625,9 @@ export class Runtime {
   togglePanel() {
     this.panelOpen = !this.panelOpen
     this.e.controls[28] = +this.panelOpen
-    if (this.panelOpen) this.e.controls[39] = 1
+    if (this.panelOpen && !this.handsOn) this.e.controls[39] = 1
+    if (this.panelOpen) this.tablet?.navigate('home')
+    if (this.hands) this.hands.slate.dirty = true
   }
   async enterXR() {
     if (this.xr || this.connecting) return
@@ -593,12 +649,17 @@ export class Runtime {
       })
       this.xr = xr
       this.rack ??= new ToolRack(this)
+      this.hands ??= new Hands(this)
+      this.lesson ??= new Lesson(this)
+      e.controls[64] = +this.handsOn
+      e.controls[89] = complexions[this.prefs.skin]
       this.rack.sync()
       this.quality = createQuality(xr, e.renderer)
       e.xrInput = createXRInput(xr.session, xr.space, xr)
       this.flatPose = e.controls.slice(0, 4)
-      this.panelOpen = true
-      this.e.controls[28] = 1
+      this.panelOpen = !this.handsOn
+      this.e.controls[28] = +this.panelOpen
+      if (this.handsOn) this.hands.empty()
       this.e.controls[6] = 1
       this.waitingForHeight = true
       this.lastFrame = 0
@@ -616,12 +677,17 @@ export class Runtime {
   leaveXR() {
     if (!this.xr) return
     this.input.cancel()
+    this.lesson?.pause()
+    this.hands?.empty()
     this.e.xrInput.clear(this.e.x.input)
     this.e.xrInput = null
     const holder = document.getElementById('studio')
     if (holder && holder.firstElementChild !== this.e.canvas) holder.prepend(this.e.canvas)
     this.xr = null
-    this.e.controls[43] = this.e.controls[50] = 0
+    this.panelOpen = true
+    this.e.controls[43] = this.e.controls[50] = this.e.controls[64] = 0
+    this.choose(this.settings, false)
+    equip(this.e, this.settings)
     this.quality = null
     this.lastFrame = 0
     this.e.controls.set(this.flatPose, 0)
@@ -656,13 +722,23 @@ export class Runtime {
       e.controls[53] = a
       e.controls[54] = b
     }
+    if (this.handsOn) this.hands.before()
     e.step(dt, pose, frame)
     if (mixing || this.stirred) this.stirBowl(now)
     if (xr && this.waitingForHeight) {
-      this.waitingForHeight = false
-      this.calibrate()
+      if (this.waitingForHeight > 1) this.waitingForHeight--
+      else {
+        const entering = this.waitingForHeight === true
+        this.waitingForHeight = false
+        this.calibrate()
+        this.emit('chair')
+        if (entering && this.handsOn && Lesson.due(this.prefs)) this.lesson.start()
+      }
     }
-    if (!this.booked) this.input.update()
+    if (this.handsOn) {
+      this.hands.update(1000 * e.time)
+      this.lesson.update(now, dt)
+    } else if (!this.booked) this.input.update()
     else if (xr) {
       if (e.feedback[17] === 2) this.togglePanel()
       this.tablet?.point(e.feedback[14], e.feedback[15], !!e.feedback[16])
@@ -681,7 +757,10 @@ export class Runtime {
       this.lastCoach = e.feedback[55]
       this.emit('strokeGuide')
     }
-    if (xr) this.tablet?.paint(now)
+    if (xr) {
+      this.tablet?.paint(now)
+      if (this.handsOn) this.hands.paint(performance.now())
+    }
     this.sound.follow(e.feedback)
     e.render(pose, frame)
     if (now - this.lastTick >= 600) {
