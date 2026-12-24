@@ -128,10 +128,33 @@ void main(){
   vec4 delta=(vec4(uvec4(d, d>>6, d>>12, d>>18)&63u)-32.)*.00045;
   float closing=mod(i_scale.w,2.);
   float smile=floor(mod(i_scale.w,256.)*.5)*.01;
-  // Rested eyes sit a little wider than the scan.
-  here.yz+=delta.xy*(closing-.19);
-  here.xy+=delta.zw*smile;
-  here.z-=length(delta.zw)*.26*smile;
+  // The skin's own color comes from its vertices, so its tint is free to
+  // carry three muscles: brows up, brows together and lips forward.
+  pigment=vec3(uvec3(rgb >> 16, rgb >> 8, rgb)&255u)/255.;
+  float raised=i_tint.r,knit=i_tint.g,pout=i_tint.b;
+  vec3 at=here;
+  float ax=abs(at.x),sx=sign(at.x);
+  float front=smoothstep(.030,.058,at.z);
+  // Rested eyes sit a little wider than the scan. A smile narrows them.
+  here.yz+=delta.xy*(closing-(.19+.11*raised-.13*smile-.20*knit)*(1.-closing));
+  // Corners travel out more than up, or a smile turns into a smirk.
+  here.xy+=delta.zw*vec2(1.45,.66)*smile;
+  here.z-=length(delta.zw)*.24*smile;
+  float brows=front*smoothstep(.003,.017,at.y)*(1.-smoothstep(.026,.062,at.y))*(1.-smoothstep(.048,.068,ax));
+  float inner=1.-smoothstep(.010,.036,ax);
+  here.y+=brows*(.0050*raised-.0036*knit*inner);
+  here.x-=sx*brows*.0028*knit*inner*smoothstep(0.,.006,ax);
+  // Cheeks lift and fill, and push the lower lids up.
+  vec2 apple=vec2(ax-.041,at.y+.030)/vec2(.021,.019);
+  float cheek=front*exp(-dot(apple,apple));
+  here+=cheek*smile*vec3(sx*.0018,.0034,.0036);
+  float lid=front*(1.-smoothstep(.002,.012,abs(at.y+.0125)))*(1.-smoothstep(.009,.024,abs(ax-.031)));
+  here.y+=lid*(.0021*smile+.0024*knit);
+  float mouth=front*(1.-smoothstep(.010,.030,abs(at.y+.0635)))*(1.-smoothstep(.022,.041,ax));
+  here.x*=1.-.27*pout*mouth;
+  here.z+=.0046*pout*mouth;
+  // An open smile bares the upper teeth.
+  here.y+=mouth*(1.-hinge)*.0021*smile*smile*step(at.y,-.0505);
   float open=floor(i_scale.w/2048.)/31.*.17*hinge;
   vec2 jawbone=here.yz-vec2(-.018,.012);
   here.yz+=vec2(-open*jawbone.y,open*jawbone.x);
@@ -156,18 +179,31 @@ void main(){
     float s=turn(vec3(0.,0.,sign(i_scale.z))).y;
     here.yz+=smoothstep(.003,.115,-here.y)*(vec2(c*offset.x+s*offset.y,c*offset.y-s*offset.x)-offset);
   }
+  if(i_scale.w>4.&&i_scale.w<1024.){
+    // Someone across the room is talking. The jaw rides on the light level.
+    float level=floor((i_scale.w+4.)*.125);
+    details.y=i_scale.w-8.*level;
+    if(a_uv.y>=23.&&a_uv.y<24.){
+      float open=level/31.*.17*fract(a_uv.y)/.9;
+      vec2 jawbone=here.yz-vec2(-.018,.012);
+      here.yz+=vec2(-open*jawbone.y,open*jawbone.x);
+    }
+  }
   if(i_scale.w>1024.){
     // Packed head-local gaze for both irises. The eyelid belongs to the skin
     // and occludes this sphere, including in profile and in the mirror.
-    float preset=floor(i_scale.w/1048576.);
+    float preset=mod(floor(i_scale.w/1048576.),4.);
     float brow=mod(floor(i_scale.w/16384.),64.);
+    float knit=floor(i_scale.w/4194304.)/3.;
     details.y=preset==1.?.35:preset==2.?-.35:preset==3.?.59:0.;
     details.zw=vec2(mod(i_scale.w,128.),mod(floor(i_scale.w/128.),128.))/63.-1.;
     if(a_uv.y==18.) {
       float outer=clamp((abs(here.x)-.012)*36.,0.,1.);
-      float rise=(brow-26.)*.000063*(.91-.41*outer);
+      float inside=1.-smoothstep(.010,.036,abs(here.x));
+      float rise=(brow-20.)*.000139*(.94-.18*outer)-.0036*knit*inside;
       here.y+=rise;
-      here.z-=rise*.19;
+      here.x-=sign(here.x)*.0028*knit*inside;
+      here.z-=rise*.24;
     }
   }
 #endif
@@ -341,18 +377,42 @@ void main(){
   // to brown without touching lighter skin.
   float depth=dot(base,vec3(.3,.55,.15));
   base=mix(depth*vec3(1.24,.95,.78),base,mix(.42,1.,smoothstep(.05,.36,depth)));
-  // Soft wrap lighting and color bleed at the terminator.
-  float facing=sat(.46+.54*dot(N,keyLight));
+  // The complexion map doubles as relief: darker creases and pores sit
+  // lower. Screen derivatives turn it into a normal for no extra texture.
+  float relief=dot(albedo,vec3(.4,.4,.2))*coverage;
+  vec3 dx=dFdx(world),dy=dFdy(world);
+  vec3 r1=cross(dy,N),r2=cross(N,dx);
+  float det=dot(dx,r1);
+  vec3 slope=sign(det)*(dFdx(relief)*r1+dFdy(relief)*r2);
+  N=normalize(abs(det)*N-.0052*slope);
+  k=sat(dot(N,keyLight));
+  ndv=sat(dot(N,V));
+  // Red travels furthest under skin, so the edge of the light is warm.
+  float wrap=dot(N,keyLight);
+  vec3 facing=clamp(vec3(.50,.40,.36)+vec3(.50,.60,.64)*wrap,0.,1.);
+  facing*=facing*(1.6-.6*facing);
   float fill=sat(.53+.47*dot(N,vec3(.5,.12,.84)));
-  vec3 light=mix(vec3(.55,.29,.22),vec3(1.,.92,.89),facing);
-  result=base*(.34+facing*.57+fill*.20)*light;
-  result+=warm*(.07*spec+.22*fres*r+.017*pow(k,6.));
-  result+=base*vec3(.9,.5,.36)*r*r*.7;
+  result=base*(vec3(.235,.205,.21)+facing*vec3(.90,.88,.86)+fill*vec3(.19,.17,.165));
+  // Oil on the forehead, nose, cheekbones and chin, over a matte base.
+  float ndh=sat(dot(N,H));
+  float t=band(here.x,.034)*smoothstep(-.085,-.02,here.y)+.75*band(abs(here.x)-.046,.024)*band(here.y+.012,.022);
+  float gleam=.055*pow(ndh,15.)+(.055+.115*sat(t))*pow(ndh,54.);
+  vec3 R=reflect(-V,N);
+  result+=warm*gleam*(.35+.65*k);
+  result+=roomReflection(R)*(.010+.085*pow(1.-ndv,4.));
+  result+=base*vec3(.95,.50,.35)*r*r*.62;
+  // Sockets, the wings of the nose and the crease under the lip hold shade.
+  float hollow=.34*band(abs(here.x)-.0135,.0085)*band(here.y-.001,.013)
+    +.30*band(abs(here.x)-.0135,.0075)*band(here.y+.041,.008)
+    +.20*band(here.x,.024)*band(here.y+.0775,.0055);
+  result*=1.-hollow*vec3(.80,.95,1.);
+  // Fair skin would burn out under the same lamps.
+  result*=mix(1.,.80,smoothstep(.22,.62,dot(base,vec3(.3,.55,.15))));
   float shadow=1.-.30*smoothstep(.028,.088,here.y);
   shadow*=.42+.58*smoothstep(-.147,-.067,here.y);
   shadow*=.72+.28*smoothstep(.045,.075,here.z);
   float lips=band(here.y+.061,.017)*band(here.x,.031)*smoothstep(.079,.091,here.z);
-  result=mix(result,result*vec3(.88,.60,.65)+spec*.024,lips);
+  result=mix(result,result*vec3(.93,.58,.61)+warm*(.05*pow(ndh,24.)+.13*pow(ndh,110.)),lips);
   float blush=band(abs(here.x)-.046,.024)*band(here.y+.025,.028)*smoothstep(.05,.072,here.z);
   result+=vec3(.045,-.008,.003)*blush*clamp(dot(result,vec3(1.1)),.2,1.);
   result*=shadow*mix(vec3(1.),vec3(.51,.426,.392),details.z);
@@ -362,7 +422,9 @@ void main(){
     vec3 q=(here-vec3(0.,.001,-.009))*vec3(11.628,8.696,10.204);
     vec2 rad=normalize(q.xz+vec2(.00001));
     float f=rad.y;
-    float edge=.055*smoothstep(.15,.74,f)-.062*smoothstep(.19,.72,-f);
+    // A few millimetres under the first ribbons, so no bright skin glitters
+    // between their roots.
+    float edge=.055*smoothstep(.15,.74,f)-.062*smoothstep(.19,.72,-f)-.0042*smoothstep(.02,.06,roots.w);
     edge+=.005*band(f-.72,.16)-.003*band(f-1.,.035);
     edge+=.006*band(f,.24)-.008*band(f-.17,.11);
     float light=sat(.31+.73*dot(N,keyLight));
@@ -393,10 +455,10 @@ void main(){
     vec2 jaw=vec2(here.x+sign(here.x)*(.08-here.z)+here.y*sign(here.x)*.19,here.y);
     float grain=hash(floor(jaw*vec2(2530.,1260.)));
     float amount=clamp(whiskers.w*(.54+.82*grain),0.,.98);
-    result=mix(result,whiskers.rgb*whiskers.rgb*(.16+.43*grain)*light,amount);
+    result=mix(result,whiskers.rgb*whiskers.rgb*(.16+.43*grain)*mix(vec3(.55,.42,.38),vec3(1.),facing),amount);
   }
 #else
-  int m=int(details.x+.5);
+  int m=details.x>=22.9?int(details.x+.02):int(details.x+.5);
   float ev=details.y;
   float light=mix(.32,.8,N.y*.5+.5)+.38*k+.20*r;
   vec3 R=reflect(-V,N);
@@ -461,16 +523,47 @@ void main(){
   else if(m==12){result=base*.12+.065*roomReflection(R);}
   else if(m==13){ result=base*light+spec*.03+warm*.055*fres; }
   else if(m==14){
-    float d=length(world.xz-vec2(0.,-.65));
-    result=base*(.44+.56*smoothstep(.27,1.28,d));
-    result+=roomReflection(R)*.048;
+    // Furniture stands on the boards instead of hovering over them.
+    vec2 spot=vec2(abs(world.x),world.z);
+    float rest=.56*(1.-smoothstep(.27,1.28,length(world.xz-vec2(0.,-.65))));
+    rest=max(rest,.60*(1.-smoothstep(.16,.52,length((world.xz-vec2(-.59,-.32))*vec2(1.,.8)))));
+    rest=max(rest,.58*(1.-smoothstep(.12,.78,length((spot-vec2(2.38,-.72))*vec2(1.,.72)))));
+    rest=max(rest,.66*smoothstep(1.28,1.72,world.z)*(1.-smoothstep(1.15,1.55,spot.x)));
+    rest=max(rest,.62*(1.-smoothstep(-1.24,-.92,world.z))*(1.-smoothstep(1.36,1.6,spot.x)));
+    rest=max(rest,.45*smoothstep(3.0,3.6,spot.x));
+    result=base*(1.-rest);
+    // Waxed wood takes the windows and the mirror's rim as long soft streaks.
+    float polish=.10+.62*pow(1.-ndv,3.);
+    if(R.z<-.02){
+      vec3 hit=world+R*((-1.54-world.z)/R.z);
+      float pane=(1.-smoothstep(.36,.62,abs(abs(hit.x)-2.38)))*(1.-smoothstep(1.9,2.5,hit.y));
+      float frame=(1.-smoothstep(.02,.13,abs(abs(hit.x)-.47)))*smoothstep(.75,1.,hit.y)*(1.-smoothstep(1.9,2.4,hit.y));
+      result+=(pane*vec3(.24,.13,.21)+frame*vec3(.60,.40,.22))*polish*(1.-rest);
+    }
+    result+=roomReflection(R)*.040*(1.-.7*rest);
   }
   else if(m==15){result=base;}
   else if(m==16){result=base*3.;}
   else if(m==17){result=base*light+.42*warm*fres+spec*.21;}
+  else if(m==23){
+    // Skin at a distance: the same warm edge and gleam as the client's.
+    float wrap=dot(N,keyLight);
+    vec3 facing=clamp(vec3(.50,.40,.36)+vec3(.50,.60,.64)*wrap,0.,1.);
+    result=base*(vec3(.25,.215,.22)+facing*facing*vec3(.88,.85,.83)+.16*r)+warm*.05*pow(sat(dot(N,H)),18.);
+    result+=base*vec3(.95,.5,.35)*r*r*.5;
+  }
+  else if(m==24){
+    float seed=fract(details.x)/.9;
+    float strand=.5+.5*sin(here.x*2100.+here.y*640.+here.z*1700.+seed*40.);
+    strand=mix(.5,strand,1.-smoothstep(.0004,.0016,length(fwidth(here))));
+    float glow=exp(-sq(dot(N,H)-.93+.05*seed)*160.);
+    result=base*(.20+.62*k+.24*(N.y*.5+.5))*(.72+.5*strand)+(warm*.10+base*.5)*glow*(.5+.7*strand)+base*r*.7;
+  }
   else if(m==21){
     // The ceiling takes its light from the ring and the two long strips.
-    float ring=abs(length(world.xz-vec2(0.,-.41))-.70);
+    // The room behind the glass has the same lamps the other way round.
+    float depth=world.z<-1.57?-3.14-world.z:world.z;
+    float ring=abs(length(vec2(world.x,depth)-vec2(0.,-.41))-.70);
     float strip=abs(abs(world.x)-1.63);
     result=base*.55+warm*(.115*exp(-ring*2.9)+.15*exp(-strip*3.6))*(1.+ev);
   }
@@ -495,11 +588,22 @@ void main(){
 `
 
 const hairVertex = `
+out float covered;
 out vec3 localPos;
 out vec3 envelope;
 out float traced;
 uniform highp sampler2D u_texture;
 vec4 strand(int j,int i){return texelFetch(u_texture,ivec2(j,i),0);}
+// The light field that shades the face also lets one layer of hair fall
+// into the shadow of another. Sampled per vertex, once for both eyes.
+float beneath(vec3 p){
+  float up=.8*p.y+.6*p.z;
+  float d=.96*up-.28*p.x;
+  vec2 uv=vec2(.96*p.x+.28*up,.6*p.y-.8*p.z)*200.+vec2(31.5,23.5);
+  ivec2 cell=ivec2(clamp(floor(uv+.5),vec2(0.),vec2(63.,47.)));
+  int i=cell.y*64+cell.x;
+  return smoothstep(.010,.075,strand(10+i%6,i/6).w-d);
+}
 void main(){
   int i=int(a_pos.x);
   bool wisp=a_uv.y>.5;
@@ -666,6 +770,7 @@ void main(){
   float ev=i_scale.w;
   pigment*=ev<-.1?vec3(.91,.79,.69):ev>.46?vec3(1.16,1.12,1.16):ev>.1?vec3(1.04,1.12,1.18):vec3(1.);
   normal=tangent;
+  covered=i<384?beneath(localPos):0.;
   here=vec3(across,t,seed+2.*facial);
   details=vec4(root.w,mid.w,info.x,info.z);
   finishVertex(p);
@@ -673,6 +778,7 @@ void main(){
 `
 
 const hairFragment = `
+in float covered;
 in vec3 localPos;
 in vec3 envelope;
 in float traced;
@@ -707,35 +813,37 @@ void main(){
   lobe*=sat(.3+.7*dot(N,keyLight));
   float rim=silk(T,normalize(V+rimLight),-.027+glint,23.);
   float wrap=sat(.34+.66*dot(N,keyLight));
-  float light=.16+.55*wrap+.13*strand;
+  // Shadow keeps some color: light that has passed through hair is warm.
+  float lit=1.-.74*covered;
+  float light=.15+(.58*wrap+.12*strand)*lit;
   float radial=length(localPos.xz);
   float depth=clamp((radial-.057)*14.+(localPos.y-.024)*3.5,.25,1.);
-  float hairline=1.-smoothstep(.0,.089,here.y);
-  float occ=mix(.23,1.,depth)*(1.-.28*hairline);
-  float bounce=.5+.5*sin(localPos.y*35.+localPos.x*6.2+localPos.z*7.+.86*seed);
-  float silkBand=exp(-sq((localPos.y-.065)*40.-localPos.x*4.6));
+  float occ=mix(.30,1.,depth)*(1.-.24*(1.-smoothstep(.0,.089,here.y)));
   float ends=smoothstep(.58,.96,here.y);
-  float strandID=.5+.5*sin(seed*63.);
-  float grain=.69+.58*strand+.064*sin(seed*382.);
+  float grain=.67+.62*strand;
   vec3 base=pigment*pigment;
-  vec3 c=base*light*(1.-wet*.45)*grain;
-  c*=occ*(.76+.24*bounce+.13*strandID);
+  vec3 deep=base*(.55+.45*base/max(max(base.r,max(base.g,base.b)),.02));
+  vec3 c=mix(deep,base,lit)*light*(1.-wet*.45)*grain*occ;
   c*=mix(vec3(1.,.80,.77),vec3(1.),wrap);
-  float spec=(.016+.101*details.y+.17*wet)*grain;
-  spec*=occ*(.66+silkBand*.74+.29*bounce);
-  c+=warm*.029*silkBand*(.28+strand)*occ;
-  float window=silk(T,normalize(V+vec3(.31,.89,.34)),.072+glint,68.);
-  c+=.019*warm*sq(bounce)*strand*ends*occ;
-  c+=vec3(.86,.87,1.)*window*(.028+.054*strand)*occ*wrap;
-  c+=vec3(1.,.65,.38)*.068*(1.-sat(dot(dome,V)))*pow(sat(dot(dome,rimLight)),2.);
-  c+=(1.16*lobe*(.67+.33*sq(1.-abs(across)))+.71*rim)*spec*(warm*.55+pigment*.74);
-  c*=1.-.157*ends;
-  c*=1.-across*across*.125;
+  // Two highlights, as on a real strand: a pale one from the surface and a
+  // deeper, wider one that has been inside and come out in the hair's color.
+  float gloss=(.017+.105*details.y+.18*wet)*occ*grain;
+  float inner=silk(T,H,-.105+glint,17.)*sat(.25+.75*dot(N,keyLight));
+  float window=silk(T,normalize(V+vec3(.31,.89,.34)),.072+glint,60.);
+  float edge=1.-across*across;
+  c+=lit*lobe*gloss*(1.05*edge+.25)*vec3(1.,.93,.84);
+  c+=lit*inner*gloss*2.1*(base*2.4+.05*warm);
+  c+=vec3(.86,.87,1.)*window*(.024+.050*strand)*occ*wrap*lit;
+  // Light from the mirror's rim glows through the outer layer.
+  float through=pow(sat(dot(-V,rimLight)*.5+.5),2.)*pow(1.-sat(dot(dome,V)),2.);
+  c+=(rim*gloss*.75*(warm*.5+pigment*.8)+base*through*.9)*(1.-.5*covered);
+  c*=1.-.14*ends;
+  c*=1.-across*across*.12;
   c*=mix(1.,.73+.27*strand,facial);
   if(details.w<0.){
-    float coverage=sat(-details.w)*(.49+.36*strand+.08*bounce);
+    float coverage=sat(-details.w)*(.51+.36*strand);
     vec3 cream=vec3(.79,.66,.53)*(.26+.56*light+.22*occ);
-    c=mix(c,cream+spec*(lobe+window),.45*coverage);
+    c=mix(c,cream+gloss*(lobe+window),.45*coverage);
   }
   if(details.z>.001){
     float height;

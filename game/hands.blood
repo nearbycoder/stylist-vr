@@ -232,7 +232,7 @@ fn Game.walk_round(mut g: Game, mut w: bxr.World, before: bxr.input.Rig, f: bxr.
     g.strode = step.length()
     if step.length() < 0.0004 && turned < 0.002 { return }
     let eye = w.rig.to_world(f.rig.to_room(f.head)).pos
-    let round = [v(0.0,0.31,-g.distance),v(-0.59,0.33,-0.32),v(-2.38,0.46,-0.52),v(2.38,0.46,-0.52),v(-3.02,0.42,0.93),v(3.02,0.42,0.93)]
+    let round = [v(0.0,0.31,-g.distance),v(-0.59,0.33,-0.32),v(-2.38,0.46,-0.52),v(2.38,0.46,-0.52),v(-3.02,0.42,0.93),v(3.02,0.42,0.93),v(g.others.spot.x,if g.others.here == 0 { 0.0 } else { 0.34 },g.others.spot.z)]
     if step.length() > 0.0004 {
         for c in round {
             let d = v(eye.x - c.x,0.0,eye.z - c.z)

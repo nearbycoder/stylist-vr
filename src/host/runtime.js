@@ -17,6 +17,7 @@ import { Soundstage } from './sound.js'
 import { ToolRack } from '../art/rack.js'
 import { complexions } from '../art/hands.js'
 import { Hands } from './hands.js'
+import { Company } from './company.js'
 import { Guest } from './guest.js'
 import { Reveal } from './reveal.js'
 import { Lesson } from './lesson.js'
@@ -683,6 +684,9 @@ export class Runtime {
       this.lesson ??= new Lesson(this)
       this.guest ??= new Guest(this)
       this.reveal ??= new Reveal(this)
+      this.company ??= new Company(this)
+      this.company.place = 0
+      this.sound.podium = () => this.company.mouth
       // The first time in, a sign waits in the dark. Later the lights just rise.
       this.stage = { phase: this.welcomed || !this.prefs.handsOn ? 'rise' : 'title', t: 0, sign: 0, dark: 1 }
       this.guest.reset()
@@ -724,7 +728,9 @@ export class Runtime {
     this.greeted = false
     this.sound.tune(0)
     this.sound.quiet()
-    for (const i of [93, 94, 95, 96, 97, 98, 100, 101, 103, 104, 105]) this.e.controls[i] = 0
+    this.sound.podium = null
+    for (const i of [93, 94, 95, 96, 97, 98, 100, 101, 103, 104, 105, 106, 107, 108, 110, 111, 112])
+      this.e.controls[i] = 0
     this.panelOpen = true
     this.e.controls[43] = this.e.controls[50] = this.e.controls[64] = 0
     this.choose(this.settings, false)
@@ -831,6 +837,7 @@ export class Runtime {
     if (xr) {
       this.reveal.update(dt)
       this.guest.update(dt)
+      this.company.update()
       // The dish fills up over a shift.
       e.controls[105] = this.career ? Math.min(1, (studio.data.shift?.tips ?? 0) / 160) : 0
     }

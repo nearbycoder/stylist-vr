@@ -26,6 +26,13 @@ try {
   await waitFor((g) => !g.stage, 'the lights should finish rising')
   assert.equal(await t.game((g) => g.e.controls[97]), 0)
 
+  // Odette stands beside the chair, and her own lips move when she talks.
+  await waitFor((g) => g.sound.line?.meter && g.e.controls[110] > 0.25, 'Odette should speak for herself')
+  assert.equal(await t.game((g) => g.e.controls[111]), 1)
+  await t.look(0.7, 0)
+  await t.frames(20)
+  await t.snap('presence-odette')
+  await t.look()
   // The client breathes and looks around, but holds still for a haircut.
   await t.game((g) => g.lesson.finish(true))
   await t.reach('right', [0.26, 1.1, -0.1], 'tip')
@@ -45,6 +52,15 @@ try {
   await waitFor(() => window.widest > 0.3, 'the lips never moved')
   assert.match(await t.game((g) => g.guest.caption.text), /never leave/)
   await waitFor((g) => !g.sound.talk && g.e.controls[94] < 0.02, 'the mouth should close again')
+
+  // Once the lesson is over she goes back to her own station, but never
+  // while somebody is looking at her.
+  await t.look(0.7, 0)
+  await t.frames(10)
+  assert.equal(await t.game((g) => g.company.place), 1)
+  await t.look(-1.2, 0)
+  await waitFor((g) => g.company.place === 2, 'Odette should return to her station')
+  await t.look()
 
   // A tug on a knot is felt.
   const flinch = await t.game((g) => {

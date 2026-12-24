@@ -3,6 +3,7 @@ namespace velour
 /// Gaze lives in head space. The stylist leaves the client's field of view
 /// as the chair turns. The eyes then relax towards the mirror. At the basin
 /// the lids shut before the first rinse, independently of the chair angle.
+/// Brows, cheeks and lips move on top of the scanned blink and smile.
 @derive(Copy)
 struct Expression {
     look: math.Vec3 = math.Vec3.ZERO
@@ -11,11 +12,20 @@ struct Expression {
     blink: f32 = 0.0
     /// How far the mouth is open. The host follows the voice.
     jaw: f32 = 0.0
+    /// Lips pushed forward, as in "oh".
+    round: f32 = 0.0
+    /// Brows up in surprise, or drawn together.
+    raise: f32 = 0.0
+    frown: f32 = 0.0
 }
 
+fn toward(a: f32, b: f32, rate: f32, dt: f32) -> f32 { a + (b - a) * (1.0 - std.f32.exp(-dt * rate)) }
+
 fn Expression.update(mut m: Expression, g: Game, f: bxr.input.Frame, head: bxr.input.Pose, snap: bool) {
-    let wash: f32 = if g.config[38] > 0.5 { 1.0 } else { 0.0 }
-    let still = g.config[36] > 0.5
+    let c = g.config
+    let wash: f32 = if c[38] > 0.5 { 1.0 } else { 0.0 }
+    let still = c[36] > 0.5
+    let alive = c[93] > 0.5 && !still
     let pose = head.relative(f.head)
     let viewer = pose.pos.normalize_or_zero()
     let forward = sat((viewer.z - 0.46) * 2.83)
@@ -23,12 +33,36 @@ fn Expression.update(mut m: Expression, g: Game, f: bxr.input.Frame, head: bxr.i
     let glance = if still { 0.0f32 } else { std.f32.sin(f.time * 0.91 + g.visit.client.to_f32()) * 0.053 }
     let target = v(viewer.x * 1.93,viewer.y * 1.42 + 0.09,0.0).scale(forward)
         .lerp(g.finger.scale(7.6),focus * 0.54)
-        .add(v(glance,glance * 0.38,0.0)).max(math.Vec3.splat(-1.0)).min(math.Vec3.ONE)
-    let ease = if snap || still { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 11.0) }
+        .add(v(glance,glance * 0.38,0.0))
+    let quick: f32 = 11.0
+    if alive {
+        // Real eyes never rest on one point. They jump between the stylist's
+        // eyes and mouth, and now and then wander off for a moment.
+        let beat = (f.time * 1.35 + (g.visit.seed % 13).to_f32()).to_u32()
+        let r = mix_seed(beat ^ g.visit.seed)
+        target = target.add(v(rand(r) - 0.5,rand(r ^ 91) - 0.5,0.0).scale(0.15))
+        if rand(r ^ 7) > 0.88 && focus < 0.2 && c[94] < 0.05 { target = target.add(v(if rand(r ^ 3) > 0.5 { 0.55 } else { -0.55 },-0.16,0.0)) }
+        quick = 27.0
+    }
+    target = target.max(math.Vec3.splat(-1.0)).min(math.Vec3.ONE)
+    let ease = if snap || still { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * quick) }
+    let soft = if snap || still { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 11.0) }
     m.look = m.look.lerp(target,ease)
-    m.jaw += (sat(g.config[94]) - m.jaw) * (if snap { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 34.0) })
-    m.lids += (wash - m.lids) * ease
-    m.smile += (sat(g.config[11]) - m.smile) * ease
+    m.jaw += (sat(c[94]) - m.jaw) * (if snap { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 34.0) })
+    m.lids += (wash - m.lids) * soft
+    m.smile += (sat(c[11]) - m.smile) * (if snap || still { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 6.5) })
+    if alive {
+        let hurt = sat(g.presence.flinch * 1.2)
+        // Small thoughts cross a resting face.
+        let idle = sat(std.f32.sin(f.time * 0.53) * std.f32.sin(f.time * 0.37 + 1.1) * 2.4 - 1.35)
+        m.raise = toward(m.raise,sat(c[106] + 0.45 * idle),9.0,f.dt)
+        m.frown = toward(m.frown,std.f32.max(sat(c[107]),hurt),if hurt > 0.3 { 24.0 } else { 6.0 },f.dt)
+        m.round = toward(m.round,sat(c[108]),22.0,f.dt)
+    } else {
+        m.raise = 0.0
+        m.frown = 0.0
+        m.round = 0.0
+    }
     let cycle = 3.72 + 1.44 * rand(g.visit.seed ^ 5731)
     let phase = std.f32.rem_euclid(f.time,cycle) - 1.85
     let fade = if phase < 0.0 { 11.4f32 } else { 6.87 }
@@ -36,13 +70,18 @@ fn Expression.update(mut m: Expression, g: Game, f: bxr.input.Frame, head: bxr.i
     m.blink = std.f32.max(m.lids,close * close * (3.0 - 2.0 * close))
 }
 
-// Eye aim, brow raise and the four light settings fit into an exact float
-// integer. Accessories share a draw with the eyes and decode the same light.
+/// The skin reads three more muscles from its tint, which it has no other
+/// use for.
+fn Expression.muscles(m: Expression) -> u32 { bxr.rgba(m.raise,m.frown,m.round,1.0) }
+
+// Eye aim, brow raise, frown and the four light settings fit into an exact
+// float integer. Accessories share a draw with the eyes and decode the same light.
 fn Expression.eyes(m: Expression, light: f32) -> f32 {
     let x = std.f32.floor(63.5 + 63.0 * m.look.x)
     let y = std.f32.floor(63.5 + 63.0 * m.look.y)
-    let arch = std.f32.floor(21.0 + 28.0 * m.smile - m.blink * 6.0 + m.look.y * 5.0)
-    x + 128.0 * y + 16384.0 * (arch + light * 64.0)
+    let arch = std.f32.clamp(std.f32.floor(20.5 + 36.0 * m.raise + 6.0 * m.smile - m.blink * 3.0 + m.look.y * 3.0),0.0,63.0)
+    let knit = std.f32.floor(m.frown * 3.0 + 0.5)
+    x + 128.0 * y + 16384.0 * (arch + light * 64.0 + knit * 256.0)
 }
 
 fn Expression.face(m: Expression, facial: bool, light: f32) -> f32 {

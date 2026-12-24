@@ -1,0 +1,71 @@
+namespace velour
+
+pub const MENTOR: u64 = 80
+pub const MENTOR_HEAD: u64 = 81
+pub const PATRON: u64 = 82
+
+/// Odette, and a guest by the window. Neither is simulated: a figure that
+/// shifts its weight, breathes, and turns its head at the right time is
+/// enough company across a room, and costs four draws.
+@derive(Copy)
+struct Company {
+    spot: math.Vec3 = math.Vec3.ZERO
+    face: f32 = 0.0
+    gaze: f32 = 0.0
+    tilt: f32 = 0.0
+    jaw: f32 = 0.0
+    here: u32 = 0
+}
+
+/// Where she stands: beside the client to teach, or at the next station.
+fn mentor_spot(place: u32, side: f32) -> (math.Vec3, f32) {
+    if place == 1 { return (v(-side * 0.80,0.0,-0.93),side * 0.62) }
+    (v(-1.86,0.0,-0.62),-1.30)
+}
+
+fn Game.company(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    let c = g.config
+    let place_id = c[111].to_u32()
+    let show = g.xr && place_id != 0 && c[5].to_u32() == 0 && c[98] < 0.01
+    let still = c[36] > 0.5
+    let m = g.others
+    let house = std.f32.max(-0.62,c[13] - 0.72 * sat(c[100]))
+    if show {
+        let side: f32 = if c[27] > 0.5 { -1.0 } else { 1.0 }
+        let (spot,yaw) = mentor_spot(place_id,side)
+        let moved = place_id != m.here
+        if moved { m = Company { spot,face: yaw,here: place_id } }
+        m.spot = spot
+        let t = if still { 0.0f32 } else { f.time }
+        let to = v(f.head.pos.x - spot.x,0.0,f.head.pos.z - spot.z)
+        let other = v(0.0 - spot.x,0.0,-g.distance - spot.z)
+        let teaching = place_id == 1
+        // While she teaches she looks at the stylist, and now and then at the
+        // client. At her own station she only looks up when it matters.
+        let look = if teaching && std.f32.sin(t * 0.37) > 0.72 { other } else { to }
+        let away = bxr.input.wrap_angle(std.f32.atan2(look.x,look.z) - yaw)
+        let heed = if teaching { 1.0f32 } else { sat(c[112]) }
+        let ease = if moved || still { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 4.2) }
+        m.gaze += (std.f32.clamp(away,-1.05,1.05) * heed - m.gaze) * ease
+        let up = std.f32.atan2(f.head.pos.y - 1.57,std.f32.max(0.4,to.length()))
+        m.tilt += ((if heed > 0.5 { std.f32.clamp(-up,-0.3,0.3) } else { 0.34 }) - m.tilt) * ease
+        m.jaw += (sat(c[110]) - m.jaw) * (1.0 - std.f32.exp(-f.dt * 32.0))
+        let sway = std.f32.sin(t * 0.61)
+        let breath = std.f32.sin(t * 1.43)
+        let turn = math.Quat.from_rotation_y(yaw + 0.20 * m.gaze + 0.025 * sway).mul(math.Quat.from_rotation_z(0.012 * sway))
+        let body = bxr.input.Pose { pos: spot.add(v(0.006 * sway,0.0,0.0)),rot: turn }
+        place(mut w,g.items[MENTOR],body,v(1.0,1.0 + 0.0011 * breath,1.0 + 0.006 * breath),house,true)
+        let speech = m.jaw * std.f32.sin(t * 5.3) * 0.05
+        let head = body.compose(bxr.input.Pose { pos: v(0.0,1.566 + 0.0015 * breath,-0.006)
+            rot: math.Quat.from_euler(.Yxz,0.80 * m.gaze + 0.03 * std.f32.sin(t * 0.8),m.tilt + speech,0.03 * sway) })
+        place(mut w,g.items[MENTOR_HEAD],head,math.Vec3.splat(1.04),house + 8.0 * std.f32.floor(m.jaw * 31.0),true)
+    } else {
+        w.set_shown(g.items[MENTOR],false)
+        w.set_shown(g.items[MENTOR_HEAD],false)
+        m.here = 0
+    }
+    g.others = m
+    let rest = if still { 0.0f32 } else { std.f32.sin(f.time * 1.02) }
+    let seat = bxr.input.Pose { pos: v(2.38,c[113] + 0.0016 * rest,c[114]),rot: math.Quat.from_euler(.Yxz,-0.42,-0.13,0.0) }
+    place(mut w,g.items[PATRON],seat,v(1.0,1.0,1.0 + 0.005 * rest),house,show && c[113] > 0.5)
+}

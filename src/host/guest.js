@@ -8,6 +8,22 @@ const NOD = 1,
 const cuts = new Set([0, 1, 2, 3, 21])
 const suds = new Set([13, 14, 15, 16])
 const warmth = { 6: 'dry', 7: 'dry', 8: 'heat', 9: 'heat' }
+// Brows up and brows together, for lines with a face of their own.
+const looks = {
+  gasp: [1, 0],
+  love1: [0.9, 0],
+  love2: [0.8, 0],
+  shock: [0.7, 0.8],
+  quiet: [0.5, 0.35],
+  meh: [0.6, 0.45],
+  knot1: [0, 0.9],
+  knot2: [0.4, 0.6],
+  color1: [0.8, 0.2],
+  much: [1, 0],
+  chat1: [0.6, 0],
+  chat3: [0.7, 0],
+  photo: [0.8, 0],
+}
 // Lines a small child would not say.
 const grown = new Set(['brush2', 'chat1', 'chat3'])
 
@@ -29,6 +45,8 @@ export class Guest {
     this.caption = null
     this.mood = 0
     this.cheer = 0
+    this.lift = 0
+    this.frown = 0
     this.strokes = 0
     this.close = false
     this.quiet = 40 + Math.random() * 25
@@ -160,6 +178,9 @@ export class Guest {
         this.queue = null
         const { voice, pitch } = voiceOf(this.who.name)
         const text = lines[queue.id]
+        const [lift, frown] = looks[queue.id] ?? (queue.id.startsWith('bad') ? [0.35, 0.55] : [0.2, 0])
+        this.lift = Math.max(this.lift, lift)
+        this.frown = Math.max(this.frown, frown)
         sound.say('cast/' + voice + '/' + queue.id, pitch, this.mouth).then((length) => {
           if (!length) return
           this.caption = { text, until: this.now + length + 1.1 }
@@ -171,7 +192,16 @@ export class Guest {
       this.caption = null
       if (g.hands) g.hands.card.dirty = true
     }
-    c[94] = sound.voice(this.mouth)
+    const open = sound.voice(this.mouth)
+    // Brows go up on the words that matter.
+    if (open - (this.open ?? 0) > 0.22) this.lift = Math.max(this.lift, 0.3 + 0.25 * Math.random())
+    this.open = open
+    c[94] = open
+    c[108] = sound.talk?.round ?? 0
+    this.lift *= Math.exp(-dt * 2.1)
+    this.frown *= Math.exp(-dt * 0.55)
+    c[106] = this.lift
+    c[107] = this.frown
     this.cheer *= Math.exp(-dt * (g.booked ? 0.02 : 0.16))
     this.mood *= Math.exp(-dt * 1.1)
     c[11] = clamp((g.smile ?? 0.13) + 0.1 + this.cheer * 0.62 + this.mood)

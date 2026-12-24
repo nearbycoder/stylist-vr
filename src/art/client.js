@@ -351,12 +351,12 @@ export function portrait([header, data, chart], client = {}, quality = 1) {
   // Upper teeth sit just behind the seam, seen only when the client talks.
   const seam = points[SEAM]
   for (let i = -6; i < 6; i++) {
-    const tooth = (x, y) => [x, seam[1] + y, seam[2] - 0.0024 - 7.5 * x * x]
+    const tooth = (x, y) => [x, seam[1] + y, seam[2] - 0.0013 - 25 * x * x]
     const a = i * 0.0029 + 0.0001,
       b = (i + 1) * 0.0029 - 0.0001
     accessories.face(
-      [tooth(a, 0.0012), tooth(b, 0.0012), tooth(b, 0.0092), tooth(a, 0.0092)],
-      0xd6cabb,
+      [tooth(a, -0.0024), tooth(b, -0.0024), tooth(b, 0.0092), tooth(a, 0.0092)],
+      0xe6ddd0,
       M.paint,
     )
   }
@@ -456,7 +456,7 @@ export function fiberMesh(quality = 1, beard = true) {
         ? [((r + 0.5) / tufts) * 2 - 1, 0.04 + rng() * 0.19, (1.35 + seed * 0.43) / tufts]
         : strips[r]
       // Beard guides cover at most a few centimetres.
-      const steps = jaw ? (quality ? 7 : 4) : quality === 2 && r < 3 ? 48 : quality ? 36 : r === 0 ? 23 : 22
+      const steps = jaw ? (quality ? 7 : 4) : quality === 2 && r < 3 ? 48 : quality ? (r ? 26 : 32) : 18
       for (let j = 0; j <= steps; j++) {
         const t = (16 * j) / steps
         const idx = g.vertex([i, t, -1], side, seed, 0)
@@ -508,6 +508,22 @@ export function cape(color = 0x241a24, trim = 0xc69c67) {
         g.quad(k + i, k + u, k + N + u, k + N + i)
       }
     }
+  }
+  // Below the hem: somebody is really sitting there, feet on the rest.
+  for (const s of [-1, 1]) {
+    g.tube(
+      [
+        [s * 0.088, -0.8, 0.235],
+        [s * 0.09, -0.93, 0.33],
+        [s * 0.092, -1.02, 0.392],
+      ],
+      [0.062, 0.054, 0.046],
+      0x1d1920,
+      M.rubber,
+      14,
+    )
+    g.oval([s * 0.094, -1.022, 0.452], [0.041, 0.034, 0.105], 0x2a1a17, M.leather, 16, 9, [0.06, s * 0.1, 0])
+    g.box([s * 0.094, -1.046, 0.452], [0.076, 0.012, 0.2], 0x120d10, M.rubber, [0, s * 0.1, 0])
   }
   g.loop([0, -0.141, -0.021], 0.07, 0.069, 0.0018, trim, M.gold, [PI / 2, 0, 0], 36)
   g.loop([0, -0.13, -0.017], 0.053, 0.057, 0.001, trim, M.gold, [PI / 2, 0, 0], 36)

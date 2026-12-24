@@ -418,9 +418,9 @@ export class Salon {
   render(pose = null, frame = null) {
     const { x, renderer } = this
     if (renderer.lost) return
-    // Memory may have grown since the last step, which strands old views.
-    this.updateViews()
     x.sync(renderer)
+    // Syncing can grow the memory, which strands every older view of it.
+    this.updateViews()
     renderer.textures.setField(4, 21, COUNT, this.fibers, this.feedback[38])
     if (pose) {
       this.api.salon_hands(this.h, ...this.at.palms)

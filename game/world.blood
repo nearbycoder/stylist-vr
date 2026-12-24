@@ -34,7 +34,7 @@ pub const TULLE: u64 = 42
 pub const TULLE_REFLECT: u64 = 43
 pub const BEAD: u64 = 44
 pub const TRACER: u64 = 45
-pub const SLOTS: u64 = 80
+pub const SLOTS: u64 = 83
 pub const CONTROL_WORDS: u64 = 128
 pub const REPORT_WORDS: u64 = 160
 const MIRROR_Z: f32 = -1.57
@@ -88,6 +88,7 @@ pub struct Game {
     expression: Expression = Expression {}
     presence: Presence = Presence {}
     awaiting: bool = false
+    others: Company = Company {}
     purse: Purse = Purse {}
     sign: bxr.input.Pose = bxr.input.Pose.IDENTITY
     spray: Spray = Spray {}
@@ -237,6 +238,7 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     expression.update(g,f,head,fresh || c[9] > 0.5)
     g.expression = expression
     let light: f32 = if c[13] < -0.1 { 2.0 } else if c[13] > 0.46 { 3.0 } else if c[13] > 0.1 { 1.0 } else { 0.0 }
+    for e in [g.items[FACE],g.items[FACE + REFLECT]] { w.set_color(e,expression.muscles()) }
     let glass = reflect(head).pos
     let near = sat(c[100]) * sat((head.pos.z.abs() - 0.5) * 4.0)
     for i in CHAIR..=HAIR {
@@ -273,6 +275,7 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     g.interact(mut w,f,head,fresh)
     g.show_hands(mut w)
     g.stage(mut w,f)
+    g.company(mut w,f)
     g.demonstrate(mut w,f,head)
     g.feedback[54] = g.pins.mask.to_f32()
     if !g.active { g.hair.finish_comb() }

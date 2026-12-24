@@ -118,3 +118,21 @@ export const voiceOf = (name) => {
   return { voice: speakers[id], pitch }
 }
 export { speakers }
+
+// What Odette calls over from the next station, by how the mirror went.
+export const asides = {
+  wow: ['asideWow1', 'asideWow2', 'asideWow3'],
+  good: ['asideGood1', 'asideGood2'],
+  mixed: ['asideRinse', 'asideMixed'],
+  bad: ['asideBad'],
+}
+export const overheard = {
+  asideWow1: 'Now that is a transformation.',
+  asideWow2: 'I could not have done it better myself.',
+  asideWow3: 'Look at that smile. That is why we do this.',
+  asideGood1: 'Lovely work.',
+  asideGood2: 'They will be back. You can always tell.',
+  asideRinse: 'Next time, darling, rinse.',
+  asideMixed: 'Close. Trust your eye a little longer before you ring.',
+  asideBad: 'Every stylist has one of those. Shake it off.',
+}

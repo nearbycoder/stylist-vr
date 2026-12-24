@@ -83,7 +83,10 @@ test('two hands can work at once, and one undo takes both back', async () => {
   assert.deepEqual(s.engine.save(), original)
 })
 test('every client has a voice and every line was recorded by every speaker', async () => {
-  const { lines: said, speakers, voiceOf } = await import('../content/voices.js')
+  const { lines: said, speakers, voiceOf, asides, overheard } = await import('../content/voices.js')
+  assert.deepEqual(Object.values(asides).flat().sort(), Object.keys(overheard).sort())
+  for (const id of Object.keys(overheard))
+    assert.ok((await stat('public/audio/voice/' + id + '.mp3')).size > 5000, id)
   const { clients } = await import('../content/catalog.js')
   const heard = new Set()
   for (const c of clients) {

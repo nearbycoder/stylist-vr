@@ -22,6 +22,23 @@ try {
   }
   assert.ok(seen.size > 75, 'Empty scene')
   assert.equal((await state(page)).ledger[1], 160)
+  // The request photo is the brief. Sofia asks for copper, so show copper.
+  const [red, green, blue] = await page.locator('.client-line img').evaluate(async (img) => {
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = 308
+    c.height = 370
+    const ctx = c.getContext('2d')
+    ctx.drawImage(img, 0, 0, 308, 370)
+    const { data } = ctx.getImageData(70, 200, 34, 90)
+    const sum = [0, 0, 0]
+    data.forEach((v, i) => i % 4 < 3 && (sum[i % 4] += v))
+    return sum
+  })
+  assert.ok(
+    red > 1.7 * green && red > 2.2 * blue,
+    'The request photo shows the wrong color ' + [red, green, blue],
+  )
   for (const i of [0, 1, 2]) {
     await action(page, 'prepare ' + i).click()
     await action(page, 'section').click()

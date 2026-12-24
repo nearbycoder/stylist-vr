@@ -155,7 +155,16 @@ export class Soundstage {
     gain.connect(panner)
     panner.connect(this.master)
     if (this.air) panner.connect(this.air)
-    Object.assign(talk, { src, gain, panner, meter, wave: new Float32Array(meter.fftSize), open: 0 })
+    Object.assign(talk, {
+      src,
+      gain,
+      panner,
+      meter,
+      wave: new Float32Array(meter.fftSize),
+      bands: new Uint8Array(meter.frequencyBinCount),
+      open: 0,
+      round: 0,
+    })
     src.onended = () => {
       src.disconnect()
       gain.disconnect()
@@ -180,6 +189,14 @@ export class Soundstage {
     for (const x of talk.wave) sum += x * x
     const loud = Math.min(1, Math.max(0, Math.sqrt(sum / talk.wave.length) - 0.011) * 7.5)
     // Lips open quickly and close a little later.
+    // "Oh" and "oo" keep their energy low. Wide vowels and hisses do not.
+    talk.meter.getByteFrequencyData(talk.bands)
+    let low = 0,
+      high = 0
+    for (let i = 3; i < 16; i++) low += talk.bands[i]
+    for (let i = 24; i < 62; i++) high += talk.bands[i]
+    const dark = low / 13 - (high / 38) * 1.25
+    talk.round += (Math.min(1, Math.max(0, (dark - 62) / 70)) * Math.min(1, loud * 2.2) - talk.round) * 0.35
     talk.open += (loud - talk.open) * (loud > talk.open ? 0.62 : 0.3)
     return talk.open
   }
@@ -400,7 +417,21 @@ export class Soundstage {
     src.buffer = buffer
     gain.gain.value = 0.95
     src.connect(gain)
-    gain.connect(this.master)
+    // With a body in the room her voice comes from it.
+    const panner = this.podium ? ctx.createPanner() : null
+    if (panner) {
+      const meter = ctx.createAnalyser()
+      meter.fftSize = 512
+      src.connect(meter)
+      panner.panningModel = 'HRTF'
+      panner.refDistance = 1.3
+      panner.rolloffFactor = 0.35
+      this.position(panner, this.podium())
+      gain.connect(panner)
+      panner.connect(this.master)
+      if (this.air) panner.connect(this.air)
+      Object.assign(line, { panner, meter, wave: new Float32Array(512), open: 0 })
+    } else gain.connect(this.master)
     Object.assign(line, { src, gain })
     this.ambience.gain.setTargetAtTime(this.prefs.room * 0.3, ctx.currentTime, 0.2)
     this.duck()
@@ -414,6 +445,18 @@ export class Soundstage {
       }
     }
     src.start()
+  }
+  // How open Odette's mouth is.
+  tutor() {
+    const { line } = this
+    if (!line?.meter) return 0
+    if (this.podium) this.position(line.panner, this.podium())
+    line.meter.getFloatTimeDomainData(line.wave)
+    let sum = 0
+    for (const x of line.wave) sum += x * x
+    const loud = Math.min(1, Math.max(0, Math.sqrt(sum / 512) - 0.011) * 7)
+    line.open += (loud - line.open) * (loud > line.open ? 0.6 : 0.3)
+    return line.open
   }
   hush() {
     const { line } = this
