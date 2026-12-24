@@ -242,6 +242,12 @@ const roster = [
   ['Lina', 0, 0, 5, 0.13, 4, 'Teen', 0x538587, 0, 42],
   ['Chiara', 1, 2, 3, 0.37, 1, 'Adult', 0x4c4036, 0, 41],
 ]
+export const moods = [
+  ['Make it bold', 'Vivid color or a brave cut'],
+  ['Make it soft', 'Waves, shine and gentle color'],
+  ['Make it sleek', 'Straight, smooth and dry, or swept up'],
+  ['Make it new', 'Change two things or more'],
+]
 export const personalities = [
   [
     'Warm',
@@ -309,6 +315,8 @@ const thin = [8, -1, 79, 0],
   fade = (mm, z, kind = 1) => [9, z, mm, kind],
   volume = [10, -1, 50, 0]
 const free = [11, -1, 0, 0],
+  // An open brief names a feeling. How to get there is up to the stylist.
+  mood = (id) => [13, -1, id, 0],
   grow = (mm) => [12, -1, mm, 0]
 const looks = [
   // Title, request, minimum training, mode pools, task list.
@@ -580,6 +588,10 @@ const looks = [
     [0, 2],
     [cut(16, 6, 4), [8, 1, 79, 0]],
   ],
+  ['Turn heads', 'I want something bold. Make people stare! You decide how.', 0, [0, 3], [mood(0)]],
+  ['Soft focus', 'Something soft and romantic, please. I trust your eye.', 0, [0, 3], [mood(1)]],
+  ['Corner office', 'I have a big meeting. Make me look sleek and serious.', 0, [0, 3], [mood(2)]],
+  ['New chapter', 'I need a change. Don’t ask me what. Just, different.', 0, [0, 3], [mood(3)]],
 ]
 export const recipes = looks.map(([name, request, tier, modes, tasks], id) => ({
   id,

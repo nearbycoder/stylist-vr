@@ -64,6 +64,17 @@ Your first booking teaches you to play. Each step waits until you have done it, 
 
 Each hand can hold its own tool, or one can hold a lock while the other cuts it. Tap a line on the client's card to have its tool set out for you.
 
+### The mirror
+
+Ring the bell when a look is finished. The house lights go down, the chair turns to the mirror, and the client sees your work before you see their face. What they say next depends on what you did: the color, the cut, a knot you left, shampoo you forgot to rinse. The board then adds up the visit, coins land in the dish on the shelf, and the card shows before and after. Hold a trigger to move it along. The last line of the card tells you who is next.
+
+### What clients want
+
+- Most clients bring a picture and a list. About a third only bring a feeling: **Make it bold**, **soft**, **sleek** or **new**. There is no right answer, and the ring on the card fills as you get closer.
+- The dashed line on the card is a wish worth an extra tip: go slowly through knots, finish before their train, match every detail, or add a touch of your own.
+- Fast strokes through a knot hurt. Go slowly, or hold the lock above the knot with your other hand.
+- Four clients make a shift. A full one ends with a bonus from the house.
+
 ### The person in the chair
 
 Clients answer what you do. Run your fingers through their hair, go gently on knots, and watch their face at the end. What they say also appears on their card. Set the music under **Comfort → Radio** and **Music**, and turn voices off with **Voices**.

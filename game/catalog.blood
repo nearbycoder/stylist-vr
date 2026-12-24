@@ -36,7 +36,7 @@ pub fn profile(id: u32) -> Profile {
     }
 }
 
-pub const RULE_COUNT: u32 = 40
+pub const RULE_COUNT: u32 = 44
 pub fn rule(id: u32) -> Rule {
     match id {
         0 => Rule { modes: 137, tier: 0, count: 3, tasks: [
@@ -273,9 +273,33 @@ pub fn rule(id: u32) -> Rule {
             Task { kind: 0, zone: 3, value: 8, variant: 0, omit: 0, skip_roots: false },
             Task {}
         ] }
-        _ => Rule { modes: 5, tier: 1, count: 2, tasks: [
+        39 => Rule { modes: 5, tier: 1, count: 2, tasks: [
             Task { kind: 0, zone: 6, value: 16, variant: 4, omit: 0, skip_roots: false },
             Task { kind: 8, zone: 1, value: 79, variant: 0, omit: 0, skip_roots: false },
+            Task {},
+            Task {}
+        ] }
+        40 => Rule { modes: 9, tier: 0, count: 1, tasks: [
+            Task { kind: 13, zone: -1, value: 0, variant: 0, omit: 0, skip_roots: false },
+            Task {},
+            Task {},
+            Task {}
+        ] }
+        41 => Rule { modes: 9, tier: 0, count: 1, tasks: [
+            Task { kind: 13, zone: -1, value: 1, variant: 0, omit: 0, skip_roots: false },
+            Task {},
+            Task {},
+            Task {}
+        ] }
+        42 => Rule { modes: 9, tier: 0, count: 1, tasks: [
+            Task { kind: 13, zone: -1, value: 2, variant: 0, omit: 0, skip_roots: false },
+            Task {},
+            Task {},
+            Task {}
+        ] }
+        _ => Rule { modes: 9, tier: 0, count: 1, tasks: [
+            Task { kind: 13, zone: -1, value: 3, variant: 0, omit: 0, skip_roots: false },
+            Task {},
             Task {},
             Task {}
         ] }

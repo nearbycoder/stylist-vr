@@ -98,6 +98,8 @@ export class Hands {
     let mask = lesson?.running ? lesson.props : EVERYTHING
     if (this.board.visible) mask |= PROPS.board
     if (lesson?.running) mask |= PROPS.buttons
+    // The mirror gets a clear view. Only the board stays, to add things up.
+    if (this.g.reveal?.on) mask &= ~(PROPS.slate | PROPS.palette | PROPS.hair | PROPS.chair | PROPS.buttons)
     return mask
   }
   bare(h) {
@@ -270,12 +272,24 @@ export class Hands {
       hand: h,
     }
     if (settings.tool === 8) options.length = clamp(settings.length + b[13], 0.24, 1)
+    const travel = Math.hypot(...drag)
     const n = g.studio.apply(options)
     if (n < 0) {
       s.refused = true
       if (n === -3) g.emit('restock', tools[settings.tool].product)
       g.notice(feedbackMessages[n] || 'That is unavailable.')
       return
+    }
+    // Bristles and wet palms are always felt, even through finished hair.
+    if (touching.has(settings.tool) && now - (s.felt ?? 0) > 62 && dt > 0) {
+      const speed = clamp(travel / dt / 0.9)
+      if (speed > 0.07) {
+        s.felt = now
+        const drag = 0.1 + 0.34 * clamp(b[15]) + 0.08 * clamp(b[14])
+        this.buzz(h, drag * (0.4 + 0.6 * speed), 12)
+        if (n <= 0)
+          g.sound.play(tools[settings.tool].sound, Array.from(b.subarray(10, 13)), 0.12 + 0.26 * speed, b[15])
+      }
     }
     if (n > 0) {
       s.worked = true
@@ -286,9 +300,18 @@ export class Hands {
         n,
         hand: h,
         held: e.feedback[64 + (1 - h) * 32 + 19] > 0,
-        knots: b[15],
+        tug: g.tugs(settings.tool, b[15], travel, dt, e.feedback[64 + (1 - h) * 32 + 19] > 0),
       })
+      if (settings.tool === 0 || settings.tool === 1) this.snip(h, n)
     }
+  }
+  // Blades meet with a crisp edge, then the severed lock lets go.
+  snip(h, n) {
+    const weight = clamp(0.35 + n / 26)
+    this.buzz(h, 0.55 + 0.45 * weight, 13)
+    setTimeout(() => this.buzz(h, 0.3 * weight, 26), 42)
+    const holding = this.g.e.feedback[64 + (1 - h) * 32 + 19] > 0
+    if (holding) setTimeout(() => this.buzz(1 - h, 0.42 * weight, 34), 58)
   }
   end(h) {
     const s = this.strokes[h]
@@ -336,6 +359,7 @@ export class Hands {
   }
   get complete() {
     const { g } = this
+    if (g.visit.tasks[0].kind === 13) return g.studio.grade.tasks[0] >= 0.92
     return !g.freedom && !g.relaxed && g.studio.grade.tasks.every((x) => x >= finished)
   }
 
@@ -349,7 +373,9 @@ export class Hands {
     const next = g.suggestion
     this.focus = null
     if (!next || this.held.some(Boolean)) {
-      if (!next && !g.freedom && !g.relaxed) this.focus = { kind: ON.bell }
+      // An open brief points at the bell only once it is really there.
+      const ready = g.visit.tasks[0].kind !== 13 || g.studio.grade.tasks[0] > 0.9
+      if (!next && !g.freedom && !g.relaxed && ready) this.focus = { kind: ON.bell }
       return
     }
     if (this.wanted !== next.tool) {
@@ -432,6 +458,7 @@ export class Hands {
   // One ring brings the client to the mirror. Unfinished work asks twice.
   ring(h) {
     const { g } = this
+    if (g.reveal.on) return
     g.sound.ring()
     this.buzz(h, 0.5, 45)
     if (g.booked) {

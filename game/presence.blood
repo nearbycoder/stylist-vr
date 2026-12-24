@@ -19,6 +19,8 @@ struct Presence {
 pub const NOD: u32 = 1
 pub const TILT: u32 = 2
 pub const SHAKE: u32 = 3
+/// A slow look from one side to the other, chin up, into the mirror.
+pub const ADMIRE: u32 = 4
 const GESTURE: f32 = 1.15
 
 fn Presence.update(mut m: Presence, g: Game, f: bxr.input.Frame, head: bxr.input.Pose) {
@@ -41,7 +43,8 @@ fn Presence.update(mut m: Presence, g: Game, f: bxr.input.Frame, head: bxr.input
         m.clock = 0.0
     }
     m.clock += f.dt
-    if m.clock > GESTURE { m.gesture = 0 }
+    let lasts: f32 = if m.gesture == ADMIRE { 2.5 } else { GESTURE }
+    if m.clock > lasts { m.gesture = 0 }
     let lying = c[38] > 0.5
     // Working hands need a steady head. Curiosity waits.
     let steady: f32 = if lying { 0.0 } else if g.active || g.hair.grip.latched { 0.16 } else { 1.0 }
@@ -53,11 +56,15 @@ fn Presence.update(mut m: Presence, g: Game, f: bxr.input.Frame, head: bxr.input
         0.016 * std.f32.sin(t * 0.23 + 1.7) - viewer.x * 0.03 * front
     ).scale(steady)
     if m.gesture != 0 && !lying {
-        let u = m.clock / GESTURE
+        let u = m.clock / lasts
         let swell = std.f32.sin(u * std.f32.PI)
         if m.gesture == NOD { want.x += 0.115 * swell * std.f32.sin(u * 12.5).abs() }
         else if m.gesture == TILT { want.z += 0.105 * swell }
-        else { want.y += 0.12 * swell * std.f32.sin(u * 14.0) }
+        else if m.gesture == SHAKE { want.y += 0.12 * swell * std.f32.sin(u * 14.0) }
+        else {
+            want.y += 0.30 * swell * std.f32.sin(u * std.f32.TAU)
+            want.x -= 0.07 * swell
+        }
     }
     want = want.add(v(0.075,0.045 * m.side,0.085 * m.side).scale(m.flinch * (if lying { 0.3 } else { 1.0 })))
     let rate: f32 = if m.flinch > 0.25 { 19.0 } else if m.gesture != 0 { 12.0 } else { 3.1 }

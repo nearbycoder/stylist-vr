@@ -418,22 +418,22 @@ function fragments(engine) {
     lather = new Mesh(),
     air = new Mesh()
   const rng = random(3871)
-  for (let j = 0; j < 7; j++) {
-    const s = (j - 3) * 0.00074
+  for (let j = 0; j < 13; j++) {
+    const s = (rng() - 0.5) * 0.0062
     const length = 0.028 + rng() * 0.011
     const points = curve(
       [s, length * 0.51, 0],
-      [s + 0.003, length * 0.14, 0.004 * rng()],
-      [s - 0.003 * rng(), -length * 0.25, 0.003],
-      [s + 0.0014, -length * 0.52, -0.001],
+      [s + 0.0045 * (rng() - 0.3), length * 0.16, 0.005 * rng()],
+      [s - 0.005 * rng(), -length * 0.22, 0.004 * (rng() - 0.4)],
+      [s * 0.4 + 0.002, -length * 0.52, -0.001],
       5,
     )
-    const r = 0.00027 + rng() * 0.00017
+    const r = 0.00013 + rng() * 0.00013
     tuft.tube(
       points,
       [r * 0.68, r, r, r * 0.8, r * 0.52, r * 0.17],
-      dark(0xffffff, 0.69 + 0.31 * rng()),
-      M.leather,
+      dark(0xffffff, 0.55 + 0.3 * rng()),
+      M.rubber,
       3,
     )
   }

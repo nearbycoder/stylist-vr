@@ -1,6 +1,6 @@
 // Everything around the chair that answers to a hand. These props replace the
 // menus: a bell to call the next client, a camera, a card and a palette.
-import { Mesh, M, PI, curve } from './mesh.js'
+import { Mesh, M, PI, curve, random, rot } from './mesh.js'
 import { monogram } from './studio.js'
 import { colors } from '../../content/catalog.js'
 
@@ -35,11 +35,11 @@ export function propKit(engine) {
     arrow = new Mesh()
 
   // The open end has room for the radio.
-  shelf.box([-0.062, -0.002, 0], [0.424, 0.014, 0.142], walnut, M.wood)
-  shelf.box([-0.062, 0.0055, 0], [0.408, 0.002, 0.127], 0x32161f, M.velvet)
+  shelf.box([-0.107, -0.002, 0], [0.516, 0.014, 0.142], walnut, M.wood)
+  shelf.box([-0.107, 0.0055, 0], [0.5, 0.002, 0.127], 0x32161f, M.velvet)
   for (const s of [-1, 1]) {
-    shelf.box([-0.062, 0.004, s * 0.0715], [0.426, 0.006, 0.0035], gold, M.gold)
-    shelf.box([s * 0.213 - 0.062, 0.004, 0], [0.0035, 0.006, 0.146], gold, M.gold)
+    shelf.box([-0.107, 0.004, s * 0.0715], [0.518, 0.006, 0.0035], gold, M.gold)
+    shelf.box([s * 0.259 - 0.107, 0.004, 0], [0.0035, 0.006, 0.146], gold, M.gold)
   }
   shelf.cylinder([0, -0.33, -0.02], 0.011, 0.65, gold, M.gold, 12)
   shelf.cylinder([0, -0.014, -0.02], 0.03, 0.012, gold, M.gold, 16)
@@ -201,7 +201,57 @@ export function propKit(engine) {
   ])
     title.loop([0, 0, 0], r, r, t, 0xf0c488, M.gold, null, 72)
   veil.oval([0, 0, 0], [1, 1, 1], 0xffffff, 0, 24, 14)
+  // Tips: a porcelain dish, the coins in it and the leaf that falls on a
+  // client who loves the mirror.
+  const flake = new Mesh(),
+    dish = new Mesh(),
+    coin = new Mesh(),
+    pile = new Mesh()
+  const cuts = [0, 1, 2, 3, 4, 5].map((i) => [
+    Math.cos((i * PI) / 3) * (i % 2 ? 0.0052 : 0.0068),
+    Math.sin((i * PI) / 3) * (i % 2 ? 0.0062 : 0.0045),
+    i % 2 ? 0.0011 : -0.0008,
+  ])
+  for (let i = 1; i < 5; i++) flake.face([cuts[0], cuts[i], cuts[i + 1], cuts[i + 1]], 0xf6d08a, M.gold)
+  dish.turn(
+    [0, 0, 0],
+    [
+      [0.0001, 0.0006],
+      [0.021, 0.0006],
+      [0.024, 0.0018],
+      [0.0395, 0.0098],
+      [0.041, 0.0112],
+      [0.0395, 0.0118],
+      [0.023, 0.0045],
+      [0.0001, 0.0038],
+    ],
+    0xf4ebe2,
+    M.ceramic,
+    34,
+  )
+  dish.loop([0, 0.0115, 0], 0.0403, 0.0403, 0.0011, gold, M.gold, [PI / 2, 0, 0], 34)
+  const mint = (mesh, at, angles) => {
+    mesh.cylinder(at, 0.0088, 0.0018, 0xe9b765, M.gold, 18, angles)
+    const up = rot([0, 0.00115, 0], angles)
+    mesh.cylinder([at[0] + up[0], at[1] + up[1], at[2] + up[2]], 0.0061, 0.0006, 0xf6d79b, M.gold, 14, angles)
+  }
+  mint(coin, [0, 0, 0], null)
+  const drop = random(77)
+  for (let i = 0; i < 46; i++) {
+    const level = i / 46
+    const a = drop() * 6.283,
+      r = Math.sqrt(drop()) * 0.029 * (1 - level * 0.78)
+    mint(
+      pile,
+      [Math.cos(a) * r, 0.0012 + level * 0.021, Math.sin(a) * r],
+      [(drop() - 0.5) * 0.7, drop() * 6, (drop() - 0.5) * 0.7],
+    )
+  }
   for (const [slot, m] of [
+    [76, flake],
+    [77, dish],
+    [78, coin],
+    [79, pile],
     [72, veil],
     [73, title],
     [74, radio],

@@ -62,7 +62,7 @@ fn Coach.choose_lock(mut guide: Coach, h: Hair, vs: Visit, eye: bxr.input.Pose, 
     for i in 0..h.locks.len() {
         let l=h.locks[i]
         if (zone >= 0 && l.zone.to_i32()!=zone) || (zone<0 && l.zone==6) || l.style.length<=0.0 { continue }
-        let need=if target && task.kind!=11 { remaining(l,i,task,tool,base) } else { 1.0f32 }
+        let need=if target && task.kind!=11 && task.kind!=13 { remaining(l,i,task,tool,base) } else { 1.0f32 }
         if need<0.0 { continue }
         found=true
         if need<=0.018 { continue }

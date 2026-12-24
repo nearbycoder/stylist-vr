@@ -94,6 +94,7 @@ export class StylistInput {
     }
     if (n) {
       this.didWork = true
+      game.tugs?.(id, b[43], travel, dt, !!b[35])
       this.effect(Array.from(b.subarray(21, 24)), b[13], n, id)
     }
   }

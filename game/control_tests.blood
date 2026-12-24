@@ -90,7 +90,7 @@ test "a cutting carries the removed length and original tip color past the snip"
     assert h.tufts.total == 0
 }
 
-test "trimmings fall onto the cape and disappear without changing any rooted guide" {
+test "trimmings fall onto the cape or the floor, are swept up in time and never change a rooted guide" {
     let w = bxr.World.new()
     let g = setup(mut w)
     g.config[35] = 1.0
@@ -106,12 +106,17 @@ test "trimmings fall onto the cape and disappear without changing any rooted gui
     let count: u32 = 0
     for p in g.spray.pieces {
         if p.landed {
-            assert p.pos.y < -0.115 && p.pos.y > -0.87
+            assert p.pos.y < -0.115 && p.pos.y > -0.8705
             count += 1
         }
     }
     assert count > 0
+    // Cut hair stays where it fell while the visit goes on.
     for _ in 0..300u32 { g.debris(mut w,chair,0.011,false) }
+    let lying: u32 = 0
+    for p in g.spray.pieces { if p.landed && p.life > 0.0 { lying += 1 } }
+    assert lying >= count
+    for _ in 0..1900u32 { g.debris(mut w,chair,0.05,false) }
     for p in g.spray.pieces { assert p.life <= 0.0 }
     assert g.hair.locks[1].pos[9] == start[9]
 }
@@ -212,4 +217,28 @@ test "the color bowl turns either way from a seated ray or a fingertip in the cr
         a.pinch=pose.point(v(0.086,0.0,0.005))
         assert bowl_point(pose,a).id<0
     }
+}
+
+test "tips reach the dish one by one, once each, and gold leaf never touches the hair" {
+    let w = bxr.World.new()
+    let g = setup(mut w)
+    g.config[35] = 1.0
+    g.config[64] = 1.0
+    g.config[65] = 4.0
+    g.config[104] = 6.0
+    let rung: f32 = 0.0
+    for i in 0..120u32 {
+        g.feedback[148] = 0.0
+        g.count_tips(mut w,0.02,1.0)
+        g.config[104] = 0.0
+        rung += g.feedback[148]
+    }
+    assert rung == 6.0
+    let before = g.hair.locks[7].pos
+    g.celebrate(mut w,1.0)
+    let live: u32 = 0
+    for p in g.spray.pieces { if p.flake { live += 1 } }
+    assert live == 56
+    for _ in 0..40u32 { g.debris(mut w,bxr.input.Pose.IDENTITY,0.02,false) }
+    assert g.hair.locks[7].pos[9] == before[9]
 }

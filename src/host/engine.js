@@ -346,6 +346,9 @@ export class Salon {
     const [score, service, tip, team, retail, xp, total, passed, loyalty] = this.input
     return { score, service, tip, team, retail, xp, total, loyalty, passed: !!passed }
   }
+  thank(amount) {
+    return !!this.api.salon_thank(this.h, amount)
+  }
   camera() {
     const { canvas, x, focusY, centerX, centerY } = this
     const f = (1 / Math.tan(this.fov * 0.5)) * this.zoom
@@ -415,6 +418,8 @@ export class Salon {
   render(pose = null, frame = null) {
     const { x, renderer } = this
     if (renderer.lost) return
+    // Memory may have grown since the last step, which strands old views.
+    this.updateViews()
     x.sync(renderer)
     renderer.textures.setField(4, 21, COUNT, this.fibers, this.feedback[38])
     if (pose) {

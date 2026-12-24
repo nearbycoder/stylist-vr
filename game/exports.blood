@@ -378,6 +378,14 @@ pub fn salon_clock(h: u64, seconds: f32) -> f32 {
     elapsed
 }
 
+@export("salon_thank")
+pub fn salon_thank(h: u64, amount: u32) -> u32 {
+    let (lease,s) = open(h)
+    let done = s.game.book.thank(s.game.visit,amount)
+    close(move lease,move s)
+    if done { 1 } else { 0 }
+}
+
 @export("salon_settle")
 pub fn salon_settle(h: u64, mut d: [f32]) {
     let (lease,s) = open(h)

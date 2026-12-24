@@ -275,10 +275,11 @@ fn Game.gather_station(mut g: Game, f: bxr.input.Frame, placed: bool) {
         if (eye.y - g.desk.pos.y).abs() > 0.16 { g.desk.pos.y = eye.y }
         g.away = !near
     }
-    let want: f32 = if was > 0.0 || g.away { 1.0 } else { 0.0 }
+    let want: f32 = if was > 0.0 || g.away || g.config[101] > 0.5 { 1.0 } else { 0.0 }
     let rate: f32 = if want > g.tuck { 16.0 } else { 9.0 }
     g.tuck += (want - g.tuck) * (if g.config[36] > 0.5 { 1.0 } else { 1.0 - std.f32.exp(-f.dt * rate) })
     if g.tuck < 0.004 { g.tuck = 0.0 }
+    if g.config[101] > 0.5 { g.apart = 0.0 }
 }
 
 fn Game.reach_for(g: Game, h: u64, a: bxr.interact.Actor, side: f32, eye: math.Vec3) -> Focus {
@@ -771,6 +772,7 @@ fn Game.furnish(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, side: f32, ho
         place(mut w,g.items[FRAME],tablet,math.Vec3.splat(size),0.0,true)
     }
     if g.has(HAS_RACK) { g.lay_rack(mut w,rack_pose(g.desk,side),f,hover,-1) }
+    g.count_tips(mut w,f.dt,side)
     let set = radio_pose(g.desk,side)
     let station = std.f32.clamp(c[99],0.0,3.0)
     let playing = station > 0.5
@@ -807,7 +809,7 @@ fn Game.furnish(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, side: f32, ho
 /// host in one small texture.
 fn Game.show_hands(mut g: Game, mut w: bxr.World) {
     let c = g.config
-    let mirror = c[10] > 0.5 && c[5].to_u32() == 0
+    let mirror = c[10] > 0.5 && c[5].to_u32() == 0 && c[100] < 0.02
     let tone = rgb(c[89].to_u32())
     for h in 0..2u64 {
         let live = g.xr && g.hands.palms[h].live && c[19] > 0.5

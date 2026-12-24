@@ -78,6 +78,16 @@ pub fn Ledger.settle(mut b: Ledger, mut vs: Visit, hair: Hair) -> Receipt {
     Receipt { score,service,tip,team,retail,xp,total,loyalty,passed: won }
 }
 
+/// What a client leaves on the dish for how they were looked after. It is
+/// part of the same visit, so it needs a paid career appointment.
+pub fn Ledger.thank(mut b: Ledger, vs: Visit, amount: u32) -> bool {
+    if !vs.paid || vs.mode != 0 || amount == 0 || amount > 90 { return false }
+    b.cash += amount
+    b.tips += amount
+    b.sales += amount
+    true
+}
+
 /// Nonnegative is the price. Otherwise -1 means unavailable, -2 needs training
 /// or experience and -3 needs another station. Buying and quoting use one path.
 pub fn Ledger.price(b: Ledger, kind: u32, id: u32) -> i32 {

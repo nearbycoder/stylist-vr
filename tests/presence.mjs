@@ -49,11 +49,18 @@ try {
   // A tug on a knot is felt.
   const flinch = await t.game((g) => {
     g.guest.after = 0
-    g.guest.event('stroke', { tool: 5, hand: 1, knots: 0.8 })
-    return [g.e.controls[95], g.guest.queue?.id]
+    // Slow bristles ease a knot out. Only a fast pull is felt.
+    const slow = g.tugs(5, 0.8, 0.002, 0.0111)
+    const held = g.tugs(5, 0.8, 0.02, 0.0111, true)
+    const fast = g.tugs(5, 0.8, 0.02, 0.0111)
+    g.guest.event('stroke', { tool: 5, hand: 1, tug: slow || held })
+    const calm = g.e.controls[95]
+    g.guest.event('stroke', { tool: 5, hand: 1, tug: fast })
+    return [g.e.controls[95], g.guest.queue?.id, calm, g.studio.manner.tugs]
   })
   assert.equal(flinch[0], 1)
   assert.match(flinch[1], /^knot/)
+  assert.deepEqual(flinch.slice(2), [0, 1])
 
   // One tap on the radio changes the record.
   const record = await t.game((g) => g.prefs.music)
@@ -69,8 +76,27 @@ try {
     g.next(g.studio.offer(1, 1, 0, 0))
     g.studio.whole({ tool: 5 })
     g.finish()
+    window.widest = 0
   })
-  await t.frames(20)
+  // The mirror: the visit is settled at the bell, and told after the turn.
+  assert.deepEqual(await t.game((g) => [g.reveal.on, !!g.booked, g.reveal.told]), [true, true, false])
+  await waitFor((g) => g.reveal.t > 2.4, 'the chair should turn')
+  const facing = await t.game((g) => [Math.cos(g.e.controls[0]), g.e.controls[100], g.hands.board.visible])
+  assert(facing[0] < -0.99 && facing[1] > 0.95 && !facing[2], 'the client should face the mirror ' + facing)
+  await t.snap('presence-mirror')
+  await t.reach('left', bell, 'tip')
+  assert.equal(await t.game((g) => !!g.booked), true, 'the bell waits for the mirror')
+  await t.reach('left', [-0.2, 1.25, -0.15], 'tip')
+  for (let i = 0; i < 24 && (await t.game((g) => g.reveal.on)); i++) await t.frames(50)
+  const after = await t.game((g) => [
+    g.reveal.on,
+    g.reveal.told,
+    Math.cos(g.e.controls[0]) > 0.98,
+    g.e.controls[100],
+  ])
+  assert.deepEqual(after, [false, true, true, 0])
+  assert(await t.game(() => window.widest > 0.2), 'the client should say what they think')
+  await t.snap('presence-verdict')
   const seed = await t.game((g) => g.visit.seed)
   await t.reach(
     'left',
@@ -78,8 +104,8 @@ try {
     'tip',
   )
   await t.reach('left', bell, 'tip')
-  assert.equal(await stage(), 'fall')
-  assert.equal(await t.game((g) => g.visit.seed), seed)
+  const [phase, still] = await t.game((g) => [g.stage?.phase, g.visit.seed])
+  assert(phase === 'fall' ? still === seed : phase === 'rise', 'the lights go down first ' + phase)
   await waitFor((g) => g.stage?.phase === 'rise' && !g.booked, 'the next client should be seated in the dark')
   await waitFor((g) => !g.stage, 'the lights should come back')
   assert.notEqual(await t.game((g) => g.visit.seed), seed)

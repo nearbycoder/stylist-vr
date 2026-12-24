@@ -193,6 +193,29 @@ float hash(vec2 p){
   p3 += dot(p3,p3.yzx+33.33);
   return fract((p3.x+p3.y)*p3.z);
 }
+// Smooth value noise for anything soft: lather, cloth, skin.
+float cloud(vec3 p){
+  vec3 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  vec2 q=i.xy+i.z*vec2(37.,17.);
+  vec4 a=vec4(hash(q),hash(q+vec2(1.,0.)),hash(q+vec2(0.,1.)),hash(q+vec2(1.,1.)));
+  q+=vec2(37.,17.);
+  vec4 b=vec4(hash(q),hash(q+vec2(1.,0.)),hash(q+vec2(0.,1.)),hash(q+vec2(1.,1.)));
+  vec4 m=mix(a,b,f.z);
+  vec2 n=mix(m.xz,m.yw,f.x);
+  return mix(n.x,n.y,f.y);
+}
+// Creamy lather. Broad mounds, a froth of small bubbles that melts away
+// before it can shimmer, and light that sinks in a little.
+vec3 lather(vec3 p,float light,out float height){
+  float px=max(length(fwidth(p)),.00002);
+  float mound=cloud(p*82.),puff=cloud(p*210.+9.);
+  float froth=cloud(p*640.)*(1.-smoothstep(.0005,.0016,px))+.5*smoothstep(.0005,.0016,px);
+  height=.58*mound+.30*puff+.12*froth;
+  float hollow=smoothstep(.16,.62,height);
+  vec3 cream=mix(vec3(.74,.71,.70),vec3(.96,.94,.90),hollow);
+  return cream*cream*(.20+.62*light)+vec3(.07,.08,.09)*smoothstep(.62,.86,froth)*hollow;
+}
 vec3 lampTint(float preset){
   if(preset<.5)return vec3(1.);
   if(preset<1.5)return vec3(1.11,1.22,1.32);
@@ -586,6 +609,8 @@ void main(){
     diameter*=mix(.6,1.,nearRoot);
     if(i>=224 || tied>.5)diameter*=mix(.27,1.,smoothstep(0.,.018,t*cut));
   }else diameter*=mix(.74,1.01,seed);
+  // Lathered hair swells and loses its separate strands.
+  diameter*=1.+.75*max(0.,info.x)*(1.-.5*t);
   float offset=(a_normal.x*1.32+wave)*mix(.51,1.,nearRoot)*(1.-facial);
   float winding=min(30./max(.12,cut), (43.+curl*63.))*(.78+.28*seed);
   float twist=seed*23.4+t*cut*winding;
@@ -656,18 +681,6 @@ float silk(vec3 T, vec3 H, float bias, float focus){
   float t=dot(T,H)+bias;
   return exp(-focus*t*t);
 }
-// Thin bright menisci around tiny bubbles, attached to the moving lock.
-vec2 bubbles(vec2 p){
-  vec2 grid=floor(p);
-  vec2 q=fract(p)-.5;
-  float n=hash(grid);
-  q+=vec2(n-.5,hash(grid.yx+77.)-.5)*.25;
-  float r=.193+n*.17;
-  float d=length(q)-r;
-  float border=1.-smoothstep(.026,.133,abs(d));
-  float glint=1.-smoothstep(.04,.128,length(q-vec2(-.084,.091)));
-  return vec2((1.-smoothstep(-.016,.052,d))*.36,border*.37+glint*.77);
-}
 void main(){
   vec3 T=normalize(normal);
   vec3 V=normalize(viewDir);
@@ -725,14 +738,12 @@ void main(){
     c=mix(c,cream+spec*(lobe+window),.45*coverage);
   }
   if(details.z>.001){
-    vec2 uv=vec2(localPos.x+.36*localPos.z,localPos.y-.76*localPos.z)*137.;
-    vec2 foam=bubbles(uv);
-    foam+=bubbles(uv*2.6+.37)*.52;
-    float suds=.54+.22*sin(uv.x*.47+uv.y*.32)+.15*cos(uv.y*.74+.23*uv.x)+.12*strand;
-    float deposit=details.z*(.42+.46*suds+.41*foam.x-.29*here.y);
-    float lather=smoothstep(.12,.87,deposit);
-    vec3 soap=vec3(.78,.78,.77)*(.34*light+.24*suds+.21*occ)+vec3(.84,.93,1.)*foam.y*.9;
-    c=mix(c,soap,lather*.91);
+    float height;
+    vec3 soap=lather(localPos,light+.10*occ,height);
+    // It gathers on the crown and thins toward the ends.
+    float deposit=details.z*(1.18-.42*here.y)+(height-.5)*.62;
+    soap*=(.60+.40*occ)*(.80+.24*strand)*(1.-.22*across*across);
+    c=mix(c,soap+.08*window*warm,smoothstep(.10,.52,deposit)*.95);
   }
   if(details.w>.5){
     float wrap=smoothstep(.075,.096,here.y)*(1.-smoothstep(.87,.89,here.y));
@@ -798,9 +809,11 @@ void main(){
     result*=.965+.05*pores-crease;
     float foam=details.y;
     if(foam>.02){
-      float bubbles=hash(floor(here.xz*410.+here.y*300.));
-      float cover=smoothstep(1.-foam*.94,1.,.55*bubbles+.5*sat(N.y*.5+.72));
-      result=mix(result,vec3(.68,.64,.61)*(.42+.55*facing+.18*bubbles)+.25*spec,cover);
+      float height;
+      vec3 soap=lather(here*.92,facing,height);
+      // Fingertips and knuckles wear through first.
+      float cover=smoothstep(.98-foam*.94,1.25-foam*.66,height+.26*sat(N.y*.5+.6));
+      result=mix(result,soap*.94+.10*spec,cover);
     }
   }else if(m==1){
     result=vec3(.20,.022,.045)*(.42+.62*k+.2*r)+vec3(.62)*pow(sat(dot(N,H)),90.)+.10*fres;

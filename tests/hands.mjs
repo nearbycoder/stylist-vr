@@ -81,6 +81,9 @@ async function play(kind, part) {
     await look('reveal')
     await t.reach('left', [-0.2, 1.2, -0.2], 'tip')
     await touch('left', bell)
+    await t.press('right', 1)
+    for (let i = 0; i < 30 && (await step()) === 'reveal'; i++) await t.frames(30)
+    await t.press('right', 0)
     await until('photo')
 
     await t.reach('left', camera)
@@ -120,6 +123,7 @@ async function play(kind, part) {
       await t.reach('left', [-0.2, 1.2, -0.2], 'tip')
       await t.frames(30)
     }
+    for (let i = 0; i < 24 && (await t.game((g) => g.reveal.on)); i++) await t.frames(50)
     await look('receipt')
     await touch('left', bell)
     // The lights go down before anyone changes places.

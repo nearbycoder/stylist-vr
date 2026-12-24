@@ -1,3 +1,4 @@
+import { SHIFT, SHIFT_BONUS, clockIn, wishFor, wishMet, wishes } from '../../content/reactions.js'
 import { FormulaBook } from './formulas.js'
 import { clients, recipes, modes } from '../../content/catalog.js'
 import { ornaments } from '../../content/ornaments.js'
@@ -141,6 +142,10 @@ export class Studio {
       (!this.receipt && !!(this.grade.work || this.accessory)) ||
       (!!party && !party.complete && party.scores.length > 0)
     )
+  }
+  // What this client hopes for, on top of the request.
+  get wish() {
+    return this.sandbox ? null : wishFor(this.visit, clients[this.visit.client].personality)
   }
   get advanceLabel() {
     const group = this.party
@@ -298,6 +303,8 @@ export class Studio {
     this.undo = []
     this.redo = []
     this.accessory = slot?.accessory ?? 0
+    // How the visit was handled. A reload starts this afresh.
+    this.manner = { tugs: 0, seconds: 0 }
     this.receipt = slot?.receipt ?? null
     // The booking stores its procedural targets and its original starting values.
     // Reseating by ID alone would silently discard the randomized fringe length.
@@ -457,7 +464,26 @@ export class Studio {
       g = this.engine.grade()
     if (g.paid || (!g.work && !g.expired)) return null
     const exclusive = this.account.exclusive
+    const known = this.regular(v.client)
+    const { wish } = this
     const r = this.engine.settle()
+    r.regular = !known && r.passed && v.mode === 0
+    if (v.mode === 0 && !this.sandbox) {
+      const thanks = (amount, key) => {
+        if (!amount || !this.engine.thank(amount)) return
+        r[key] = amount
+        r.tip += amount
+        r.total += amount
+      }
+      r.wish = wish
+      if (r.passed && wishMet(wish, { visit: v, grade: g, manner: this.manner }))
+        thanks(wishes[wish].tip, 'bonus')
+      this.data.shift = clockIn(this.data.shift, r, clients[v.client].name)
+      if (this.data.shift.served === SHIFT) {
+        thanks(SHIFT_BONUS, 'house')
+        this.data.shift.tips += r.house ?? 0
+      }
+    }
     this.receipt = r
     this.sync()
     this.dirty = true

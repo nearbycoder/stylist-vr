@@ -1,6 +1,8 @@
 // Three small painted surfaces take the place of the tablet at the chair: a
 // card with the request, a slate worn on the wrist and the mentor's board.
-import { clients, modes, recipes } from '../../content/catalog.js'
+import { clients, modes, moods, recipes } from '../../content/catalog.js'
+import { secondsFor, wishes } from '../../content/reactions.js'
+import { clamp } from '../art/mesh.js'
 import { taskName } from '../../content/techniques.js'
 import { money, hex } from './icons.js'
 
@@ -230,7 +232,33 @@ export class Card extends Sign {
       this.font(35, 600)
       ctx.fillText(taskName(task), left, y + 65, this.w - left - 60)
     })
-    const at = 340 + v.tasks.length * 118 + 54
+    // The client's own hope for the visit, and what it is worth.
+    const { wish } = s
+    const open = v.tasks[0].kind === 13
+    if (wish !== null && v.tasks.length < 4) {
+      const y = 340 + v.tasks.length * 118
+      ctx.strokeStyle = '#c8965d'
+      ctx.lineWidth = 3
+      ctx.setLineDash([9, 8])
+      ctx.beginPath()
+      ctx.roundRect(38, y + 2, this.w - 76, 84, 16)
+      ctx.stroke()
+      ctx.setLineDash([])
+      const lost = (wish === 0 && s.manner.tugs > 0) || (wish === 1 && s.manner.seconds > secondsFor(v))
+      ctx.fillStyle = lost ? '#a08d83' : '#a5643f'
+      this.font(29, 600)
+      ctx.fillText(wishes[wish].label, 62, y + 55, this.w - 220)
+      ctx.textAlign = 'right'
+      ctx.fillText(lost ? 'Missed' : '+' + money(wishes[wish].tip), this.w - 62, y + 55)
+      ctx.textAlign = 'left'
+    }
+    if (open) {
+      // No picture and no recipe, only a feeling and how close it is.
+      ctx.fillStyle = dim
+      this.font(30, 500)
+      wrap(ctx, moods[v.tasks[0].value][1] + '. Any way you like.', 48, wish === null ? 512 : 606, 590, 40, 2)
+    }
+    const at = wish !== null || open ? 852 : 340 + v.tasks.length * 118 + 54
     this.font(29, 600)
     ctx.fillStyle = '#a5643f'
     ctx.fillText('Match ' + s.grade.score + '%', 48, at, 280)
@@ -258,37 +286,89 @@ export class Card extends Sign {
   }
   result(r) {
     const { ctx, g } = this
-    ctx.textAlign = 'center'
-    ctx.fillStyle = ink
-    this.font(190, 600, serif)
-    ctx.fillText(r.score, this.w / 2, 500)
-    this.font(33, 600)
-    ctx.fillStyle = '#a5643f'
-    ctx.fillText(
-      r.score >= 95
-        ? 'I love it!'
-        : r.passed
-          ? 'That is just what I asked for.'
-          : 'Not quite what I asked for.',
-      this.w / 2,
-      556,
-      600,
-    )
-    ctx.fillStyle = ink
-    this.font(36, 500)
-    if (g.career && r.total) {
-      ctx.fillText('Service ' + money(r.service) + '   ·   Tip ' + money(r.tip), this.w / 2, 648, 600)
-      this.font(46, 700)
-      ctx.fillText(money(r.total) + ' earned', this.w / 2, 716, 600)
+    // Nobody reads a verdict before the client has seen the mirror.
+    if (g.reveal?.on && !g.reveal.told) return
+    const prints = g.reveal?.pair
+    if (prints) {
+      this.prints ??= []
+      prints.forEach((src, i) => {
+        if (this.prints[i]?.from !== src) {
+          const image = new Image()
+          this.prints[i] = { from: src, image }
+          image.onload = () => {
+            this.dirty = true
+          }
+          image.src = src
+        }
+        const { image } = this.prints[i]
+        const x = 44 + i * 306
+        ctx.fillStyle = '#cda06a'
+        ctx.fillRect(x, 330, 296, 324)
+        if (image.complete && image.naturalWidth) ctx.drawImage(image, 0, 12, 300, 330, x + 5, 335, 286, 314)
+        ctx.fillStyle = '#fff8ecdd'
+        ctx.fillRect(x + 5, 607, 118, 42)
+        ctx.fillStyle = ink
+        ctx.textAlign = 'left'
+        this.font(26, 650)
+        ctx.fillText(i ? 'After' : 'Before', x + 18, 637)
+      })
     }
-    this.font(31, 500)
-    ctx.fillStyle = dim
+    ctx.textAlign = 'left'
+    stars(ctx, 76, 252, 29, r.score)
+    ctx.fillStyle = ink
+    this.font(36, 700)
+    ctx.fillText(r.score + '%', 48, 206)
+    if (g.career && r.total) {
+      this.font(46, 700)
+      ctx.fillText(money(r.total) + ' earned', 48, 722, 350)
+      this.font(28, 500)
+      ctx.fillStyle = dim
+      ctx.textAlign = 'right'
+      ctx.fillText(money(r.tip) + ' in tips', this.w - 48, 720, 240)
+    }
+    // Someone is always waiting, and it is nice to know who.
+    ctx.textAlign = 'left'
+    const next = g.studio.party ? null : g.studio.data.pending?.[0]
+    ctx.fillStyle = '#f6e0c2'
+    ctx.beginPath()
+    ctx.roundRect(36, 752, this.w - 72, 112, 16)
+    ctx.fill()
+    ctx.fillStyle = '#a5643f'
+    this.font(26, 650)
+    ctx.fillText('RING THE BELL', 60, 792)
+    ctx.fillStyle = ink
+    this.font(35, 600)
     ctx.fillText(
-      'Ring the bell for your ' + (g.studio.party ? 'next guest' : 'next client'),
-      this.w / 2,
-      826,
-      600,
+      next
+        ? clients[next.client].name + ' is next · ' + recipes[next.recipe].name
+        : 'for your next ' + (g.studio.party ? 'guest' : 'client'),
+      60,
+      838,
+      this.w - 120,
     )
+  }
+}
+
+// Five little stars say more than a number, so the number comes second.
+function stars(ctx, x, y, r, score) {
+  const earned = clamp(score / 20 - 0.1, 0, 5)
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath()
+    for (let k = 0; k < 10; k++) {
+      const a = -Math.PI / 2 + (k * Math.PI) / 5
+      const d = k % 2 ? r * 0.44 : r
+      ctx.lineTo(x + i * r * 2.35 + Math.cos(a) * d, y + Math.sin(a) * d)
+    }
+    ctx.closePath()
+    ctx.fillStyle = '#c59a6a55'
+    ctx.fill()
+    const part = clamp(earned - i)
+    if (part <= 0) continue
+    ctx.save()
+    ctx.clip()
+    ctx.fillStyle = '#e2a751'
+    ctx.fillRect(x + i * r * 2.35 - r, y - r, r * 2 * part, r * 2)
+    ctx.restore()
   }
 }
 
@@ -303,12 +383,55 @@ export class Board extends Sign {
     return !!this.lesson || performance.now() < this.until
   }
   notice(text) {
+    if (this.bill && performance.now() < this.until) return
+    this.bill = null
     this.message = text
     this.until = performance.now() + 2600 + text.length * 34
     this.dirty = true
   }
+  account({ title, rows, total, foot, shown }) {
+    const { ctx } = this
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#fff'
+    this.font(68, 700)
+    ctx.fillText(title, 60, 104, 1080)
+    const line = (label, amount, y, size) => {
+      ctx.textAlign = 'left'
+      this.font(size, 600)
+      ctx.fillText(label, 60, y, 860)
+      ctx.textAlign = 'right'
+      this.font(size, 700)
+      ctx.fillText(amount, 1140, y)
+    }
+    rows.forEach(([label, amount], i) => {
+      ctx.fillStyle = paper
+      if (i < shown) line(label, '+' + money(amount), 190 + i * 62, 44)
+    })
+    if (shown > rows.length && total) {
+      const y = 190 + rows.length * 62
+      ctx.fillStyle = gold
+      ctx.fillRect(60, y - 36, 1080, 3)
+      line('Total', money(total), y + 26, 54)
+    }
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#e6c9b6'
+    this.font(36, 500)
+    if (foot) ctx.fillText(foot, 60, 562, 1080)
+  }
   // `lesson` holds the step to show, or null to go back to plain notices.
+  // What the visit came to, one line at a time.
+  settle(bill) {
+    this.bill = { ...bill, from: performance.now(), shown: -1 }
+    this.message = null
+    this.until = performance.now() + 14000
+    this.dirty = true
+  }
+  clear() {
+    this.bill = this.message = null
+    this.until = 0
+  }
   teach(lesson) {
+    this.bill = null
     this.lesson = lesson
     this.dirty = true
   }
@@ -316,6 +439,14 @@ export class Board extends Sign {
     if (this.message && now > this.until) {
       this.message = null
       this.dirty = true
+    }
+    if (this.bill && !this.lesson) {
+      const step = Math.min(this.bill.rows.length + 2, Math.floor((now - this.bill.from) / 430))
+      if (step !== this.bill.shown) {
+        if (step > 0 && step <= this.bill.rows.length + 1) this.g.sound.coin(step)
+        this.bill.shown = step
+        this.dirty = true
+      }
     }
     if (!this.dirty || !this.visible) return
     const { ctx, lesson } = this
@@ -327,6 +458,11 @@ export class Board extends Sign {
     this.keys = []
     ctx.textBaseline = 'alphabetic'
     ctx.textAlign = 'left'
+    if (!lesson && this.bill) {
+      this.account(this.bill)
+      this.send()
+      return
+    }
     if (!lesson) {
       ctx.textAlign = 'center'
       ctx.fillStyle = paper

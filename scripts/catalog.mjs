@@ -57,7 +57,7 @@ table('rule', recipes, 'Rule', (r) => {
       zone >= -1 &&
         zone <= 6 &&
         kind >= 0 &&
-        kind <= 12 &&
+        kind <= 13 &&
         variant >= 0 &&
         variant <= 4 &&
         Number.isInteger(value),

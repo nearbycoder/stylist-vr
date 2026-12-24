@@ -94,13 +94,19 @@ export class Photographer {
     }
   }
   reference() {
-    if (this.studio.visit.tasks[0].kind === 11) return null
+    // An open brief comes without a picture. That is the point of it.
+    if ([11, 13].includes(this.studio.visit.tasks[0].kind)) return null
     return this.capture('target', {
       width: 308,
       height: 370,
       quality: 0.87,
       yaw: [-0.52, 1.33, 2.57][suggestedAngle(this.studio.visit)],
     })
+  }
+  // Two small prints for the client's card.
+  pair() {
+    const fmt = { width: 300, height: 360, yaw: -0.3, quality: 0.88 }
+    return [this.capture('before', fmt), this.capture('after', fmt)]
   }
   session(label = '', side = null) {
     const { studio } = this

@@ -194,7 +194,7 @@ export class Soundstage {
     if (!this.music) return
     const speaking = this.line || this.talk
     const t = this.ctx.currentTime
-    const level = this.hidden ? 0 : (this.prefs.score ?? 0.5) * 0.5
+    const level = this.hidden ? 0 : (this.prefs.score ?? 0.5) * 0.5 * (this.lull ?? 1)
     this.music.gain.setTargetAtTime(level * (speaking ? 0.42 : 1), t, speaking ? 0.16 : 0.7)
   }
   // ---- the record on the radio
@@ -267,6 +267,82 @@ export class Soundstage {
         [1568, 0.1, 3.2, 0.46],
       ],
       0.42,
+    )
+  }
+  // The band drops out for the mirror, and comes back with the verdict.
+  hushMusic(level) {
+    this.lull = level
+    this.duck()
+  }
+  swell() {
+    const { ctx } = this
+    if (!ctx || this.hidden || !this.prefs.volume) return
+    const t = ctx.currentTime
+    const out = ctx.createGain(),
+      soft = ctx.createBiquadFilter()
+    soft.type = 'lowpass'
+    soft.frequency.setValueAtTime(260, t)
+    soft.frequency.exponentialRampToValueAtTime(2600, t + 5.2)
+    out.gain.setValueAtTime(0.0001, t)
+    out.gain.exponentialRampToValueAtTime(0.075, t + 3.4)
+    out.gain.setTargetAtTime(0, t + 5.3, 0.16)
+    soft.connect(out)
+    out.connect(this.master)
+    if (this.air) out.connect(this.air)
+    // An open chord that never says which way it will resolve.
+    for (const [hz, bend] of [
+      [98, -4],
+      [146.8, 3],
+      [196, -3],
+      [293.7, 5],
+      [440, -6],
+    ]) {
+      const tone = ctx.createOscillator()
+      tone.type = 'sawtooth'
+      tone.frequency.value = hz
+      tone.detune.value = bend
+      tone.connect(soft)
+      tone.start(t)
+      tone.stop(t + 6.4)
+      if (hz === 98) tone.onended = () => out.disconnect()
+    }
+  }
+  verdict(mood) {
+    const chord = {
+      wow: [
+        [392, 0.3, 2.4],
+        [523.3, 0.3, 2.4, 0.08],
+        [659.3, 0.28, 2.6, 0.16],
+        [784, 0.26, 2.8, 0.24],
+        [1046.5, 0.24, 3.2, 0.32],
+        [1568, 0.14, 3.4, 0.4],
+        [2093, 0.09, 3.4, 0.48],
+      ],
+      good: [
+        [392, 0.28, 1.8],
+        [523.3, 0.26, 2, 0.1],
+        [784, 0.22, 2.2, 0.2],
+      ],
+      mixed: [
+        [392, 0.24, 1.6],
+        [440, 0.2, 1.8, 0.18],
+      ],
+      bad: [
+        [311.1, 0.26, 1.5],
+        [233.1, 0.26, 2, 0.26],
+      ],
+    }[mood]
+    this.strike(chord, 0.5)
+  }
+  coin(i = 0) {
+    const lift = 1 + 0.045 * (i % 5)
+    this.strike(
+      [
+        [3951 * lift, 0.24, 0.32],
+        [5274 * lift, 0.2, 0.42, 0.012],
+        [8372 * lift, 0.07, 0.16],
+      ],
+      0.3,
     )
   }
   // Struck metal is a handful of partials, so the bell needs no recording.

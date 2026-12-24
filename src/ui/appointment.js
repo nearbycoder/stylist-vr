@@ -1,3 +1,5 @@
+import { critique, wishes } from '../../content/reactions.js'
+import { lines } from '../../content/voices.js'
 import { icon, wordmark, esc, money, hex } from './icons.js'
 import { btn, compact, swatch, bar, pct, clock, disabled } from './dom.js'
 import { zones, zoneName, modes, clients, recipes, tools, personalities } from '../../content/catalog.js'
@@ -96,6 +98,10 @@ export function brief(g, expanded = false) {
         : 'Choose a cut, color and finish. Try four different tools to develop your signature.') +
       '</p>'
     : '<div class="list" id="' + (expanded ? 'dialog-tasks' : 'tasks') + '">' + tasks(g) + '</div>'
+  const hope =
+    s.wish === null || g.booked
+      ? ''
+      : '<p class="wish">' + esc(wishes[s.wish].label) + '<b>+' + money(wishes[s.wish].tip) + '</b></p>'
   const finish = btn(
     g.booked ? 'receipt' : 'finish',
     g.booked ? 'View result' : g.relaxed ? 'End session' : 'Finish appointment',
@@ -122,6 +128,7 @@ export function brief(g, expanded = false) {
     esc(quote) +
     '”</p>' +
     goal +
+    hope +
     '<div class="brief-base"><div class="grade">' +
     rating(g) +
     '</div>' +
@@ -231,5 +238,19 @@ export function response(g) {
   const p = personalities[clients[v.client].personality]
   if (g.relaxed) return 'That was just what I needed. Thank you.'
   if (g.freedom) return 'Thanks for letting me try something new.'
+  if (s.receipt && v.mode === 0) {
+    // The same words the client would say in the chair.
+    const { receipt } = s
+    const act = critique({
+      visit: v,
+      grade: s.grade,
+      hair: s.stats[0],
+      receipt,
+      wish: receipt.wish ?? null,
+      granted: !!receipt.bonus,
+      regular: !!receipt.regular,
+    })
+    return act.lines.map((id) => lines[id]).join(' ')
+  }
   return p[s.grade.score >= 95 ? 1 : s.grade.score >= v.target ? 2 : 3]
 }

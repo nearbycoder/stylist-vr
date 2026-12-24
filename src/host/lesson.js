@@ -240,7 +240,7 @@ export class Lesson {
       else g.hands.board.notice('A pretty shade. Sofia asked for copper, in the top row.')
     }
     if (type === 'photo' && now === 'photo') this.amount = 1
-    if (type === 'finish' && now === 'reveal') this.amount = 1
+    if (type === 'revealed' && now === 'reveal') this.amount = 1
   }
   // Returns true when a command belongs to the lesson alone.
   command(h, kind) {
@@ -357,6 +357,7 @@ export class Lesson {
       while (this.helping < 99) this.help(Infinity)
       g.hands.empty()
       if (!g.booked) g.finish()
+      g.reveal.cancel()
     }
     if (this.id === 'ready') {
       this.finish(false)

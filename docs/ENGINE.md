@@ -26,6 +26,8 @@ Player height is a lift on the tracking rig (word 91). Reach (word 92) moves the
 
 A voice plays from the client's mouth through an HRTF panner. An analyser on the same clip opens the jaw. `mouth` in [client.js](../src/art/client.js) weights each point of the shared head by its distance along the skin to either lip, so touching lips part cleanly. It finds the inside of the mouth by following the closed loop of edges where the lips meet. The jaw weight shares a vertex channel with the complexion's depth.
 
+[Reveal](../src/host/reveal.js) directs the mirror moment on a fixed list of beats. The visit is settled at the bell, so leaving halfway costs nothing. [reactions.js](../content/reactions.js) turns the grade, the state of the hair and how the visit was handled into a mood and a list of spoken lines. An open brief is task kind 13, judged by `Hair.match_mood` on the whole head.
+
 [stage.blood](../game/stage.blood) draws the sign and the dark. `Runtime.curtain` lowers the lights, changes something, and raises them. The street behind the windows is in the fragment shader. Each layer is intersected at its real distance from the eye, which gives correct stereo and parallax without geometry.
 
 ## Frame data

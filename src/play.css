@@ -65,6 +65,22 @@ body {
 #loading .brand {
   font-size: clamp(2em, 5vw, 4.4em);
 }
+.wish {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8em;
+  margin: 0.55em 0 0;
+  padding: 0.5em 0.8em;
+  border: 1px dashed #d3a06a88;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  color: #f0cf9f;
+}
+.shift {
+  margin-top: 0.5em;
+  font-size: 0.86rem;
+  opacity: 0.8;
+}
 #door {
   position: absolute;
   inset: 0;

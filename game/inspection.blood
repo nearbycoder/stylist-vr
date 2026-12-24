@@ -37,7 +37,7 @@ fn Game.inspect(g: Game, mut data: [f32]) -> Inspection {
         let l = g.hair.locks[i]
         if l.style.length <= 0.0 { continue }
         let inside = if zone >= 0 { l.zone.to_i32() == zone } else { l.zone != 6 }
-        let need = if !inside { -1.0f32 } else if !chosen || task.kind == 11 { 1.0f32 }
+        let need = if !inside { -1.0f32 } else if !chosen || (task.kind == 11 || task.kind == 13) { 1.0f32 }
             else { remaining(l,i,task,tool,base) }
         if need >= 0.0 { result.eligible += 1 }
         let bright = need > 0.018

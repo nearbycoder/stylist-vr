@@ -1,3 +1,4 @@
+import { SHIFT, wishes } from '../../content/reactions.js'
 import { ambienceNames } from '../host/sound.js'
 import { strokeCue, practiceHint, progressLine, marked } from '../../content/practice.js'
 import { groups, modes, recipes, tools, clients, personalities, locations } from '../../content/catalog.js'
@@ -396,7 +397,9 @@ export function receipt(app) {
     ? '<div class="payout">' +
       [
         ['Service', r.service],
-        ['Tip', r.tip - (r.loyalty || 0)],
+        ['Tip', r.tip - (r.loyalty || 0) - (r.bonus || 0) - (r.house || 0)],
+        [r.bonus ? wishes[r.wish].label : '', r.bonus],
+        ['Full shift', r.house],
         ['Loyalty', r.loyalty],
         ['Team', r.team],
         ['Retail', r.retail],
@@ -408,7 +411,16 @@ export function receipt(app) {
       money(r.total) +
       ' · +' +
       r.xp +
-      ' XP</b></div>'
+      ' XP</b></div>' +
+      (s.data.shift
+        ? '<p class="shift">Client ' +
+          s.data.shift.served +
+          ' of ' +
+          SHIFT +
+          ' this shift · ' +
+          money(s.data.shift.tips) +
+          ' in tips</p>'
+        : '')
     : ''
   const scores = g.relaxed
     ? ''

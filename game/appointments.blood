@@ -200,6 +200,7 @@ pub fn Visit.grade(vs: Visit, h: Hair) -> Grade {
         g.tasks[i] = h.match_task(task,rgb(vs.color),g.creativity)
         if task.kind == 5 && (vs.used & (1u32 << DRYER | 1u32 << DIFFUSER)) == 0 { g.tasks[i] = 0.0 }
         if task.kind == 6 && (vs.used & (1u32 << MASK)) == 0 { g.tasks[i] = 0.0 }
+        if task.kind == 13 { g.tasks[i] = h.match_mood(task.value,rgb(vs.color),vs.length,vs.curl) }
         g.precision += g.tasks[i]
     }
     g.precision /= vs.brief.count.to_f32()

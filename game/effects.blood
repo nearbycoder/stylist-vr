@@ -23,7 +23,7 @@ fn Cuttings.take(mut cuts: Cuttings, serial: u32, piece: Tuft) {
     if slot < 8 { cuts.samples[slot] = piece }
 }
 
-const POOL: u64 = 48
+const POOL: u64 = 80
 struct Speck {
     body: bxr.Entity
     image: bxr.Entity
@@ -37,6 +37,9 @@ struct Speck {
     seed: f32 = 0.0
     strand: bool = false
     landed: bool = false
+    /// On the floor, in the room rather than around the turning chair.
+    swept: bool = false
+    flake: bool = false
     visible: bool = false
 }
 
@@ -83,8 +86,8 @@ fn Game.emit(mut g: Game, mut w: bxr.World, a: Stroke, changes: u64) {
     g.spray.pause = if water { 0.028 } else if product { 0.047 } else if cut { 0.045 } else { 0.077 }
     let slot = if cut { FX } else if product { BUBBLE } else if heat { STEAM } else { DROP }
     let mesh = w.mesh_of(g.items[slot])
-    let count = if water { 8u64 } else if cut { std.num.min(12u64,changes+2) } else if product { 6 } else { 4 }
-    let depth = if c[4] < 0.5 { 24u64 } else { POOL }
+    let count = if water { 8u64 } else if cut { std.num.min(9u64,changes / 2 + 2) } else if product { 6 } else { 4 }
+    let depth = if c[4] < 0.5 { 32u64 } else { POOL }
     let origin = if a.whole && a.center.length_sq() < 0.0001 { v(0.0,0.096,0.081) } else { a.center }
     for i in 0..count {
         g.spray.seed = mix_seed(g.spray.seed)
@@ -103,11 +106,14 @@ fn Game.emit(mut g: Game, mut w: bxr.World, a: Stroke, changes: u64) {
             let tuft = g.hair.tufts.samples[i % std.num.min(g.hair.tufts.total,8u64)]
             loc = tuft.origin
             color = tuft.tint.scale(0.86 + 0.3 * u)
-            let len = std.f32.clamp(tuft.removed * (0.31 + 0.66 * u),0.003,0.062)
-            size = v(0.34 + u,len / 0.036,0.7 + u)
-            life = 1.56 + 1.2 * u
-            fall = 5.45 + y * 1.8
-            spin = 4.3 + 8.3 * z
+            // A severed lock keeps its real length, up to a hand's width or two.
+            let len = std.f32.clamp(tuft.removed * (0.55 + 0.43 * u),0.004,0.23)
+            let body = 0.6 + 2.6 * sat(len * 6.0)
+            size = v(body * (0.7 + 0.5 * u),len / 0.036,body)
+            life = 70.0 + 20.0 * u
+            // Long locks sail down. Trimmings drop.
+            fall = 5.6 - 2.5 * sat(len * 7.0) + y
+            spin = (4.3 + 8.3 * z) * (1.0 - 0.72 * sat(len * 7.0))
         } else if water {
             size = v(0.41 + u,0.53 + u * 1.75,0.45 + u)
             color = v(0.58,0.81,0.92)
@@ -144,6 +150,35 @@ fn Game.emit(mut g: Game, mut w: bxr.World, a: Stroke, changes: u64) {
     }
 }
 
+/// Gold leaf over a client who loves what they see.
+fn Game.celebrate(mut g: Game, mut w: bxr.World, amount: f32) {
+    if g.config[36] > 0.5 || g.config[5] > 0.5 { return }
+    let mesh = w.mesh_of(g.items[FLAKE])
+    let n = (sat(amount) * 56.0).to_u64()
+    for i in 0..n {
+        g.spray.seed = mix_seed(g.spray.seed ^ i.to_u32())
+        let seed = g.spray.seed
+        let a = rand(seed ^ 11) * std.f32.TAU
+        let u = rand(seed ^ 29)
+        let out = 0.06 + 0.34 * rand(seed ^ 51)
+        let pos = v(std.f32.sin(a) * out,0.34 + 0.30 * u,std.f32.cos(a) * out)
+        let vel = v(std.f32.sin(a) * 0.34,0.55 + 0.5 * u,std.f32.cos(a) * 0.34)
+        let k = g.spray.next % POOL
+        g.spray.next = (k + 1) % POOL
+        let body = g.spray.pieces[k].body
+        let image = g.spray.pieces[k].image
+        let tint = v(1.0,0.80 + 0.2 * u,0.52 + 0.4 * rand(seed ^ 77))
+        for e in [body,image] {
+            w.set_mesh(e,mesh)
+            w.set_color(e,bxr.rgba(tint.x,tint.y,tint.z,1.0))
+        }
+        g.spray.pieces[k] = Speck {
+            body,image,pos,vel,size: math.Vec3.splat(0.7 + 0.8 * u),fall: 2.3,life: 5.5 + 3.0 * u
+            angle: a,spin: 5.0 + 9.0 * u,seed: u,strand: true,flake: true,visible: true
+        }
+    }
+}
+
 fn over_cape(p: math.Vec3) -> bool {
     if p.y > -0.123 || p.y < -0.87 { return false }
     let shell = cape_at(-p.y)
@@ -152,15 +187,28 @@ fn over_cape(p: math.Vec3) -> bool {
     x*x + z*z <= 1.0
 }
 
-fn Speck.tick(mut p: Speck, dt: f32) {
+fn Speck.tick(mut p: Speck, dt: f32, floor: f32) {
     p.life -= dt
     if p.landed || p.life <= 0.0 { return }
     let prev = p.pos
     p.pos = p.pos.add(p.vel.scale(dt))
     p.pos.y -= 0.5 * p.fall * dt * dt
     p.vel.y -= dt * p.fall
+    if p.strand {
+        // Air slows a lock and slides it from side to side.
+        let drag = std.f32.exp(-dt * (if p.flake { 3.4 } else { 1.5 }))
+        p.vel = p.vel.scale(drag)
+        p.vel.x += dt * 0.55 * std.f32.sin(p.life * 6.0 + p.seed * 9.0)
+        p.vel.z += dt * 0.40 * std.f32.cos(p.life * 5.1 + p.seed * 5.0)
+    }
     p.angle += dt * p.spin
-    if p.pos.y < -0.87 { p.life = 0.0 }
+    if p.pos.y < floor {
+        if !p.strand { p.life = 0.0; return }
+        p.pos.y = floor + 0.003 + 0.004 * p.seed
+        p.landed = true
+        p.swept = true
+        return
+    }
     if over_cape(p.pos) {
         if !p.strand { p.life = 0.0; return }
         // Find first contact along the segment, including slow frames where
@@ -172,7 +220,9 @@ fn Speck.tick(mut p: Speck, dt: f32) {
             if over_cape(mid) { high = mid } else { low = mid }
         }
         p.pos = low
-        p.angle = 0.84 + p.seed * 1.55
+        // Long pieces drape down the cloth. Short ones lie as they fall.
+        let long = sat(p.size.y * 0.3)
+        p.angle = (0.84 + p.seed * 1.55) * (1.0 - long) + (p.seed - 0.5) * 0.95 * long
         p.landed = true
     }
 }
@@ -182,17 +232,24 @@ fn Game.debris(mut g: Game, mut w: bxr.World, chair: bxr.input.Pose, dt: f32, mi
     g.spray.pause = std.f32.max(0.0,g.spray.pause-dt)
     for p in mut g.spray.pieces {
         if !p.visible { continue }
-        p.tick(dt)
+        let falling = !p.swept
+        p.tick(dt,std.f32.min(-0.87,0.012 - chair.pos.y))
+        if falling && p.swept {
+            p.pos = chair.point(p.pos)
+            p.angle += g.yaw
+        }
         if p.life <= 0.0 || c[36] > 0.5 || c[5] > 0.5 || c[35] < 0.5 {
             p.visible = false
             w.set_shown(p.body,false)
             w.set_shown(p.image,false)
             continue
         }
-        let tilt = if p.landed { 0.69f32 } else { p.seed - 0.5 }
-        let pose = chair.compose(bxr.input.Pose {
-            pos: p.pos, rot: math.Quat.from_euler(.Yxz,p.seed * 2.4,tilt,p.angle)
-        })
+        let tilt = if p.landed { 0.69 - 0.44 * sat(p.size.y * 0.3) } else { p.seed - 0.5 }
+        let pose = if p.swept {
+            bxr.input.Pose { pos: p.pos,rot: math.Quat.from_rotation_y(p.angle).mul(math.Quat.from_rotation_x(1.5707963)) }
+        } else {
+            chair.compose(bxr.input.Pose { pos: p.pos, rot: math.Quat.from_euler(.Yxz,p.seed * 2.4,tilt,p.angle) })
+        }
         let size = p.size.scale(sat(p.life * (if p.strand { 2.45 } else { 5.35 })))
         place(mut w,p.body,pose,size,c[13],true)
         place(mut w,p.image,reflect(pose),v(size.x,size.y,-size.z),c[13],mirror)

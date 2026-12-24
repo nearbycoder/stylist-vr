@@ -1,4 +1,5 @@
 import { clients } from '../../content/catalog.js'
+import { hello } from '../../content/reactions.js'
 import { lines, voiceOf } from '../../content/voices.js'
 import { clamp } from '../art/mesh.js'
 
@@ -21,6 +22,8 @@ export class Guest {
     })
   }
   reset() {
+    this.script = null
+    this.waiting = false
     this.said = new Set()
     this.queue = null
     this.caption = null
@@ -49,7 +52,7 @@ export class Guest {
     return left[Math.floor(Math.random() * left.length)]
   }
   say(id, { wait = 0, patience = 2.5, gap = 7, sure = false } = {}) {
-    if (!id || !lines[id] || !this.g.prefs.voice) return
+    if (!id || !lines[id] || !this.g.prefs.voice || this.waiting) return
     if (!sure && (this.queue || this.now < this.after)) return
     this.said.add(id)
     this.queue = { id, from: this.now + wait, until: this.now + wait + patience }
@@ -66,7 +69,10 @@ export class Guest {
     const lesson = g.lesson?.running
     if (type === 'booking') {
       this.reset()
-      if (!lesson && !g.booked) this.say(this.pick('hello1', 'hello2', 'hello3'), { wait: 1.5, sure: true })
+      const { studio } = g
+      const opening = hello(g.visit, studio.wish, g.career && studio.regular(g.visit.client))
+      if (!lesson && !g.booked)
+        this.say(opening ?? this.pick('hello1', 'hello2', 'hello3'), { wait: 1.5, patience: 6, sure: true })
       return
     }
     if (type === 'ruffle') {
@@ -79,7 +85,7 @@ export class Guest {
     if (type === 'stroke') this.felt(value)
     if (type === 'edit' && !g.booked) {
       const now = this.length
-      if (this.long - now > 0.07) this.say(this.pick('bold'), { wait: 0.5 })
+      if (this.long - now > 0.07) this.say(this.pick('much'), { wait: 0.5 })
       this.long = now
       const { score } = g.studio.grade
       if (score > 72 && !this.close && !g.freedom) {
@@ -87,16 +93,13 @@ export class Guest {
         this.say(this.pick('near'), { wait: 0.8 })
       }
     }
-    if (type === 'finish') {
-      const score = value?.score ?? 0
-      const happy = score >= 90
+    if (type === 'finish' && !this.waiting) {
+      // From a distance there is no mirror moment, only the answer.
+      const happy = (value?.score ?? 0) >= 90
       this.cheer = happy ? 1 : value?.passed ? 0.6 : 0
       if (value?.passed) this.gesture(NOD)
-      this.say(happy ? this.pick('love1', 'love2') : value?.passed ? 'like' : 'meh', {
-        wait: 0.7,
-        patience: 6,
-        sure: true,
-      })
+      const id = happy ? this.pick('love1', 'love2') : value?.passed ? 'like' : 'meh'
+      this.say(id, { wait: 0.7, patience: 6, sure: true })
     }
     if (type === 'photo') {
       this.cheer = 1
@@ -104,10 +107,10 @@ export class Guest {
     }
   }
   // What one stroke of an instrument feels like.
-  felt({ tool, hand, knots = 0 }) {
+  felt({ tool, hand, tug = false }) {
     this.quiet = Math.max(this.quiet, 14)
     if (tool === 4 || tool === 5) {
-      if (knots > 0.42 && this.now > this.sore) {
+      if (tug && this.now > this.sore) {
         this.sore = this.now + 3.4 + Math.random() * 5
         this.mood = -0.3
         this.flinch(hand ? 1 : -1)
@@ -119,6 +122,24 @@ export class Guest {
     else if (warmth[tool]) this.say(this.pick(warmth[tool]), { gap: 14 })
     else if (tool === 17 || tool === 18) this.say(this.pick('color1', 'color2'), { gap: 30 })
   }
+  // ---- the reveal: a few lines in a row, and nothing else in between
+  hold() {
+    this.waiting = true
+    this.queue = null
+    this.script = []
+    this.caption = null
+  }
+  perform(ids) {
+    this.script = [...(this.script ?? []), ...ids.filter((id) => lines[id])]
+  }
+  get performing() {
+    const { sound, prefs } = this.g
+    return prefs.voice && !!prefs.volume && (!!this.script?.length || !!this.queue || !!sound.talk)
+  }
+  free() {
+    this.waiting = false
+    this.script = null
+  }
   goodbye() {
     this.say('bye', { sure: true, patience: 1 })
     this.update(0)
@@ -128,6 +149,10 @@ export class Guest {
     const { e, sound } = g
     const c = e.controls
     const now = this.now
+    if (this.script?.length && !this.queue && !sound.talk && !sound.line) {
+      const id = this.script.shift()
+      this.queue = { id, from: now + 0.28, until: now + 5 }
+    }
     const { queue } = this
     if (queue && now >= queue.from) {
       if (now > queue.until) this.queue = null

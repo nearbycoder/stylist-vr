@@ -78,6 +78,31 @@ fn Lock.requested(l: Lock, i: u64, task: Task, base: math.Vec3) -> f32 {
     }
 }
 
+/// An open brief is judged by how the whole head feels. Many different
+/// styles reach the top, and none of them asks for one exact number.
+pub fn Hair.match_mood(h: Hair, mood: u32, base: math.Vec3, length: f32, curl: f32) -> f32 {
+    let r = h.summary(-1)
+    let c = r.color
+    let dyed = c.distance(base)
+    let high = std.f32.max(c.x,std.f32.max(c.y,c.z))
+    let vivid = high - std.f32.min(c.x,std.f32.min(c.y,c.z))
+    let cropped = sat((r.length - length).abs() * 7.5)
+    let turned = sat((r.curl - curl).abs() * 2.6)
+    let woven = sat(r.braid * 2.9)
+    let neat = sat(1.0 - r.knots * 2.6)
+    let finish = (1.0 - 0.55 * sat(r.wet * 1.5)) * (1.0 - 0.7 * sat(r.foam)) * (1.0 - 0.4 * sat(r.foil + r.mask))
+    let got = match mood {
+        0 => sat(dyed * 1.62 + 0.35 * sat((vivid - 0.30) * 2.4) * sat(dyed * 4.0)) * 0.96 + cropped * 0.44 + 0.22 * woven + 0.16 * turned
+        1 => {
+            let wave = sat(1.45 - (r.curl - 0.47).abs() / 0.24)
+            0.60 * std.f32.max(wave,0.82 * woven) + 0.24 * neat + 0.10 * sat(r.health * 1.15) + 0.12 * sat(1.4 - dyed * 1.5)
+        }
+        2 => 0.62 * std.f32.max(sat(1.5 - r.curl / 0.15),woven) + 0.30 * neat + 0.12 * sat(r.health * 1.15)
+        _ => 0.60 * (sat(dyed * 3.0) + cropped + turned + woven)
+    }
+    sat(got) * finish
+}
+
 pub fn Hair.match_task(h: Hair, task: Task, base: math.Vec3, freedom: f32) -> f32 {
     if task.kind == 11 { return sat(freedom) }
     let total: f32 = 0.0

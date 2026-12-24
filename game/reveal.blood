@@ -1,0 +1,78 @@
+namespace velour
+
+pub const FLAKE: u64 = 76
+pub const DISH: u64 = 77
+pub const COIN: u64 = 78
+pub const PILE: u64 = 79
+
+const PURSE: u64 = 10
+
+@derive(Copy)
+struct Coin {
+    wait: f32 = 0.0
+    way: f32 = 2.0
+    from: math.Vec3 = math.Vec3.ZERO
+    seed: f32 = 0.0
+}
+
+/// Tips travel from the client's hand to the dish one coin at a time. The
+/// host counts them in, so that every one of them can ring.
+struct Purse {
+    coins: [Coin;10] = [Coin {};10]
+    shown: Vec<bxr.Entity> = []
+}
+
+fn Purse.install(mut p: Purse, mut w: bxr.World, mesh: bxr.MeshId, material: bxr.MaterialId) {
+    for i in 0..PURSE {
+        let e = w.spawn(mesh,material,math.Vec3.ZERO)
+        w.set_shown(e,false)
+        p.shown.push(e)
+    }
+}
+
+/// The dish stands at the open end of the shelf, where coins can be seen.
+fn dish_pose(desk: bxr.input.Pose, side: f32) -> bxr.input.Pose {
+    shelf_pose(desk,side).compose(bxr.input.Pose { pos: v(-side * 0.318,0.0085,0.0),rot: math.Quat.IDENTITY })
+}
+
+fn Game.count_tips(mut g: Game, mut w: bxr.World, dt: f32, side: f32) {
+    let c = g.config
+    let dish = dish_pose(g.desk,side)
+    let out = g.has(HAS_BELL)
+    place(mut w,g.items[DISH],dish,math.Vec3.ONE,0.0,out)
+    let fill = sat(c[105])
+    let heap = bxr.input.Pose { pos: dish.point(v(0.0,0.0055,0.0)),rot: dish.rot }
+    place(mut w,g.items[PILE],heap,v(0.45 + 0.55 * fill,0.20 + 0.80 * fill,0.45 + 0.55 * fill),0.0,out && fill > 0.004)
+    if c[104] > 0.5 {
+        let n = std.num.min(c[104].to_u64(),PURSE)
+        for i in 0..n {
+            let u = rand(mix_seed(g.visit.seed ^ (i.to_u32() * 77)))
+            g.purse.coins[i] = Coin { wait: 0.10 * i.to_f32(),way: 0.0,seed: u
+                from: v(side * (-0.10 - 0.05 * u),g.height - 0.40,-g.distance + 0.24) }
+        }
+    }
+    for i in 0..PURSE {
+        let coin = g.purse.coins[i]
+        let e = g.purse.shown[i]
+        if coin.way >= 1.0 || !out {
+            g.purse.coins[i].way = 2.0
+            w.set_shown(e,false)
+            continue
+        }
+        if coin.wait > 0.0 {
+            coin.wait -= dt
+            g.purse.coins[i] = coin
+            w.set_shown(e,false)
+            continue
+        }
+        coin.way += dt * 2.1
+        let u = sat(coin.way)
+        let to = dish.point(v(0.018 * (coin.seed - 0.5),0.016,0.016 * (coin.seed - 0.4)))
+        let pos = coin.from.lerp(to,u)
+        pos.y += 0.62 * u * (1.0 - u)
+        let rot = math.Quat.from_euler(.Yxz,coin.seed * 6.0,u * 17.0,u * 5.0)
+        place(mut w,e,bxr.input.Pose { pos,rot },math.Vec3.ONE,0.0,true)
+        if coin.way >= 1.0 { g.feedback[148] += 1.0 }
+        g.purse.coins[i] = coin
+    }
+}

@@ -3,6 +3,7 @@ import { Studio, validVisit, decodeStyle } from './studio.js'
 import { portfolio } from './portfolio.js'
 import { Experience } from '../../vendor/blood-xr/host/core.js'
 import { Salon } from './engine.js'
+import { SHIFT, wishes } from '../../content/reactions.js'
 import { clients, recipes, modes, services, tools } from '../../content/catalog.js'
 import { occasions } from '../../content/events.js'
 import { accessories } from '../art/tools.js'
@@ -39,6 +40,9 @@ function receipt(r) {
       bounded(r.score, 100) &&
       typeof r.passed === 'boolean' &&
       (r.loyalty === undefined || bounded(r.loyalty, r.tip)) &&
+      (r.bonus === undefined || bounded(r.bonus, r.tip)) &&
+      (r.house === undefined || bounded(r.house, r.tip)) &&
+      (r.wish === undefined || r.wish === null || index(wishes, r.wish)) &&
       [r.service, r.tip, r.team, r.retail, r.xp, r.total].every(money) &&
       r.total === r.service + r.tip + r.team + r.retail,
   )
@@ -132,6 +136,17 @@ export function validateBackup(bundle, module) {
     )
     if (data.formulas === undefined) data.formulas = []
     requireValid(validShelf(data.formulas))
+    if (data.shift !== undefined) {
+      const { served, tips, best, star } = data.shift ?? {}
+      requireValid(
+        bounded(served, SHIFT) &&
+          served > 0 &&
+          money(tips) &&
+          bounded(best, 100) &&
+          typeof star === 'string' &&
+          star.length <= 40,
+      )
+    }
     if (data.handwork !== undefined) {
       requireValid(plain(data.handwork))
       for (const [key, count] of Object.entries(data.handwork))

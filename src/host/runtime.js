@@ -18,6 +18,7 @@ import { ToolRack } from '../art/rack.js'
 import { complexions } from '../art/hands.js'
 import { Hands } from './hands.js'
 import { Guest } from './guest.js'
+import { Reveal } from './reveal.js'
 import { Lesson } from './lesson.js'
 
 const moneyErrors = {
@@ -218,6 +219,8 @@ export class Runtime {
   }
   seat(picture = true) {
     const { e, studio } = this
+    if (this.reveal?.on) this.reveal.cancel()
+    this.turning = null
     this.input.cancel()
     this.sound.relax = this.relaxed
     this.sound.mix()
@@ -533,10 +536,34 @@ export class Runtime {
     this.inspecting = false
     this.e.controls[46] = 0
     if (this.xr && !this.handsOn && !this.panelOpen) this.togglePanel()
-    this.paintFurther()
     this.persist()
-    this.emit('finish', receipt)
+    if (this.handsOn) {
+      this.reveal.start(receipt)
+      return receipt
+    }
+    this.paintFurther()
+    if (!this.xr && !this.prefs.lowMotion && !document.hidden) this.twirl(receipt)
+    else this.emit('finish', receipt)
     return receipt
+  }
+  // On a flat screen the chair turns once under the lights, then the result.
+  twirl(receipt) {
+    const { passed, score } = receipt
+    this.turning = { t: 0, from: this.e.controls[0], receipt }
+    this.sound.verdict(score >= 92 ? 'wow' : passed ? 'good' : 'mixed')
+    if (score >= 92) this.e.controls[103] = 1
+  }
+  spin(dt) {
+    const s = this.turning
+    const c = this.e.controls
+    s.t = Math.min(1, s.t + dt / 1.7)
+    const u = s.t * s.t * (3 - 2 * s.t)
+    c[0] = s.from + u * TAU
+    if (s.t < 1) return
+    c[0] = s.from
+    c[9] = 1
+    this.turning = null
+    this.emit('finish', s.receipt)
   }
   async photograph(label = '', side = null) {
     this.input.cancel()
@@ -655,6 +682,7 @@ export class Runtime {
       this.hands ??= new Hands(this)
       this.lesson ??= new Lesson(this)
       this.guest ??= new Guest(this)
+      this.reveal ??= new Reveal(this)
       // The first time in, a sign waits in the dark. Later the lights just rise.
       this.stage = { phase: this.welcomed || !this.prefs.handsOn ? 'rise' : 'title', t: 0, sign: 0, dark: 1 }
       this.guest.reset()
@@ -684,6 +712,7 @@ export class Runtime {
   leaveXR() {
     if (!this.xr) return
     this.input.cancel()
+    this.reveal?.cancel()
     this.lesson?.pause()
     this.hands?.empty()
     this.e.xrInput.clear(this.e.x.input)
@@ -695,7 +724,7 @@ export class Runtime {
     this.greeted = false
     this.sound.tune(0)
     this.sound.quiet()
-    for (const i of [93, 94, 95, 96, 97, 98]) this.e.controls[i] = 0
+    for (const i of [93, 94, 95, 96, 97, 98, 100, 101, 103, 104, 105]) this.e.controls[i] = 0
     this.panelOpen = true
     this.e.controls[43] = this.e.controls[50] = this.e.controls[64] = 0
     this.choose(this.settings, false)
@@ -708,6 +737,17 @@ export class Runtime {
     this.resize()
     this.emit('xr', false)
     this.loop = window.requestAnimationFrame(this.frame)
+  }
+  // Slow bristles ease a knot out. A fast pull hurts, unless the other hand
+  // is holding the lock above it.
+  tugs(tool, knots, travel, dt, held = false) {
+    if ((tool !== 4 && tool !== 5) || knots < 0.42 || held || dt <= 0) return false
+    const hurt = travel / dt > 0.55
+    if (hurt && this.e.time > (this.sore ?? 0)) {
+      this.sore = this.e.time + 2.4
+      this.studio.manner.tugs++
+    }
+    return hurt
   }
   get opening() {
     return this.stage?.phase === 'title' || this.stage?.phase === 'bloom'
@@ -788,10 +828,18 @@ export class Runtime {
       e.controls[53] = a
       e.controls[54] = b
     }
-    if (xr) this.guest.update(dt)
+    if (xr) {
+      this.reveal.update(dt)
+      this.guest.update(dt)
+      // The dish fills up over a shift.
+      e.controls[105] = this.career ? Math.min(1, (studio.data.shift?.tips ?? 0) / 160) : 0
+    }
+    if (!this.booked && studio.grade.work) studio.manner.seconds += dt
     if (this.handsOn) this.hands.before()
     e.step(dt, pose, frame)
-    e.controls[95] = e.controls[96] = 0
+    if (this.turning) this.spin(dt)
+    e.controls[95] = e.controls[96] = e.controls[103] = e.controls[104] = 0
+    if (e.feedback[148]) this.sound.coin((this.coins = (this.coins ?? 0) + 1))
     if (xr) this.direct(dt)
     if (mixing || this.stirred) this.stirBowl(now)
     if (xr && this.waitingForHeight) {
