@@ -27,6 +27,7 @@ const initial = () => ({
     coaching: false,
     volume: 0.72,
     room: 0.31,
+    ambience: 0,
     haptics: 0.7,
     mirror: true,
     hand: 0,

@@ -1,3 +1,4 @@
+import { ambienceNames } from '../host/sound.js'
 import { strokeCue, practiceHint, progressLine, marked } from '../../content/practice.js'
 import { groups, modes, recipes, tools, clients, personalities, locations } from '../../content/catalog.js'
 import { eventsFor, partyRole } from '../../content/events.js'
@@ -300,6 +301,7 @@ export function preferences(g) {
     pick('quality', 'Hair detail', ['Light', 'Balanced', 'High']) +
     title('Sound & touch') +
     range('volume', 'Tool volume') +
+    pick('ambience', 'Background', ambienceNames) +
     range('room', 'Room ambience') +
     range('haptics', 'Haptic strength') +
     title('Comfort') +

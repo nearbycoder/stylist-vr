@@ -47,7 +47,7 @@ Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR
 - In **Tool settings** or **Brief**, toggle **Inspect section** to see missed locks in gold. The changing count appears on the tablet.
 - In **Comfort**, set the tool hand, seated mode, precision assistance, reach and tablet size, or hide the tray. Choose **Calibrate** while facing forward. You can work from a stationary seat. Switch to **Light** detail if the device needs more headroom.
 - By default, aim a teleport with a forward stick push and release to land. Use the right stick sideways to turn. Choose both movement types to use the left stick for continuous movement. Turn options include 30°, 45° and smooth.
-- Reduce motion removes chair easing, secondary hair movement and loose particles. It keeps temperature, length, shape and color changes. Adjust room tone separately from overall sound. Haptics depend on the input device.
+- Reduce motion removes chair easing, secondary hair movement and loose particles. It keeps temperature, length, shape and color changes. In **Settings**, choose **Salon**, **Rain** or **Garden** for the background. Adjust the ambience level separately from overall sound. Setting ambience to zero leaves just the tools. Haptics depend on the input device.
 
 ## Service techniques
 

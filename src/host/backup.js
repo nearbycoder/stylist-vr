@@ -79,7 +79,8 @@ function preferences(values, defaults) {
     number(values.reach, 0.4) && number(values.panelSize, 1.5, 0.7) && number(values.eyeHeight, 2.4),
   )
   requireValid(
-    bounded(values.quality, 2) &&
+    (!('ambience' in values) || bounded(values.ambience, 2)) &&
+      bounded(values.quality, 2) &&
       bounded(values.hand, 1) &&
       bounded(values.turn, 2) &&
       bounded(values.movement, 3),

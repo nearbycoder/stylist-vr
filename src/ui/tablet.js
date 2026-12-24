@@ -1,3 +1,4 @@
+import { ambienceNames } from '../host/sound.js'
 import {
   clients,
   colors,
@@ -395,6 +396,7 @@ export class Tablet {
             'Mix',
             (n) => {
               this.blend = clamp(this.blend + n)
+              g.sound.play('mix', null, 0.6)
               update({ color: blend(this.colorA, this.colorB, this.blend) })
             },
             0.1,
@@ -662,6 +664,7 @@ export class Tablet {
           pct(p.panelSize),
         ),
         ...step('Volume', (n) => g.preference('volume', clamp(p.volume + n)), 0.1, pct(p.volume)),
+        choose('ambience', 'Background', ambienceNames),
         ...step('Ambience', (n) => g.preference('room', clamp(p.room + n)), 0.1, pct(p.room)),
         ...step('Haptics', (n) => g.preference('haptics', clamp(p.haptics + n)), 0.1, pct(p.haptics)),
         choose('quality', 'Detail', ['Light', 'Balanced', 'High']),

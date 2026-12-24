@@ -283,6 +283,7 @@ export class Runtime {
     const last = this.settings
     const s = (this.settings = { ...toolDefault(next.tool), ...next })
     this.stash[s.tool] = s
+    if (last?.tool !== s.tool) this.sound.prepare(tools[s.tool].sound)
     this.e.controls.set([s.tool, s.zone, s.radius], 14)
     this.e.controls[19] = 1
     this.e.controls[33] = s.length

@@ -29,6 +29,14 @@ async function play(mobile) {
     assert.equal(first.slots[0].visit.client, 0)
     assert.equal(first.ledger[1], 160)
     console.log(tag, 'ready')
+    assert.equal(first.prefs.ambience, 0)
+    const recording = page.waitForResponse(
+      (r) => r.ok() && new URL(r.url()).pathname.endsWith('/audio/rain.mp3'),
+    )
+    await click('preferences')
+    await click('set ambience 1')
+    await recording
+    await click('close')
     if (mobile) await click('brief')
     await click('reference')
     const preview = () => page.locator('.view-finder img').first().getAttribute('src')
@@ -127,6 +135,7 @@ async function play(mobile) {
     await page.waitForSelector('#loading[hidden]', { state: 'attached' })
     const returned = await state(page)
     assert.deepEqual(returned.handwork, { 5: 1 })
+    assert.equal(returned.prefs.ambience, 1, 'Rain should stay selected after reload')
     const cooled = decodeStyle(returned.slots[0].hair),
       hot = decodeStyle(dressed.hair)
     // The last pagehide persists heat that has dissipated since the previous autosave.

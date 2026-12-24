@@ -109,7 +109,8 @@ export class StylistInput {
         : once.has(id)
           ? 0.53
           : 0.14 + weight * 0.18
-    game.sound.play(tool.sound, position, 0.43 + 0.37 * resistance + 0.13 * weight)
+    const cue = (id === 4 || id === 5) && wet >= 0.38 ? 'damp' : tool.sound
+    game.sound.play(cue, position, 0.43 + 0.37 * resistance + 0.13 * weight, resistance)
     const now = performance.now()
     const power = game.studio.prefs.haptics
     if (power > 0 && now - this.lastPulse > (bristles ? 56 : 75)) {

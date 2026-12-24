@@ -254,6 +254,7 @@ function pigments(app) {
 
 export function applyMix(app) {
   const { a, b, ratio } = app.mix
+  app.game.sound.play('mix', null, 0.6)
   app.game.changeTool({ color: blend(a, b, ratio / 100) })
 }
 

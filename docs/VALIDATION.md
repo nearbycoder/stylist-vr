@@ -9,6 +9,7 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | `npm run verify` | Compiler typecheck, fresh WebAssembly build, simulation and Node tests, site build and one Chrome appointment |
 | `npm run test:layout` | Check eleven in-game dialogs at six viewport sizes with standard and large text. Included in `verify` |
 | `npm run test:graphics` | Interrupt and restore WebGL, compare the image and saved cut, exercise the razor, relight the client and check the veil pixels against the same comb at two stations. Included in `verify` |
+| `npm run test:audio` | Decode the distributed MP3s and measure every cue in Web Audio. Check spatial motor playback, ambience switching and muting. Included in `verify` |
 | `npm run test:engine` | Upstream ABI, geometry, input, interaction, world, session and host tests |
 | `npm run test:ui` | Desktop and touch strokes, undo, guidance, reference angles, a same-angle comparison, perfect first payout, save and reload, portfolio, upgrade, interior, color, beard, mode and settings |
 | `npm run test:parties` | Bridal and runway casts, reload after the opener, scorecards, abandonment prompts and wearable rewards on desktop and touch |

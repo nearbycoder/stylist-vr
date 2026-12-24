@@ -26,7 +26,9 @@ GPU drivers, video encoders and installed fonts can affect individual pixels. Ma
 
 ## Sound library
 
-The Sound plugin generated the original nonmusical sounds in [public/audio](../public/audio). The files were converted to mono MP3 for spatial placement. [Soundstage](../src/host/sound.js) trims transients for individual gestures, loops sustained sources and updates listener position and orientation from the headset. Below are the design prompts and requested durations in seconds.
+The Sound plugin generated the original nonmusical sounds in [public/audio](../public/audio). The files were converted to mono MP3 for spatial placement. [Soundstage](../src/host/sound.js) trims transients for individual gestures, loops sustained sources and updates listener position and orientation from the headset. There are 24 mono recordings and 38 playable regions. The tool and the hair’s moisture determine which take plays. Moving a motor changes the panner position and eases its gain and playback rate with hair resistance. Lowering the ambience slider to zero releases the recording. Switching rooms uses a short crossfade.
+
+The game ships the mastered MP3s. To master a replacement set, use FFmpeg and run `node scripts/prepare-audio.mjs /path/to/wavs` with input files named `salon_<key>.wav` (`summer` supplies rain and `garden` supplies the courtyard). The script aligns sustained loops by joining the ends in the middle and writes the results to `public/audio`. Adjust the cuts in [sound.js](../src/host/sound.js) for different source takes, then run `npm run test:audio`. Below are the design prompts and requested source durations in seconds.
 
 - **snip.mp3** (1.8 s) Three crisp shearing snips of sharp professional salon scissors cutting through a lock of hair, with soft hair crunch and gentle metallic clicks.
 - **brush.mp3** (3.2 s) Slow repeated close brush strokes softly detangling a head of long hair with a wooden paddle brush. Silky rustling bristles.
@@ -40,6 +42,19 @@ The Sound plugin generated the original nonmusical sounds in [public/audio](../p
 - **clip.mp3** (1.4 s) Section clip opens then snaps shut with a small crisp spring-loaded plastic click.
 - **shutter.mp3** (1.1 s) A single quiet satisfying camera shutter click of a professional mirrorless portrait camera.
 - **room.mp3** (19 s) Very quiet peaceful beauty salon room tone, soft distant rustle of fabric, distant faint hair snips, subtle ventilation through a window, faraway city breeze. No foreground noises.
+
+- **thin.mp3** (2.5 s) Toothed steel thinning shears closing and reopening through dry hair in three crisp double clicks.
+- **razor.mp3** (2.9 s) Deliberate short razor passes through crisp beard stubble.
+- **comb.mp3** (3.1 s) A fine wooden comb moving through dry hair, individual teeth catching softly.
+- **damp.mp3** (3.1 s) Two wet detangling strokes with a bristle brush and a few tiny drops.
+- **diffuse.mp3** (4.3 s) A soft, sustained salon diffuser at low speed.
+- **detail.mp3** (3.9 s) A narrow, higher electric trimmer buzz with a slight hair crackle.
+- **paint.mp3** (2.8 s) A tint brush spreading thick, creamy hair dye in velvety strokes.
+- **foil.mp3** (2.1 s) A sheet of highlighting foil pulled free and folded twice.
+- **pin.mp3** (1.6 s) A small bobby pin sliding into an updo and springing into place.
+- **pump.mp3** (1.8 s) One conditioner pump press and a squish of thick cream.
+- **rain.mp3** (17.8 s) Steady rain pattering on garden leaves.
+- **courtyard.mp3** (20.4 s) Distant birds in a quiet dawn garden with a soft rustle of leaves.
 
 ## Campaign art prompts
 

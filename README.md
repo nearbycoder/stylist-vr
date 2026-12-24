@@ -67,6 +67,7 @@ The installer verifies the upstream installer and compiler archive against pinne
 | `npm run test:browser` | Desktop and touch gameplay, recovery, marketing interactions, films, stereo WebXR with emulated controllers and hands |
 | `npm run test:parties` | Three-client bridal and runway bookings, reload, change warning and awards |
 | `npm run test:restore` | Import, export, photo restoration and interrupted saves in Chrome |
+| `npm run test:audio` | Browser decode, levels, onsets, spatial tools and ambience switching |
 | `npm run test:profile` | Frame workload and WebGL timer samples on the local GPU |
 | `npm run test:engine` | The upstream Blood XR engine and JavaScript XR host test suites |
 | `npm run test:native` | Linux native game ABI and synthetic stereo frames |
