@@ -1,0 +1,46 @@
+namespace velour
+
+/// Light arriving above and in front of the client, in the frame of the
+/// head. U,V span a 32 cm by 24 cm rectangle at 5 mm intervals. Z is the
+/// distance towards the softbox. The host uses this same orthonormal frame.
+@inline
+fn light_point(p: math.Vec3) -> math.Vec3 {
+    let up = 0.8 * p.y + 0.6 * p.z
+    v((0.96 * p.x + 0.28 * up) * 200.0 + 32.0,
+        (0.6 * p.y - 0.8 * p.z) * 200.0 + 24.0,0.96 * up - 0.28 * p.x)
+}
+
+/// The guide field reserves W on columns 10 through 15. Reuse that space
+/// for a small depth map. One rasterization feeds both eyes and reflections.
+fn Hair.cast(h: Hair, mut data: [f32]) {
+    let map = [-1.0f32;3072]
+    for i in 0..SCALP {
+        let l = h.locks[i]
+        if l.style.length < 0.009 { continue }
+        let a = light_point(l.pos[0])
+        for j in 1..=STEPS {
+            let b = light_point(l.pos[j])
+            // A segment behind the receiving face cannot shadow it.
+            // This also rejects the bulk of long hair resting on the cape.
+            if (a.z > -0.042 || b.z > -0.042)
+                && (a.x >= 0.0 || b.x >= 0.0) && (a.y >= 0.0 || b.y >= 0.0)
+                && (a.x < 64.0 || b.x < 64.0) && (a.y < 48.0 || b.y < 48.0) {
+                let diff = b.sub(a)
+                let cells = std.num.min(16u32,1 + (0.89 * std.f32.max(diff.x.abs(),diff.y.abs())).to_u32())
+                let step = diff.scale(1.0 / cells.to_f32())
+                let p = a
+                for _ in 0..cells {
+                    p = p.add(step)
+                    if p.x < 0.0 || p.x >= 64.0 || p.y < 0.0 || p.y >= 48.0 { continue }
+                    let n = p.y.to_u64() * 64 + p.x.to_u64()
+                    map[n] = std.f32.max(map[n],p.z)
+                }
+            }
+            a = b
+        }
+    }
+    for i in 0..3072u64 {
+        let col = 10 + i % 6
+        data[(i / 6 * ROW + col) * 4 + 3] = map[i]
+    }
+}

@@ -186,7 +186,10 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
     } else if tool == CURLER || tool == IRON {
         let goal = if tool == IRON { 0.0f32 } else { std.f32.clamp(a.length,0.24,1.0) }
         let power: f32 = if a.variant == 0 { 0.66 } else if a.variant == 1 { 1.0 } else { 1.5 }
-        let gain = sat(f * power) * (1.0 - 0.84 * s.wet)
+        // A continuous pass approaches its target by elapsed exposure.
+        // Composing half a dose twice must not depend on the frame rate.
+        let transfer = if a.whole || f >= 0.999 { sat(f * power) } else { 1.0 - std.f32.exp(-f * power * 1.08) }
+        let gain = transfer * (1.0 - 0.84 * s.wet)
         s.curl += (goal - s.curl) * gain
         s.braid = 0
         s.heat = sat(s.heat + f * power * 0.36)
@@ -215,7 +218,22 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
     l.last = a.serial
     if old.length != s.length || old.curl != s.curl || old.braid != s.braid || old.clipped != s.clipped
         || old.wet != s.wet || old.sweep != s.sweep || old.lift != s.lift {
-        l.shape(i, old.length != s.length)
+        let bristles = tool == COMB || tool == BRUSH || tool == GATHER
+        if a.serial != 0 && bristles && old.braid == s.braid {
+            // Keep the precise edits and the immediate physical impulse.
+            // Tiny changes can share a rest curve until the next visible
+            // movement. Refit the exact curve on release, even for a tap.
+            l.comb_x += s.sweep - old.sweep
+            l.comb_y += s.lift - old.lift
+            if l.comb_x.abs() + l.comb_y.abs() < 0.018 { return true }
+        }
+        if l.bath < 1.1 && (tool == SHAMPOO || tool == RINSE || tool == MIST) {
+            // Refresh the basin path directly without constructing a dry
+            // rest curve that would be replaced in the very next frame.
+            l.bath = -2.0
+        } else {
+            l.shape(i, old.length != s.length)
+        }
     }
     true
 }
@@ -223,9 +241,9 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
 fn Lock.paint(l: Lock, mut s: Style, i: u64, a: Stroke, f: f32) {
     let strength = f * (1.0 - s.wet * 0.24)
     let pattern = a.variant
-    if a.tool == FOIL { s.foil = true }
     let streak = i % 4 == 1 || i % 11 == 0
     if pattern == 1 && !streak { return }
+    if a.tool == FOIL { s.foil = true }
     if pattern == 0 || pattern == 1 || pattern == 4 {
         s.roots = s.roots.lerp(a.color,strength)
     }
@@ -236,6 +254,7 @@ fn Lock.paint(l: Lock, mut s: Style, i: u64, a: Stroke, f: f32) {
 }
 
 pub fn Hair.touch(mut h: Hair, a: Stroke) -> u64 {
+    h.tufts.total = 0
     let count: u64 = 0
     let detail = a.tool == RAZOR && !a.whole && a.radius > 0.0 && a.radius < 0.027
     let restricted = !a.whole && h.grip.latched
@@ -255,9 +274,23 @@ pub fn Hair.touch(mut h: Hair, a: Stroke) -> u64 {
         if restricted && h.locks[i].held_node == 0 { continue }
         let t = if lifted { h.locks[i].held_node.to_f32() / STEPS.to_f32() } else { contact(h.locks[i],a) }
         let length = h.locks[i].style.length
+        if t < 0.0 { continue }
         let first = a.serial == 0 || a.serial != h.locks[i].last
-        if t >= 0.0 && h.locks[i].apply(i,a,t) {
+        let piece = Tuft {}
+        if cut_tool(a.tool) {
+            // Position before applying a structural edit. The stroke itself
+            // resets every particle of the shortened guide.
+            let fraction = if a.tool == RAZOR { 0.0f32 } else if a.length > 0.0 { sat(a.length / length) } else { t }
+            let at = std.num.min(STEPS,(fraction * STEPS.to_f32() + 0.5).to_u64())
+            piece.origin = if a.whole { h.locks[i].pos[at] } else { a.center }
+            piece.tint = h.locks[i].style.ends
+        }
+        if h.locks[i].apply(i,a,t) {
             let style = h.locks[i].style
+            if style.length < length {
+                piece.removed = length - style.length
+                h.tufts.take(a.serial,piece)
+            }
             if h.locks[i].held_node != 0 && (style.clipped || style.braid != 0 || style.length != length) {
                 h.locks[i].held_node = 0
                 h.grip.count -= 1
@@ -268,5 +301,19 @@ pub fn Hair.touch(mut h: Hair, a: Stroke) -> u64 {
             if first { h.credit += 1 }
         }
     }
+    if count > 0 {
+        if a.serial != 0 && (a.tool == COMB || a.tool == BRUSH || a.tool == GATHER) { h.pending_comb = true }
+        h.wake()
+    }
     count
+}
+
+fn Hair.finish_comb(mut h: Hair) {
+    if !h.pending_comb { return }
+    h.pending_comb = false
+    for i in 0..h.locks.len() {
+        if h.locks[i].comb_x == 0.0 && h.locks[i].comb_y == 0.0 { continue }
+        h.locks[i].shape(i,false)
+        h.wake()
+    }
 }

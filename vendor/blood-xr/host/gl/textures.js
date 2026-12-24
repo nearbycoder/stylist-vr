@@ -22,6 +22,7 @@ export class Textures {
   create(gl) {
     this.gl = gl;
     this.handles = [];
+    this.field = null;
     this.sizes = [];
     this.noise = null;
     for (const name of COMPRESSED) gl.getExtension(name);
@@ -39,7 +40,13 @@ export class Textures {
 
   // Physics data sampled in the vertex stage. Use nearest sampling and one level.
   // A full guide sheet is one contiguous upload, independent of the eye count.
-  setField(id, width, height, data) {
+  setField(id, width, height, data, revision = 0) {
+    // The photo studio and live client share this texture, so compare both
+    // the source view and its revision. Context recovery drops both.
+    if (revision && this.field === data && this.fieldId === id && this.revision === revision && this.handles[id]) return;
+    this.field = data;
+    this.fieldId = id;
+    this.revision = revision;
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE0);
     if (!this.handles[id]) {
@@ -59,6 +66,7 @@ export class Textures {
 
   /** Frees every texture but those that don't belong to an experience. */
   reset() {
+    this.field = null;
     for (let id = 0; id < this.handles.length; id++) {
       if (!isShared(id) && this.handles[id]) this.gl.deleteTexture(this.handles[id]);
     }

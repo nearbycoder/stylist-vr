@@ -62,8 +62,10 @@ export const looks = [
     accent: 0xb7b5b5,
     strokes: [
       { tool: 0, length: 0.079 },
+      { tool: 2, length: 0.048, zone: 1 },
       { tool: 2, length: 0.006, variant: 1, zone: 2 },
       { tool: 2, length: 0.006, variant: 1, zone: 3 },
+      { tool: 2, length: 0.009, variant: 1, zone: 4 },
       { tool: 2, length: 0.005, variant: 2, zone: 5 },
       { tool: 21, length: 0.013, zone: 6 },
       { tool: 17, color: 0x665045, variant: 4 },

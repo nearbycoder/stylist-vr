@@ -239,3 +239,19 @@ pub fn tool_info(id: u32) -> (u32, i32) {
         _ => (0, -1)
     }
 }
+
+/// X and Z radii, Z centre for the cape at depth below the head.
+@inline
+fn cape_at(depth: f32) -> math.Vec3 {
+    if depth <= 0.12300 { return v(0.04700,0.04800,-0.01700) }
+    if depth <= 0.13000 { return v(0.04700,0.04800,-0.01700).add(v(0.71429,1.00000,0.00000).scale(depth - 0.12300)) }
+    if depth <= 0.14200 { return v(0.05200,0.05500,-0.01700).add(v(1.41667,1.00000,-0.33333).scale(depth - 0.13000)) }
+    if depth <= 0.15600 { return v(0.06900,0.06700,-0.02100).add(v(4.07143,1.07143,-0.35714).scale(depth - 0.14200)) }
+    if depth <= 0.17600 { return v(0.12600,0.08200,-0.02600).add(v(3.20000,0.80000,0.15000).scale(depth - 0.15600)) }
+    if depth <= 0.20900 { return v(0.19000,0.09800,-0.02300).add(v(1.00000,0.51515,0.06061).scale(depth - 0.17600)) }
+    if depth <= 0.27000 { return v(0.22300,0.11500,-0.02100).add(v(0.47541,0.44262,0.09836).scale(depth - 0.20900)) }
+    if depth <= 0.42000 { return v(0.25200,0.14200,-0.01500).add(v(0.10000,0.36667,0.14667).scale(depth - 0.27000)) }
+    if depth <= 0.62000 { return v(0.26700,0.19700,0.00700).add(v(0.08000,0.28500,0.23000).scale(depth - 0.42000)) }
+    if depth <= 0.87000 { return v(0.28300,0.25400,0.05300).add(v(0.02800,0.06400,0.09600).scale(depth - 0.62000)) }
+    v(0.29000,0.27000,0.07700)
+}

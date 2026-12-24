@@ -12,9 +12,26 @@ test('off-axis pointer selects the hair rendered at that screen position', async
     e.centerX = 0.14 + eyeX * 1.96
     const c = e.controls
     c.set([5, -1, 0.04, 1, 1, 1], 14)
-    c[26] = 1
+    c[26] = 0
     e.step(0.014)
-    const p = e.fibers.subarray(84 * 13 + 5 * 4, 84 * 13 + 5 * 4 + 3)
+    // Choose a visible surface point. A fixed guide ID near the nape may
+    // project straight through the skull when the silhouette changes.
+    let nearest = Infinity,
+      p
+    for (let i = 0; i < 384; i++)
+      for (let j = 1; j <= 16; j++) {
+        const w = i * 84 + j * 4,
+          q = e.fibers.subarray(w, w + 3)
+        if (q[1] < -0.11 || q[1] > 0.08) continue
+        const x = q[0] * Math.cos(c[0]) + q[2] * Math.sin(c[0]) - eyeX
+        const z = q[2] * Math.cos(c[0]) - q[0] * Math.sin(c[0]) - c[3] - 0.52
+        const d = Math.hypot(x, q[1] + c[1] - e.focusY, z)
+        if (d < nearest) {
+          nearest = d
+          p = q
+        }
+      }
+    assert.ok(p)
     const a = c[0],
       z = p[2] * Math.cos(a) - p[0] * Math.sin(a) - c[3]
     const x = p[0] * Math.cos(a) + p[2] * Math.sin(a) - eyeX
@@ -26,6 +43,7 @@ test('off-axis pointer selects the hair rendered at that screen position', async
     e.step(0)
     assert.equal(e.feedback[4], 1)
     assert.ok(e.feedback[5] >= 0)
+    assert.ok(Math.hypot(...p.map((x, j) => x - e.feedback[6 + j])) < 0.016)
     assert.equal(e.feedback[12], 1)
     pointRay(e, 0, 0)
     e.step(0)
@@ -148,4 +166,31 @@ test('lift keeps the original bundle under tension off the silhouette, then rele
   assert.equal(e.feedback[36], 0)
   assert.equal(e.feedback[4], 0)
   assert.deepEqual(e.save(), after, 'releasing the bundle keeps the new style')
+})
+
+test('clients follow a nearby stylist with their gaze and close their eyes for a wash', async () => {
+  const e = await loadEngine(await readFile('public/velour.wasm'))
+  e.canvas = { width: 1024, height: 768 }
+  e.offer({ mode: 1, seed: 48, client: 0 }, true)
+  const c = e.controls
+  c[0] = 0
+  const wait = () => {
+    for (let i = 0; i < 50; i++) e.step(1 / 90)
+  }
+  e.eyeX = -0.43
+  wait()
+  assert.ok(e.feedback[39] < -0.35)
+  e.eyeX = 0.43
+  wait()
+  assert.ok(e.feedback[39] > 0.35)
+  c[38] = 1
+  wait()
+  assert.ok(e.feedback[41] > 0.95)
+  c[38] = 0
+  c[36] = 1
+  wait()
+  assert.equal(e.feedback[41], 0)
+  const gaze = Array.from(e.feedback.slice(39, 42))
+  wait()
+  assert.deepEqual(Array.from(e.feedback.slice(39, 42)), gaze)
 })

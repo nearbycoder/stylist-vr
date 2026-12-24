@@ -32,8 +32,53 @@ void finishVertex(vec3 p){
 
 const solidVertex = `
 #if SHADE == 82
+layout(location=9) in vec4 a_skin;
+out vec4 skinUV;
 uniform highp sampler2D u_texture;
 out vec4 whiskers;
+out vec4 roots;
+out vec3 coating;
+flat out float etched;
+vec4 scalpSample(int i){
+  return vec4(texelFetch(u_texture,ivec2(17,i),0).rgb,texelFetch(u_texture,ivec2(0,i),0).w);
+}
+// Project the 12 by 32 guide grid back onto the real head. The shortest
+// levels of a fade sit directly on each client's own temple and neckline.
+vec4 scalp(vec3 p){
+  coating=vec3(0.);
+  if(p.y<-.09 || (p.z>.025 && p.y<.007))return vec4(0.);
+  vec3 n=normalize((p-vec3(0.,.001,-.009))*vec3(11.628,8.696,10.204));
+  float f=normalize(n.xz+vec2(.0001)).y;
+  float extent=1.59-.51*clamp(f*1.25,0.,1.)+.61*clamp(-f*1.5,0.,1.);
+  float h=acos(clamp(n.y,-1.,1.));
+  float row=clamp(12.*pow(h/extent,1.5625)-.68,0.,10.999);
+  float col=31.*fract(atan(n.x,n.z)*.15915494+1.);
+  int i=32*int(row)+int(col);
+  vec4 a=mix(scalpSample(i),scalpSample(i+1),fract(col));
+  vec4 b=mix(scalpSample(i+32),scalpSample(i+33),fract(col));
+  vec4 base=mix(a,b,fract(row));
+  if(base.w<.052){
+    int j=i+(fract(row)>.5?32:0)+(fract(col)>.5?1:0);
+    coating=vec3(texelFetch(u_texture,ivec2(17,j),0).w,texelFetch(u_texture,ivec2(20,j),0).xz);
+  }
+  return base;
+}
+// The six unused columns of W form a contiguous 64 by 48 light field.
+// Compare before filtering. A missed texel must not erase the cast shadow.
+float hairDepth(ivec2 cell,float z){
+  int i=clamp(cell.y,0,47)*64+clamp(cell.x,0,63);
+  float d=texelFetch(u_texture,ivec2(10+i%6,i/6),0).w;
+  return smoothstep(.002,.033,d-z);
+}
+float hairShade(vec3 p){
+  float up=.8*p.y+.6*p.z;
+  float d=.96*up-.28*p.x;
+  vec2 uv=vec2(.96*p.x+.28*up,.6*p.y-.8*p.z)*200.+vec2(31.5,23.5);
+  ivec2 cell=ivec2(floor(uv));
+  vec2 t=fract(uv);
+  return mix(mix(hairDepth(cell,d),hairDepth(cell+ivec2(1,0),d),t.x),
+             mix(hairDepth(cell+ivec2(0,1),d),hairDepth(cell+ivec2(1,1),d),t.x),t.y);
+}
 vec4 sampleJaw(int j,int first,float u){
   int col=int(u);
   return mix(texelFetch(u_texture,ivec2(j,first+col),0),
@@ -70,7 +115,11 @@ void main(){
   normal=turn(a_normal.xyz * sign(i_scale.xyz));
   details = vec4(a_uv.y,i_scale.w,0.,0.);
 #if SHADE == 82
-  whiskers=i_scale.w>=256.?stubble(here):vec4(0.);
+  skinUV=a_skin;
+  roots=scalp(here);
+  etched=texelFetch(u_texture,ivec2(16,0),0).w;
+  whiskers=mod(i_scale.w,512.)>=256.?stubble(here):vec4(0.);
+  details.w=floor(i_scale.w/512.);
   uint d=uint(a_uv.y);
   vec4 delta=(vec4(uvec4(d, d>>6, d>>12, d>>18)&63u)-32.)*.00045;
   float closing=mod(i_scale.w,2.);
@@ -78,6 +127,10 @@ void main(){
   here.yz+=delta.xy*closing;
   here.xy+=delta.zw*smile;
   here.z-=length(delta.zw)*.26*smile;
+  // The back of the neck faces away from the key. Avoid projecting
+  // an additional hard shadow through the skull onto that surface.
+  float keyCos=dot(a_normal.xyz,vec3(-.28,.768,.576));
+  details.z=hairShade(here)*smoothstep(-.54,.26,keyCos);
   // Blend the lower neck back into the unpitched collar in chair space.
   // The transformed z axis includes the sign of the reflected instance.
   if(here.y<-.074){
@@ -86,6 +139,21 @@ void main(){
     float c=turn(vec3(0.,1.,0.)).y;
     float s=-turn(vec3(0.,0.,sign(i_scale.z))).y;
     here.yz+=weight*(vec2(c*shaft.x+s*shaft.y,c*shaft.y-s*shaft.x)-shaft);
+  }
+#else
+  if(i_scale.w>1024.){
+    // Packed head-local gaze for both irises. The eyelid belongs to the skin
+    // and occludes this sphere, including in profile and in the mirror.
+    float preset=floor(i_scale.w/1048576.);
+    float brow=mod(floor(i_scale.w/16384.),64.);
+    details.y=preset==1.?.35:preset==2.?-.35:preset==3.?.59:0.;
+    details.zw=vec2(mod(i_scale.w,128.),mod(floor(i_scale.w/128.),128.))/63.-1.;
+    if(a_uv.y==18.) {
+      float outer=clamp((abs(here.x)-.012)*36.,0.,1.);
+      float rise=(brow-26.)*.000063*(.91-.41*outer);
+      here.y+=rise;
+      here.z-=rise*.19;
+    }
   }
 #endif
   finishVertex(point(here));
@@ -110,6 +178,12 @@ float hash(vec2 p){
   p3 += dot(p3,p3.yzx+33.33);
   return fract((p3.x+p3.y)*p3.z);
 }
+vec3 lampTint(float preset){
+  if(preset<.5)return vec3(1.);
+  if(preset<1.5)return vec3(1.11,1.22,1.32);
+  if(preset<2.5)return vec3(.79,.64,.54);
+  return vec3(1.37,1.31,1.39);
+}
 vec3 film(vec3 c){
   c=max(c,vec3(0.));
   c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
@@ -117,9 +191,33 @@ vec3 film(vec3 c){
 }
 `
 
+const design = `
+uniform highp sampler2D u_texture;
+float etch(ivec2 coord){
+  int i=clamp(coord.y,0,143)*256+(coord.x&255);
+  int word=i/12;
+  uint data=uint(texelFetch(u_texture,ivec2(2+word%8,word/8),0).w);
+  return float((data>>uint((i%12)*2))&3u)/3.;
+}
+float blade(vec3 p){
+  vec3 unit=normalize((p-vec3(0.,.001,-.009))*vec3(11.627907,8.695653,10.204082));
+  vec2 uv=vec2(atan(unit.x,unit.z)*.15915494+.5,acos(clamp(unit.y,-1.,1.))*.31830989)*vec2(256.,144.)-.5;
+  ivec2 cell=ivec2(floor(uv));
+  vec2 f=fract(uv);
+  return mix(mix(etch(cell),etch(cell+ivec2(1,0)),f.x),
+             mix(etch(cell+ivec2(0,1)),etch(cell+ivec2(1)),f.x),f.y);
+}
+`
+
 const solidFragment = `
 #if SHADE == 82
 in vec4 whiskers;
+in vec4 roots;
+in vec3 coating;
+flat in float etched;
+${design}
+in vec4 skinUV;
+uniform highp sampler2D u_detail;
 #endif
 float band(float x,float w){return 1.-smoothstep(w*.3,w,abs(x));}
 vec3 roomReflection(vec3 R){
@@ -141,6 +239,13 @@ void main(){
   vec3 base=pigment*pigment;
   vec3 result;
 #if SHADE == 82
+  // The albedo atlas contains only the central face chart. At the hairline
+  // fade back to the clean scalp, so every degree of shaving is supported.
+  vec3 albedo=texture(u_detail,skinUV.xy,-.34).rgb;
+  float coverage=smoothstep(.79,1.,skinUV.z)*(1.-smoothstep(.032,.054,here.y))*
+    smoothstep(.015,.046,here.z)*(1.-smoothstep(.065,.077,abs(here.x)));
+  vec3 tone=(albedo*1.025+.009)*sq(skinUV.w*1.5);
+  base=mix(base,tone,.86*coverage);
   // Soft wrap lighting and color bleed at the terminator.
   float facing=sat(.46+.54*dot(N,keyLight));
   float fill=sat(.53+.47*dot(N,vec3(.5,.12,.84)));
@@ -155,8 +260,39 @@ void main(){
   result=mix(result,result*vec3(.88,.60,.65)+spec*.024,lips);
   float blush=band(abs(here.x)-.046,.024)*band(here.y+.025,.028)*smoothstep(.05,.072,here.z);
   result+=vec3(.045,-.008,.003)*blush;
-  result*=shadow;
+  result*=shadow*mix(vec3(1.),vec3(.51,.426,.392),details.z);
+  result*=lampTint(details.w);
   result*=.975+.05*hash(floor(here.xy*1640.+here.z*99.));
+  if(roots.w>.0009){
+    vec3 q=(here-vec3(0.,.001,-.009))*vec3(11.628,8.696,10.204);
+    vec2 rad=normalize(q.xz+vec2(.00001));
+    float f=rad.y;
+    float edge=.055*smoothstep(.15,.74,f)-.062*smoothstep(.19,.72,-f);
+    edge+=.005*band(f-.72,.16)-.003*band(f-1.,.035);
+    edge+=.006*band(f,.24)-.008*band(f-.17,.11);
+    float light=sat(.31+.73*dot(N,keyLight));
+    float lengthFade=smoothstep(.0008,.006,roots.w)*mix(.5,.998,smoothstep(.003,.015,roots.w));
+    vec2 grainUV=vec2(atan(q.x,q.z)*.095,here.y-.015*f);
+    float grain=hash(floor(grainUV*vec2(2450.,1480.)));
+    float seed=hash(floor(grainUV*vec2(850.,590.)));
+    float hairline=here.y-edge+(seed-.5)*.002+(grain-.5)*.004;
+    float amount=smoothstep(-.0008,.005,hairline)*lengthFade;
+    amount*=1.-smoothstep(.032,.053,roots.w)*.04;
+    if(etched>.5)amount*=1.-smoothstep(.31,.66,blade(here)*(1.-smoothstep(.032,.048,roots.w)));
+    float brushed=smoothstep(.003,.024,roots.w);
+    vec2 field=vec2(grainUV.x-.5*here.y-.065*f,here.y);
+    float fiber=hash(floor(field*vec2(2450.,237.)));
+    float sheen=pow(sat(dot(N,H)),18.);
+    vec3 crop=roots.rgb*roots.rgb*(.151+.33*light+.34*r)*
+        (.52+.71*mix(grain,fiber,brushed)+.19*seed)*lampTint(details.w);
+    crop+=(.017*sheen+.016*r+.015*brushed*fiber)*vec3(.86,.91,1.);
+    float grit=(.61+.68*grain+.14*seed);
+    crop*=1.-.28*coating.x;
+    crop+=vec3(.37,.41,.5)*sheen*coating.x;
+    float foam=sat(.77*coating.y-.51*min(0.,coating.z)+max(0.,coating.z));
+    crop=mix(crop,vec3(.65,.61,.58)*(.38+.51*light+.28*grain+.27*seed)+.18*sheen,foam);
+    result=mix(result,crop,sat(amount*mix(grit,1.,smoothstep(.005,.016,roots.w))));
+  }
   if(whiskers.w>0.){
     vec2 jaw=vec2(here.x+sign(here.x)*(.08-here.z)+here.y*sign(here.x)*.19,here.y);
     float grain=hash(floor(jaw*vec2(2530.,1260.)));
@@ -195,24 +331,28 @@ void main(){
   else if(m==10){
     // A single corneal surface spans the colored iris, pupil and moist sclera.
     // The iris sits *under* the lid: a blink occludes it at every view angle.
-    vec2 iris=(here.xy-vec2(sign(here.x)*.0308,-.00072))/.00624;
+    vec2 centre=vec2(sign(here.x)*.0311,-.00043)+details.zw*vec2(.00335,.00212);
+    vec2 iris=(here.xy-centre)/.00629;
     float radius=length(iris);
     float edge=max(fwidth(radius),.019);
     float ring=1.-smoothstep(.99-edge,1.+edge,radius);
-    float pupil=1.-smoothstep(.48-edge,.48+edge,radius);
+    float pupil=1.-smoothstep(.422-edge,.422+edge,radius);
     float angle=atan(iris.y,iris.x);
     float fibers=sin(angle*31.+.23*radius)+.66*sin(angle*83.-1.7*radius)+.5*sin(angle*167.);
-    vec3 disk=base*(.70+.15*fibers+.6*iris.y*-.68)+vec3(.025,.015,.009);
+    float gold=exp(-sq((radius-.57)*8.));
+    vec3 disk=base*(.83+.19*fibers-.63*iris.y)+vec3(.017,.013,.009);
+    disk+=gold*vec3(.041,.023,.007)*(.55+.15*fibers);
     disk*=1.-.73*smoothstep(.81,.98,radius);
     disk=mix(disk,vec3(.003,.002,.003),pupil);
-    vec3 white=vec3(.69,.59,.52)*(.52+.38*ndv+.18*k);
+    vec3 white=vec3(.65,.57,.51)*(.40+.56*ndv+.18*k);
     result=mix(white,disk,ring);
     result*=.39+.61*smoothstep(-.003,.004,-here.y);
-    vec2 q=iris+vec2(.37,-.32);
+    vec2 q=iris+vec2(.35,-.29)+details.zw*.125;
     result+=vec3(2.)*(1.-smoothstep(.075,.138+edge*.52,length(q)));
     result+=vec3(.76)*(1.-smoothstep(.042,.092+edge*.53,length(iris-vec2(.45,-.27))));
     result+=vec3(.17)*pow(sat(dot(N,H)),184.);
-  }else if(m==12){result=base*.12+.065*roomReflection(R);}
+  }else if(m==18){result=base*(.68+.39*k);}
+  else if(m==12){result=base*.12+.065*roomReflection(R);}
   else if(m==13){ result=base*light+spec*.03+warm*.055*fres; }
   else if(m==14){
     float d=length(world.xz-vec2(0.,-.65));
@@ -240,21 +380,25 @@ void main(){
 
 const hairVertex = `
 out vec3 localPos;
+out vec3 envelope;
 out float traced;
 uniform highp sampler2D u_texture;
 vec4 strand(int j,int i){return texelFetch(u_texture,ivec2(j,i),0);}
 void main(){
   int i=int(a_pos.x);
-  int j=max(0,int(a_pos.y));
+  bool wisp=a_uv.y>.5;
+  float progress=a_pos.y/16.;
+  float cut=strand(0,i).w;
+  float t=wisp?progress*min(.78,(.023+.051*a_uv.x)/max(.001,cut)):progress;
+  int j=max(0,int(t*16.));
   float across=a_pos.z;
-  float t=a_pos.y/16.;
   vec4 node=strand(j,i);
   localPos=node.xyz;
-  float cut=strand(0,i).w;
+  envelope=vec3(0.,1.,0.);
   node.w=strand(1,i).w;
   traced=(i<384?strand(16,i).w:0.)*(1.-smoothstep(.032,.048,cut));
-  float shortness=1.-smoothstep(.004,.017,cut);
-  if(cut<(i<384?.010:.004) && t>=0.){
+  float shortness=i<384?1.-smoothstep(.006,.028,cut):1.-smoothstep(.004,.017,cut);
+  if(cut<(i<384?.015:.004)){
     gl_Position=vec4(2.,2.,2.,1.);
     return;
   }
@@ -262,21 +406,11 @@ void main(){
   vec4 mid=strand(18,i);
   vec4 tip=strand(19,i);
   vec4 info=strand(20,i);
-  if(t<0.){
-    float cropped=smoothstep(.001,.011,cut);
-    pigment=root.rgb*mix(1.01,.62,smoothstep(.01,.04,cut));
-    normal=turn(normalize(node.xyz)*sign(i_scale.xyz));
-    here=vec3(0.,-1.,0.);
-    details=vec4(cropped,shortness,0.,0.);
-    float bed=1.005+smoothstep(.002,.019,cut)*(1.-smoothstep(.019,.055,cut))*.094;
-    finishVertex(point(node.xyz*bed));
-    return;
-  }
   vec3 a=strand(max(j-1,0),i).xyz;
   vec3 b=node.xyz;
   vec3 c=strand(min(j+1,16),i).xyz;
   vec3 d=strand(min(j+2,16),i).xyz;
-  float u=fract(a_pos.y);
+  float u=fract(16.*t);
   // Uniform cubic B-spline. Extrapolate once past either endpoint so the
   // interpolated root stays planted and a cut lands at exactly its contact.
   if(j==0)a=2.*b-c;
@@ -303,34 +437,86 @@ void main(){
     localPos+=outwards*t*range*(.33+.31*cos(seed*84.+t));
     localPos.y+=(fract(seed*41.7)-.5)*(lip?.0028:.005);
   }
+  if(wisp){
+    vec3 follicle=strand(0,i).xyz;
+    vec3 rad=normalize(vec3(follicle.x,0.,follicle.z+.009));
+    vec3 arc=vec3(rad.z,0.,-rad.x);
+    float jitter=a_normal.x;
+    float face=smoothstep(-.31,.6,rad.z);
+    float curve=sin(progress*3.14159);
+    float lift=.002+curve*(.0025+.004*a_normal.y);
+    float drop=.0016+.0066*a_normal.y+.0022*jitter;
+    localPos+=arc*(jitter*.008+curve*.003*sin(progress*4.+a_uv.x*32.))*(1.-progress);
+    localPos+=rad*lift;
+    localPos.y-=drop*curve*(.44+.56*face);
+  }
   vec3 p=point(localPos);
   vec3 du=turn((U+u*(2.*B+3.*u*D))*i_scale.xyz);
   vec3 tangent=normalize(du+vec3(0.,-1e-7,0.));
   vec3 eye=normalize(VIEW.eye.xyz-p);
   vec3 left=normalize(cross(tangent,eye)+vec3(.000001,0.,0.));
-  vec3 outward=normalize(cross(left,tangent));
+  // Only ribbon width is camera-facing. Flyaways and clumps are placed in
+  // a scalp frame, so they stay in the same place in both eyes and the mirror.
+  vec3 radius=vec3(localPos.x,max(0.,localPos.y)*.79,localPos.z+.009);
+  envelope=turn(normalize(radius+vec3(.0001))*sign(i_scale.xyz));
+  vec3 wing=normalize(cross(tangent,envelope)+vec3(.00001));
+  vec3 outward=normalize(cross(wing,tangent));
   float seed=a_uv.x;
   float facial=step(383.5,a_pos.x);
-  float fresh=step(1.5,info.w)*(1.-facial)*step(.045,cut);
+  float fresh=step(1.5,info.w)*(1.-facial)*smoothstep(.069,.154,cut);
   float silk=1.-root.w;
   float fine=1.-smoothstep(.1,.6,a_normal.z);
-  float waviness=sin(seed*36.7+t*9.)*(.10+.41*info.y+.15*fine)*silk*(1.-shortness);
+  float tied=step(1.5,info.y);
+  float knots=info.y-2.*tied;
+  float curl=mod(info.w,2.)*silk*(1.-facial)*(1.-tied);
+  float fly=1.-smoothstep(.10,.28,a_normal.z);
+  float wave=sin(seed*36.7+t*(8.+14.*curl))*(.10+.39*knots+.15*fine)*silk*(1.-shortness);
   float diameter=node.w*mix(.94,1.1,sin(seed*117.)*.5+.5);
   float nearRoot=smoothstep(0.,mix(.125,.16,facial),t);
   float atEnd=smoothstep(mix(.72+seed*.17,.942+.046*seed,fresh),1.,t);
   diameter*=mix(.66,.24,facial)*(1.-nearRoot)+nearRoot;
   diameter*=mix(1.,.12,shortness)*(1.-mix(.97,.24,fresh)*atEnd);
   if(i<384){
-    diameter*=mix(.11,1.,smoothstep(.010,.033,cut));
+    diameter*=mix(.025,1.,smoothstep(.021,.054,cut));
     diameter*=mix(.6,1.,nearRoot);
   }else diameter*=mix(.74,1.01,seed);
-  float offset=(a_normal.x*1.55+waviness)*mix(.64,1.,nearRoot)*(1.-facial);
-  p+=left*diameter*(offset+across*a_normal.z);
-  p+=outward*(.00036*sin(11.*t+seed*7.)*nearRoot);
-  p+=outward*diameter*a_normal.y*nearRoot;
+  float offset=(a_normal.x*1.32+wave)*mix(.51,1.,nearRoot)*(1.-facial);
+  float twist=seed*23.4+t*cut*(56.+curl*84.);
+  float ring=smoothstep(.38,.96,curl)*mix(.23,.53,fine)+.22*fly;
+  float fuzz=fly*mix(.16,.72,seed)*silk;
+  float edge=(a_normal.y+fuzz)*nearRoot+ring*sin(twist)*nearRoot;
+  float rootWidth=mix(1.18,1.,smoothstep(0.,.069,t));
+  if(wisp){
+    diameter=node.w*mix(.86,.036,smoothstep(.09,1.,progress))*smoothstep(.016,.042,cut);
+    rootWidth=.76;
+    offset=0.;
+    edge=0.;
+    ring=0.;
+  }
+  if(info.z>0. && !wisp){
+    // A silver sheet around each painted lock keeps a straight edge.
+    float wrapped=smoothstep(.075,.135,t)*(1.-smoothstep(.858,.897,t));
+    diameter=mix(diameter,node.w*.78,wrapped);
+    offset*=1.-wrapped*.8;
+    edge*=1.-wrapped*.65;
+    edge+=wrapped*.57;
+  }
+  p+=left*diameter*across*a_normal.z*rootWidth;
+  p+=diameter*(wing*(offset+ring*cos(twist)*nearRoot)+outward*edge);
+  p+=outward*(.0004*sin(11.*t+seed*7.)*nearRoot);
+  if(info.x>0.||info.z!=0.||traced>.1){
+    // Evaluate soap in head space at the expanded surface. This keeps
+    // bubbles coherent across adjacent ribbons, eyes and reflections.
+    vec3 q=p-i_pos;
+    localPos=(q+2.*cross(-i_rot.xyz,cross(-i_rot.xyz,q)+i_rot.w*q))/i_scale.xyz;
+  }
   pigment=mix(root.rgb,mid.rgb,smoothstep(0.,.54,t));
   pigment=mix(pigment,tip.rgb,smoothstep(.46,1.,t));
-  pigment*=tip.w*mix(.78,1.,smoothstep(0.,.215,t));
+  pigment*=tip.w*mix(.76,1.,smoothstep(0.,.215,t));
+  if(wisp)pigment*=1.22;
+  // Studio light presets, shared with the face and world.
+  float ev=i_scale.w;
+  pigment*=ev<-.1?vec3(.91,.79,.69):ev>.46?vec3(1.16,1.12,1.16):ev>.1?vec3(1.04,1.12,1.18):vec3(1.);
   normal=tangent;
   here=vec3(across,t,seed+2.*facial);
   details=vec4(root.w,mid.w,info.x,info.z);
@@ -340,22 +526,9 @@ void main(){
 
 const hairFragment = `
 in vec3 localPos;
+in vec3 envelope;
 in float traced;
-uniform highp sampler2D u_texture;
-float etch(ivec2 coord){
-  int i=clamp(coord.y,0,143)*256+(coord.x&255);
-  int word=i/12;
-  uint data=uint(texelFetch(u_texture,ivec2(2+word%8,word/8),0).w);
-  return float((data>>uint((i%12)*2))&3u)/3.;
-}
-float blade(vec3 p){
-  vec3 unit=normalize((p-vec3(0.,.001,-.009))*vec3(11.627907,8.695653,10.204082));
-  vec2 uv=vec2(atan(unit.x,unit.z)*.15915494+.5,acos(clamp(unit.y,-1.,1.))*.31830989)*vec2(256.,144.)-.5;
-  ivec2 cell=ivec2(floor(uv));
-  vec2 f=fract(uv);
-  return mix(mix(etch(cell),etch(cell+ivec2(1,0)),f.x),
-             mix(etch(cell+ivec2(0,1)),etch(cell+ivec2(1)),f.x),f.y);
-}
+${design}
 float silk(vec3 T, vec3 H, float bias, float focus){
   float t=dot(T,H)+bias;
   return exp(-focus*t*t);
@@ -380,54 +553,66 @@ void main(){
   float facial=step(1.5,here.z);
   float wet=details.x;
   if(traced>.39&&blade(localPos)*traced>.49) discard;
-  if (here.y < 0.) {
-    float grain=hash(floor((vec2(atan(localPos.x,localPos.z),0.)*vec2(.097,0.)+localPos.xy*vec2(.18,1.))*2140.));
-    if(wet<.003||grain>wet)discard;
-    color=vec4(film(pigment*pigment*(.3+.27*grain+.14*dot(T,keyLight))),1.);
-    return;
-  }
-  float phase=across*15.+seed*27.+.45*sin(here.y*12.+seed*20.);
+  float phase=across*(12.+6.*seed)+seed*27.+.55*sin(here.y*14.+seed*20.);
   float AA=1.-smoothstep(1.75,5.8,fwidth(phase));
   float strand=.51+(.31*sin(phase*1.58)+.15*sin(phase*2.76+3.)+.19*sin(phase*.64))*AA;
   if (abs(across)>.9+strand*.136) discard;
   vec3 side=normalize(cross(T,V));
-  vec3 N=normalize(cross(side,T)+side*across*.48);
+  vec3 dome=normalize(envelope);
+  vec3 N=normalize(mix(cross(side,T),dome,.56)+side*across*.38);
   float glint=(strand-.5)*.053;
   vec3 H=normalize(keyLight+V);
   float lobe=silk(T,H,.044+glint,54.+wet*55.);
   lobe+=.45*silk(T,H,-.123+glint,28.);
   lobe*=sat(.3+.7*dot(N,keyLight));
   float rim=silk(T,normalize(V+rimLight),-.027+glint,34.);
-  float light=.37+.41*dot(N,keyLight)+.19*strand;
+  float wrap=sat(.34+.66*dot(N,keyLight));
+  float light=.16+.55*wrap+.13*strand;
   float radial=length(localPos.xz);
-  float depth=clamp((radial-.062)*15.+(localPos.y-.02)*2.5,.23,1.);
+  float depth=clamp((radial-.057)*14.+(localPos.y-.024)*3.5,.25,1.);
   float hairline=1.-smoothstep(.0,.089,here.y);
-  float occ=mix(.29,1.,depth)*(1.-.32*hairline);
+  float occ=mix(.23,1.,depth)*(1.-.28*hairline);
   float bounce=.5+.5*sin(localPos.y*48.+localPos.x*7.2+localPos.z*5.);
   float silkBand=exp(-sq((localPos.y-.065)*40.-localPos.x*4.6));
   float ends=smoothstep(.58,.96,here.y);
   float strandID=.5+.5*sin(seed*63.);
-  float grain=.57+.78*strand+.06*sin(seed*382.);
+  float grain=.58+.72*strand+.085*sin(seed*382.);
   vec3 base=pigment*pigment;
   vec3 c=base*light*(1.-wet*.45)*grain;
-  c*=occ*(.81+.29*bounce+.09*strandID);
-  float spec=(.037+.16*details.y+.16*wet)*grain;
+  c*=occ*(.76+.24*bounce+.13*strandID);
+  c*=mix(vec3(1.,.80,.77),vec3(1.),wrap);
+  float spec=(.028+.127*details.y+.18*wet)*grain;
   spec*=occ*(.78+silkBand*.62+.25*bounce);
   c+=warm*.029*silkBand*(.28+strand)*occ;
-  c+=.033*warm*sq(bounce)*strand*ends*occ;
-  c+=(1.16*lobe*(.63+.37*sq(1.-abs(across)))+.58*rim)*spec*(warm*.54+pigment*.65);
+  float window=silk(T,normalize(V+vec3(.31,.89,.34)),.072+glint,123.);
+  c+=.019*warm*sq(bounce)*strand*ends*occ;
+  c+=vec3(.86,.87,1.)*window*(.037+.085*strand)*occ*wrap;
+  c+=vec3(1.,.65,.38)*.068*(1.-sat(dot(dome,V)))*pow(sat(dot(dome,rimLight)),2.);
+  c+=(1.16*lobe*(.67+.33*sq(1.-abs(across)))+.71*rim)*spec*(warm*.55+pigment*.74);
+  c*=1.-.27*ends;
   c*=1.-across*across*.125;
   c*=mix(1.,.73+.27*strand,facial);
-  c=mix(c,vec3(.32,.28,.27)+.67*lobe,details.w);
+  if(details.w<0.){
+    float coverage=sat(-details.w)*(.49+.36*strand+.08*bounce);
+    vec3 cream=vec3(.79,.66,.53)*(.26+.56*light+.22*occ);
+    c=mix(c,cream+spec*(lobe+window),.45*coverage);
+  }
   if(details.z>.001){
-    vec2 uv=vec2(across*.88+seed*155.,here.y*32.);
+    vec2 uv=vec2(localPos.x+.36*localPos.z,localPos.y-.76*localPos.z)*137.;
     vec2 foam=bubbles(uv);
-    foam+=bubbles(uv*2.6+.37)*.45;
-    float suds=.5+.21*sin(uv.y+seed*2.)+.15*sin(seed*32.+uv.y*2.)+.14*strand;
-    float deposit=details.z*(.42+.45*suds+.38*foam.x-.35*here.y);
-    float lather=smoothstep(.09,.9,deposit);
-    vec3 soap=vec3(.76,.72,.7)*(.56*light+.19*suds+.14*occ)+vec3(.84,.93,1.)*foam.y;
-    c=mix(c,soap,lather*.88);
+    foam+=bubbles(uv*2.6+.37)*.52;
+    float suds=.54+.22*sin(uv.x*.47+uv.y*.32)+.15*cos(uv.y*.74+.23*uv.x)+.12*strand;
+    float deposit=details.z*(.42+.46*suds+.41*foam.x-.29*here.y);
+    float lather=smoothstep(.12,.87,deposit);
+    vec3 soap=vec3(.78,.78,.77)*(.34*light+.24*suds+.21*occ)+vec3(.84,.93,1.)*foam.y*.9;
+    c=mix(c,soap,lather*.91);
+  }
+  if(details.w>.5){
+    float wrap=smoothstep(.075,.096,here.y)*(1.-smoothstep(.87,.89,here.y));
+    float ridge=sin(here.y*28.+across*.27+seed*7.);
+    float seam=1.-smoothstep(.015,.054,abs(here.y-.131));
+    float foil=.25+.18*ridge+.08*across+.095*strand+.63*pow(abs(ridge),8.)+.7*seam;
+    c=mix(c,mix(vec3(.78,.82,.94),vec3(1.,.83,.68),across*.5+.5)*foil*(.6+light*.64),wrap);
   }
   color=vec4(film(c*.70),1.);
 }

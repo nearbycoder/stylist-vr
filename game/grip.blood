@@ -14,6 +14,7 @@ struct Grip {
 fn Hair.let_go(mut h: Hair) {
     if !h.grip.latched { return }
     for l in mut h.locks { l.held_node = 0 }
+    h.wake()
     h.grip = Grip {}
 }
 
@@ -67,6 +68,7 @@ fn Lock.pull(mut l: Lock, delta: math.Vec3, p: Posture) {
 }
 
 fn Hair.follow(mut h: Hair, aim: bxr.input.Pose) -> Pick {
+    h.wake()
     let at = h.grip.start
     let request = aim.point(h.grip.handle).sub(at.point)
     let delta = request.scale(0.32 / std.f32.max(0.32,request.length()))

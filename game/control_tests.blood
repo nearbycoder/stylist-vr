@@ -75,3 +75,60 @@ test "a second hand works only through the bundle between the fingers" {
     for l in h.locks { assert l.held_node == 0 }
     assert h.touch(Stroke { tool: SHEARS,center: ends,radius: 0.109,length: 0.05 }) > 0
 }
+
+test "a cutting carries the removed length and original tip color past the snip" {
+    let h = Hair.new()
+    h.reset(97,0.47,0.19,rgb(0x611728),0.0,0.0)
+    let n = h.touch(Stroke { tool: SHEARS, length: 0.141, whole: true })
+    assert n == SCALP && h.tufts.total == SCALP
+    for piece in h.tufts.samples {
+        assert piece.removed > 0.125 && piece.removed < 0.51
+        assert hex_color(piece.tint) == 0x611728
+        assert piece.origin.length() < 0.38
+    }
+    assert h.touch(Stroke { tool: SHEARS, length: 0.141, whole: true }) == 0
+    assert h.tufts.total == 0
+}
+
+test "trimmings fall onto the cape and disappear without changing any rooted guide" {
+    let w = bxr.World.new()
+    let g = setup(mut w)
+    g.config[35] = 1.0
+    let stroke = Stroke { tool: SHEARS, length: 0.11, serial: 9, whole: true }
+    let n = g.hair.touch(stroke)
+    let start = g.hair.locks[1].pos
+    g.emit(mut w,stroke,n)
+    let first = g.spray.pieces[0].pos
+    let chair = bxr.input.Pose.IDENTITY
+    g.debris(mut w,chair,0.11,false)
+    assert g.spray.pieces[0].pos.y < first.y
+    for _ in 0..55u32 { g.debris(mut w,chair,0.011,false) }
+    let count: u32 = 0
+    for p in g.spray.pieces {
+        if p.landed {
+            assert p.pos.y < -0.115 && p.pos.y > -0.87
+            count += 1
+        }
+    }
+    assert count > 0
+    for _ in 0..300u32 { g.debris(mut w,chair,0.011,false) }
+    for p in g.spray.pieces { assert p.life <= 0.0 }
+    assert g.hair.locks[1].pos[9] == start[9]
+}
+
+test "small brush movements accumulate while the exact comb direction survives release" {
+    let h = Hair.new()
+    h.reset(131,0.41,0.22,rgb(0x734122),0.0,0.0)
+    let original = h.locks[3].rest[11]
+    let stroke = Stroke { tool: BRUSH, whole: true, serial: 813, drag: v(0.00055,0.0,0.0) }
+    let _ = h.touch(stroke)
+    assert h.pending_comb
+    assert original == h.locks[3].rest[11]
+    for n in 0..18u32 { let _ = h.touch(stroke) }
+    assert h.locks[3].rest[11].distance(original) > 0.0001
+    h.finish_comb()
+    assert !h.pending_comb
+    let final = h.locks[3].rest[11]
+    h.locks[3].shape(3,false)
+    assert h.locks[3].rest[11].distance(final) < 0.0000001
+}

@@ -118,6 +118,7 @@ pub fn salon_mesh(h: u64, slot: u32, radius: f32, triangles: u32) -> u32 {
 pub fn salon_client(h: u64, seed: u32, length: f32, curl: f32, color: u32, beard: f32, flaws: f32) {
     let (lease, s) = open(h)
     s.game.hair.reset(seed,length,curl,rgb(color),beard,flaws)
+    s.game.spray.clear()
     close(move lease,move s)
 }
 
@@ -131,7 +132,15 @@ pub fn salon_controls(h: u64, input: [f32]) {
 @export("salon_report")
 pub fn salon_report(h: u64, mut data: [f32], mut results: [f32]) {
     let (lease, s) = open(h)
-    s.game.hair.strands(mut data)
+    // A retained output buffer may opt in by echoing the last revision.
+    // Native callers with transient buffers leave config[42] zero.
+    if s.game.hair.dirty {
+        s.game.hair.revision = s.game.hair.revision % 16777215 + 1
+        s.game.hair.dirty = false
+    }
+    let revision = s.game.hair.revision.to_f32()
+    if revision != s.game.config[42] || revision == 0.0 { s.game.hair.strands(mut data) }
+    s.game.feedback[38] = revision
     for i in 0..64u64 { results[i] = s.game.feedback[i] }
     close(move lease,move s)
 }
@@ -147,6 +156,7 @@ pub fn salon_pack(h: u64, mut data: [f32]) {
 pub fn salon_unpack(h: u64, data: [f32]) -> u32 {
     let (lease, s) = open(h)
     let ok = s.game.hair.unpack(data)
+    if ok { s.game.spray.clear() }
     close(move lease,move s)
     if ok { 1 } else { 0 }
 }
@@ -162,7 +172,8 @@ pub fn salon_touch(h: u64, input: [f32]) -> i32 {
     }
     let n = s.game.visit.use_tool(mut s.game.hair,mut s.game.book,stroke)
     if n > 0 {
-        s.game.action = 1.0
+        if s.game.action < 0.09 { s.game.action = 1.0 }
+        s.game.emit(mut s.world,stroke,n.to_u64())
         s.game.finger = stroke.center
     }
     close(move lease,move s)
@@ -199,6 +210,7 @@ pub fn salon_summary(h: u64, mut data: [f32]) {
 pub fn salon_fit(h: u64, p: [f32]) {
     let (lease, s) = open(h)
     if p.len() == (COUNT - SCALP) * 3 {
+        s.game.hair.wake()
         for i in SCALP..COUNT {
             let point = take3(p,(i - SCALP) * 3)
             s.game.hair.locks[i].root = point
@@ -259,6 +271,7 @@ pub fn salon_offer(h: u64, mode: u32, seed: u32, request: i32, person: i32, seat
         s.game.visit = new
         new.seat(mut s.game.hair)
         s.game.active = false
+        s.game.spray.clear()
         s.game.action = 0.0
     }
     report_visit(new,mut data)

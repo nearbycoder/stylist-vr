@@ -109,9 +109,10 @@ export class Showcase {
         if (tool === 0 && e.measure()[0].length < 0.22) e.stroke({ tool: 19, length: 0.39, whole: true })
         if (tool === 22 && e.measure()[0].braid > 0.7) e.stroke({ tool: 23, whole: true })
         const action = { ...toolDefault(tool), ...options }
-        equip(e, action, e.measure()[0].color)
+        equip(e, action)
         this.audible.arm()
         this.audible.play(tools[tool].sound, [0, 0, -0.54])
+        this.pass = (this.pass || 0) + 1
         this.paint = { action, start: performance.now(), n: 0 }
       } else this.paint = null
     }
@@ -146,7 +147,13 @@ export class Showcase {
       const next = Math.ceil(t * 6)
       while (this.paint.n < next) {
         const zone = [1, 0, 2, 3, 4, 5][this.paint.n++]
-        e.stroke({ ...action, zone, whole: true, point: [0.084, 0.128 - 0.331 * t, 0.092] })
+        e.stroke({
+          ...action,
+          zone,
+          serial: this.reduced ? 0 : this.pass,
+          whole: true,
+          point: [0.084, 0.128 - 0.331 * t, 0.092],
+        })
       }
       e.controls.set([action.tool, -1, action.radius, 1, 0, 1], 14)
       e.controls.set([0.084, -0.331 * t + 0.19, -1.1, 0, 1.266, 0.52], 20)

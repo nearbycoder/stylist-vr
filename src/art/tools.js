@@ -392,44 +392,66 @@ export function equipment({ tool: id, color = 0xb35b32, length = 0 }) {
   return { body: m.finish(), joint: j.index.length ? j.finish() : null }
 }
 
-export function particles(tool, tint, hair) {
-  const m = new Mesh(),
-    rnd = random(30493)
-  for (let j = 0; j < 19; j++) {
-    const x = (rnd() - 0.5) * 0.112,
-      y = (rnd() - 0.58) * 0.095,
-      z = rnd() * 0.042
-    if ([0, 1, 2, 3, 21].includes(tool)) {
-      m.tube(
-        [
-          [x, y, z],
-          [x + 0.004, y - 0.005, z + 0.002],
-          [x + 0.01 * rnd(), y - 0.018, z],
-        ],
-        0.00061,
-        dark(hair, 0.7 + rnd() * 0.66),
-        M.leather,
-        4,
-      )
-    } else if ([6, 7, 8, 9].includes(tool)) {
-      m.tube(
-        [
-          [x, y, z],
-          [x + 0.004, y + 0.007, z],
-          [x - 0.003, y + 0.013, z],
-        ],
-        [0.00016, 0.00037, 0.00003],
-        0xb7a594,
-        M.glass,
-        4,
-      )
-    } else if ([12, 13, 14, 15, 16, 17, 18].includes(tool)) {
-      const r = rnd() * (tool === 13 ? 0.006 : 0.0028) + 0.00061
-      const c = tool >= 17 ? tint : tool === 15 || tool === 12 ? 0x9dc3d8 : ceramic
-      m.oval([x, y, z], [r, r * (tool === 15 ? 2 : 1), r], c, M.water, 6, 4)
-    } else if (j < 6) m.oval([x, y, z], [0.0011, 0.0011, 0.0011], gold, M.gold, 6, 4)
+// Blood reuses this small set of instanced shapes. Per fragment color, spin,
+// size, lifetime and response to a landing are all driven by a real stroke.
+function fragments(engine) {
+  const tuft = new Mesh(),
+    drop = new Mesh(),
+    lather = new Mesh(),
+    air = new Mesh()
+  const rng = random(3871)
+  for (let j = 0; j < 7; j++) {
+    const s = (j - 3) * 0.00074
+    const length = 0.028 + rng() * 0.011
+    const points = curve(
+      [s, length * 0.51, 0],
+      [s + 0.003, length * 0.14, 0.004 * rng()],
+      [s - 0.003 * rng(), -length * 0.25, 0.003],
+      [s + 0.0014, -length * 0.52, -0.001],
+      5,
+    )
+    const r = 0.00027 + rng() * 0.00017
+    tuft.tube(
+      points,
+      [r * 0.68, r, r, r * 0.8, r * 0.52, r * 0.17],
+      dark(0xffffff, 0.69 + 0.31 * rng()),
+      M.leather,
+      3,
+    )
   }
-  return m.finish()
+  drop.oval([0, 0, 0], [0.0018, 0.0034, 0.0018], 0xffffff, M.water, 7, 5)
+  drop.oval([0.00065, 0.0012, 0.0012], [0.00042, 0.00082, 0.00037], 0xffffff, M.lit, 5, 3)
+  for (const [x, y, z, r] of [
+    [0, 0, 0, 0.0041],
+    [0.0028, 0.0021, 0.001, 0.0022],
+    [-0.0042, -0.0006, -0.001, 0.0013],
+  ]) {
+    lather.oval([x, y, z], [r, r, r], 0xebf4ff, M.water, 9, 6)
+    lather.oval(
+      [x - 0.32 * r, y + 0.43 * r, z + 0.72 * r],
+      [0.22 * r, 0.14 * r, 0.15 * r],
+      0xfffcf0,
+      M.lit,
+      5,
+      3,
+    )
+  }
+  for (const i of [-1, 1]) {
+    air.tube(
+      curve([0, -0.009, 0], [0.005 * i, 0.002, 0], [-0.006 * i, 0.006, 0.001], [0.001, 0.018, 0.004], 5),
+      [0.00004, 0.00018, 0.00026, 0.00018, 0.00013, 0.00003],
+      0xc5b0a6,
+      M.glass,
+      3,
+    )
+  }
+  for (const [slot, m] of [
+    [22, tuft],
+    [29, drop],
+    [30, lather],
+    [31, air],
+  ])
+    engine.mesh(slot, m.finish())
 }
 
 export const accessories = ['None', 'Pearl band', 'Gold barrette', 'Flowers', 'Bridal veil', 'Ribbon']
@@ -499,6 +521,7 @@ export function ornament(id, clip = false) {
 }
 
 export function stationKit(engine) {
+  fragments(engine)
   const marker = new Mesh(),
     beam = new Mesh(),
     tablet = new Mesh(),
@@ -598,11 +621,10 @@ export function stationKit(engine) {
     engine.mesh(index, model.finish())
 }
 
-export function equip(engine, settings, hair = 0x4a281d) {
+export function equip(engine, settings) {
   const { body, joint } = equipment(settings)
   engine.mesh(12, body)
   if (joint) engine.mesh(13, joint)
-  engine.mesh(22, particles(settings.tool, settings.color, hair))
   engine.controls[35] = 1
   engine.controls[41] = Number(Boolean(joint))
 }

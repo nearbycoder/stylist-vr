@@ -1,0 +1,79 @@
+namespace velour
+
+/// At the backwash station direct each loose lock around the skull, over
+/// the neck rest and into the basin. Resample the path by distance so ends
+/// are free to fall at any point and short cuts never grow to reach the bowl.
+fn Lock.bathe(mut l: Lock, i: u64, pose: Posture) {
+    let side = if i % 32 < 16 { 1.0f32 } else { -1.0 }
+    let spread = l.normal.x.abs()
+    let variation = std.f32.sin(l.phase * 3.2)
+    let damp = l.style.wet
+    let guide = l.normal.x * (0.084 + l.normal.z * 0.018)
+    let entry = v(guide + 0.009 * variation,-0.125 + 0.008 * variation,-0.147 + 0.011 * variation)
+    let axis = field_position(pose.local(entry)).normalize_or_zero()
+    // A quadratic route via the ear keeps nearly antipodal locks on
+    // their side of the part. A direct great circle can cross the eyes.
+    let front = sat((l.normal.z+0.04) * 2.8)
+    let wing = v(side * (0.63 + spread * 0.56), 0.64 - 0.48 * spread,-0.17)
+    let comb = l.normal.add(axis).scale(0.5).lerp(wing,front)
+    let step = l.style.length / STEPS.to_f32()
+    let j: u64 = 1
+    let arc: f32 = 0.0
+    let prev = l.root
+    let vol = 0.009 + 0.003 * variation + 0.007 * l.style.curl - 0.003 * damp
+    l.rest[0] = prev
+    // The first twelve intervals cross the scalp. Blend the last part of
+    // that arc onto a common entry point just above the ceramic rim.
+    for k in 1..=52u64 {
+        let dest = if k <= 12 {
+            let t = k.to_f32() / 12.0
+            let arc_side = std.f32.sin(t * std.f32.PI)
+            let radial = l.normal.lerp(comb,t).lerp(comb.lerp(axis,t),t).normalize_or_zero()
+            let shell = radial.mul(v(0.086,0.115,0.098)).add(v(0.0,0.001,-0.009))
+                .add(radial.scale(vol * arc_side))
+            let w = sat((t - 0.62) * 2.64)
+            shell.lerp(pose.local(entry),w * w * (3.0 - 2.0 * w))
+        } else {
+            // Loosely coil excess length around the drain. The innermost
+            // ring stays clear of the plug and the high outer lip.
+            let t = (k - 12).to_f32()
+            let a = t * 0.25 - 1.08 + 0.24 * variation
+            let dx = 0.077 + 0.052 * spread + 0.007 * variation
+            let target = v(
+                side * dx * std.f32.cos(a),
+                -0.194 + 0.012 * std.f32.sin(a * 2.0) + 0.006 * variation,
+                -0.218 - (0.039 + 0.015 * spread) * std.f32.sin(a)
+            )
+            pose.local(entry.lerp(target,sat(t * 0.2)))
+        }
+        let dist = prev.distance(dest)
+        while j <= STEPS && j.to_f32() * step <= arc + dist {
+            let t = sat((j.to_f32() * step - arc) / std.f32.max(0.000001,dist))
+            l.rest[j] = pose.project(prev.lerp(dest,t),0.026 * sat(j.to_f32() * step * 26.0))
+            j += 1
+        }
+        if j > STEPS { break }
+        arc += dist
+        prev = dest
+    }
+    while j <= STEPS {
+        l.rest[j] = prev
+        j += 1
+    }
+    l.bath = pose.sine
+    l.ready(false)
+}
+
+/// Reuse the ordinary rest buffer. A section change invalidates only its
+/// own path. Large changes of inclination move the inlet in head space.
+fn Hair.station(mut h: Hair) {
+    h.gathered = h.posture.basin
+    for i in 0..SCALP {
+        let l = h.locks[i]
+        let shape = l.style
+        let wash = h.posture.basin && shape.length > 0.12 && !shape.clipped && shape.braid == 0
+        if wash {
+            if (l.bath-h.posture.sine).abs() > 0.012 { h.locks[i].bathe(i,h.posture) }
+        } else if l.bath < 1.1 { h.locks[i].shape(i,false) }
+    }
+}

@@ -158,10 +158,10 @@ export class GLRenderer {
     this.#stale = true;
   }
 
-  setMesh(id, vertices, indices) {
+  setMesh(id, vertices, indices, detail = null) {
     const { gl } = this;
     this.#vao = null;
-    this.#mesh(id, Mesh).set(gl, vertices, indices);
+    this.#mesh(id, Mesh).set(gl, vertices, indices, detail);
   }
 
   /**
@@ -429,6 +429,10 @@ export class GLRenderer {
     gl.cullFace(gl.BACK);
     gl.frontFace(gl.CCW);
     this.textures.bindNoise();
+    if (this.textures.handles[6]) {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, this.textures.handles[6]);
+    }
     gl.activeTexture(gl.TEXTURE0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances[this.#slot]);
     gl.clearColor(clear[0], clear[1], clear[2], this.#seeThrough ? 0 : 1);

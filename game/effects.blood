@@ -1,0 +1,200 @@
+/// Bounded transient motion in chair space. The wetness, dye and cut stay
+/// with each guide. These short-lived detached fragments are never saved.
+namespace velour
+
+@derive(Copy)
+struct Tuft {
+    origin: math.Vec3 = math.Vec3.ZERO
+    tint: math.Vec3 = math.Vec3.ZERO
+    removed: f32 = 0.0
+}
+
+struct Cuttings {
+    total: u64 = 0
+    samples: [Tuft; 8] = [Tuft {}; 8]
+}
+
+/// Reservoir sampling lets an all-over trim shed representative pieces from
+/// every row. Keep the original color before the tips are shortened.
+fn Cuttings.take(mut cuts: Cuttings, serial: u32, piece: Tuft) {
+    let i = cuts.total
+    cuts.total += 1
+    let slot = if i < 8 { i } else { mix_seed(i.to_u32() ^ serial).to_u64() % cuts.total }
+    if slot < 8 { cuts.samples[slot] = piece }
+}
+
+const POOL: u64 = 48
+struct Speck {
+    body: bxr.Entity
+    image: bxr.Entity
+    pos: math.Vec3 = math.Vec3.ZERO
+    vel: math.Vec3 = math.Vec3.ZERO
+    size: math.Vec3 = math.Vec3.ONE
+    fall: f32 = 0.0
+    life: f32 = 0.0
+    angle: f32 = 0.0
+    spin: f32 = 0.0
+    seed: f32 = 0.0
+    strand: bool = false
+    landed: bool = false
+    visible: bool = false
+}
+
+struct Spray {
+    pieces: Vec<Speck> = []
+    next: u64 = 0
+    seed: u32 = 275
+    pause: f32 = 0.0
+    serial: u32 = 0
+}
+
+fn Spray.install(mut s: Spray, mut w: bxr.World, mesh: bxr.MeshId, material: bxr.MaterialId) {
+    for i in 0..POOL {
+        let body = w.spawn(mesh,material,math.Vec3.ZERO)
+        let image = w.spawn(mesh,material,math.Vec3.ZERO)
+        w.set_shown(body,false)
+        w.set_shown(image,false)
+        s.pieces.push(Speck {body,image})
+    }
+}
+
+fn Spray.clear(mut s: Spray) {
+    for p in mut s.pieces { p.life = 0.0 }
+    s.pause = 0.0
+    s.next = 0
+}
+
+fn cut_tool(id: u32) -> bool {
+    id == SHEARS || id == THIN || id == CLIPPERS || id == DETAIL || id == RAZOR
+}
+
+fn Game.emit(mut g: Game, mut w: bxr.World, a: Stroke, changes: u64) {
+    let c = g.config
+    if c[35] < 0.5 || c[36] > 0.5 || c[5] > 0.5 || a.serial == 0 { return }
+    if g.spray.pause > 0.0 && a.serial == g.spray.serial { return }
+    let cut = cut_tool(a.tool)
+    let product = a.tool == SHAMPOO || a.tool == CONDITION || a.tool == MASK
+    let water = a.tool == MIST || a.tool == RINSE
+    let tint = a.tool == TINT || a.tool == FOIL
+    let heat = a.tool == DRYER || a.tool == DIFFUSER || a.tool == IRON || a.tool == CURLER
+    if !cut && !water && !product && !heat && !tint { return }
+    if cut && g.hair.tufts.total == 0 { return }
+    g.spray.serial = a.serial
+    g.spray.pause = if water { 0.028 } else if product { 0.047 } else if cut { 0.045 } else { 0.077 }
+    let slot = if cut { FX } else if product { BUBBLE } else if heat { STEAM } else { DROP }
+    let mesh = w.mesh_of(g.items[slot])
+    let count = if water { 8u64 } else if cut { std.num.min(12u64,changes+2) } else if product { 6 } else { 4 }
+    let depth = if c[4] < 0.5 { 24u64 } else { POOL }
+    let origin = if a.whole && a.center.length_sq() < 0.0001 { v(0.0,0.096,0.081) } else { a.center }
+    for i in 0..count {
+        g.spray.seed = mix_seed(g.spray.seed)
+        let seed = g.spray.seed
+        let x = rand(seed ^ 718) - 0.5
+        let y = rand(seed ^ 183) - 0.5
+        let z = rand(seed ^ 30) - 0.5
+        let u = rand(seed ^ 12)
+        let loc = origin
+        let size = math.Vec3.splat(1.0)
+        let color = math.Vec3.ONE
+        let fall: f32 = 2.6
+        let life = 0.32 + u * 0.21
+        let spin = x * 6.2
+        if cut {
+            let tuft = g.hair.tufts.samples[i % std.num.min(g.hair.tufts.total,8u64)]
+            loc = tuft.origin
+            color = tuft.tint.scale(0.86 + 0.3 * u)
+            let len = std.f32.clamp(tuft.removed * (0.31 + 0.66 * u),0.003,0.062)
+            size = v(0.34 + u,len / 0.036,0.7 + u)
+            life = 1.56 + 1.2 * u
+            fall = 5.45 + y * 1.8
+            spin = 4.3 + 8.3 * z
+        } else if water {
+            size = v(0.41 + u,0.53 + u * 1.75,0.45 + u)
+            color = v(0.58,0.81,0.92)
+            fall = 8.9
+        } else if product {
+            size = math.Vec3.splat(0.32 + 1.15 * u)
+            color = if a.tool == MASK { v(0.98,0.74,0.7) } else { v(0.92,0.97,1.0) }
+            fall = 1.1
+        } else if heat {
+            size = math.Vec3.splat(0.45 + 0.74 * u)
+            fall = -0.43
+        } else {
+            size = math.Vec3.splat(0.4 + u)
+            color = a.color
+            fall = 3.9
+        }
+        let out = v(loc.x,0.011,loc.z + 0.009).normalize_or_zero()
+        let scatter = if water { 0.63f32 } else if cut { 0.19 } else { 0.32 }
+        let pos = g.hair.posture.body(loc.add(out.scale(0.009 + u * 0.018))).add(v(x,y,z).scale(0.026))
+        let vel = g.hair.posture.to_chair(out.scale(0.051 + u * 0.105).add(a.drag.scale(2.0)))
+            .add(v(x,y,z).scale(scatter)).add(v(0.0, if heat || product { 0.123 } else { 0.043 },0.0))
+        let k = g.spray.next % depth
+        g.spray.next = (k+1) % depth
+        let body = g.spray.pieces[k].body
+        let image = g.spray.pieces[k].image
+        for e in [body,image] {
+            w.set_mesh(e,mesh)
+            w.set_color(e,bxr.rgba(color.x,color.y,color.z,1.0))
+        }
+        g.spray.pieces[k] = Speck {
+            body,image,pos,vel,size,fall,life,spin,
+            angle: z * 2.54, seed: u, strand: cut, visible: true
+        }
+    }
+}
+
+fn over_cape(p: math.Vec3) -> bool {
+    if p.y > -0.123 || p.y < -0.87 { return false }
+    let shell = cape_at(-p.y)
+    let x = p.x / (shell.x + 0.007)
+    let z = (p.z - shell.z) / (shell.y + 0.007)
+    x*x + z*z <= 1.0
+}
+
+fn Speck.tick(mut p: Speck, dt: f32) {
+    p.life -= dt
+    if p.landed || p.life <= 0.0 { return }
+    let prev = p.pos
+    p.pos = p.pos.add(p.vel.scale(dt))
+    p.pos.y -= 0.5 * p.fall * dt * dt
+    p.vel.y -= dt * p.fall
+    p.angle += dt * p.spin
+    if p.pos.y < -0.87 { p.life = 0.0 }
+    if over_cape(p.pos) {
+        if !p.strand { p.life = 0.0; return }
+        // Find first contact along the segment, including slow frames where
+        // one step can cross more than one shoulder ring.
+        let low = prev
+        let high = p.pos
+        for _ in 0..5u32 {
+            let mid = low.lerp(high,0.5)
+            if over_cape(mid) { high = mid } else { low = mid }
+        }
+        p.pos = low
+        p.angle = 0.84 + p.seed * 1.55
+        p.landed = true
+    }
+}
+
+fn Game.debris(mut g: Game, mut w: bxr.World, chair: bxr.input.Pose, dt: f32, mirror: bool) {
+    let c = g.config
+    g.spray.pause = std.f32.max(0.0,g.spray.pause-dt)
+    for p in mut g.spray.pieces {
+        if !p.visible { continue }
+        p.tick(dt)
+        if p.life <= 0.0 || c[36] > 0.5 || c[5] > 0.5 || c[35] < 0.5 {
+            p.visible = false
+            w.set_shown(p.body,false)
+            w.set_shown(p.image,false)
+            continue
+        }
+        let tilt = if p.landed { 0.69f32 } else { p.seed - 0.5 }
+        let pose = chair.compose(bxr.input.Pose {
+            pos: p.pos, rot: math.Quat.from_euler(.Yxz,p.seed * 2.4,tilt,p.angle)
+        })
+        let size = p.size.scale(sat(p.life * (if p.strand { 2.45 } else { 5.35 })))
+        place(mut w,p.body,pose,size,c[13],true)
+        place(mut w,p.image,reflect(pose),v(size.x,size.y,-size.z),c[13],mirror)
+    }
+}

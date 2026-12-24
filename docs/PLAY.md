@@ -49,11 +49,11 @@ Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR
 
 **Barbering.** Set a short guard and use a taper or fade to retain extra length higher on the head. Use the precision razor over a cropped area to draw a narrow design. Select the beard section or use the beard trimmer to separate chin work from the rest.
 
-**Wet services.** Lather with shampoo, work in conditioner or a mask, then rinse before drying. Water weighs down curls. A dryer removes water and raises the roots. The diffuser adds curl. Heat transfers poorly through wet hair. A repair brief requires a mask and a rinse.
+**Wet services.** Shampoo, conditioner, masks and rinse move the chair to the basin. Long loose sections sweep back into the bowl. Pinned sections stay up. Move around a section to distribute the lather. A pale coating shows where there is conditioner or mask. Rinse before drying. Water weighs down curls. A dryer removes water and raises the roots. The diffuser adds curl. Heat transfers poorly through wet hair. A repair brief requires a mask and a rinse.
 
 **Color.** Use the mixing bowl to choose two pigments and their ratio. Solid color reaches all three parts of a lock. Highlights leave neighboring locks untouched. Balayage varies the blend through the mid-lengths. Ombré leaves the roots and shades the ends. Root melt works in the opposite direction. Foils isolate a painted section. Release foils or rinse before finishing.
 
-**Shape and finish.** Lift at the roots, sweep a part sideways and detangle. Sectioning clips protect the selected hair until released. Work a single or twin braid, pin a chignon, or add a finishing piece. Comb to undo a braid. Remove clips before the final photograph.
+**Shape and finish.** Draw the brush through a knot. A stroke through the length detangles more than a tap. With supported controllers, resistance eases as the section smooths. Lift at the roots and sweep a part sideways. Sectioning clips protect the selected hair until released. Work a single or twin braid, pin a chignon, or add a finishing piece. Comb to undo a braid. Remove clips before the final photograph.
 
 ## Career and challenges
 

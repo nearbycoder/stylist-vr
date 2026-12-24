@@ -286,8 +286,7 @@ export class Runtime {
       this.e.controls[2] = -0.32
     }
     if (!rinse && atBasin) this.e.controls[2] = this.oldPitch || 0
-    if (!last || last.tool !== s.tool || last.color !== s.color || last.length !== s.length)
-      equip(this.e, s, this.studio.stats[0].color)
+    if (!last || last.tool !== s.tool || last.color !== s.color || last.length !== s.length) equip(this.e, s)
     if (redraw) this.emit('tool')
   }
   changeTool(patch) {
@@ -526,7 +525,7 @@ export class Runtime {
       this.waitingForHeight = false
       this.calibrate()
     }
-    if (!this.booked) this.input.update(dt)
+    if (!this.booked) this.input.update()
     else if (xr) {
       if (e.feedback[17] === 2) this.togglePanel()
       this.tablet?.point(e.feedback[14], e.feedback[15], !!e.feedback[16])

@@ -83,7 +83,7 @@ export class Salon {
   mesh(slot, model) {
     this.geometry[slot] = [model.radius, model.indices.length / 3]
     const id = this.api.salon_mesh(this.h, slot, model.radius, model.indices.length / 3)
-    this.renderer.setMesh(id, model.vertices, model.indices)
+    this.renderer.setMesh(id, model.vertices, model.indices, model.detail)
     this.updateViews()
   }
   async mount(canvas, base = './') {
@@ -92,6 +92,7 @@ export class Salon {
     this.canvas = canvas
     this.renderer = renderer
     this.heads = heads
+    renderer.setTexture(6, heads[3])
     this.software = softwareRenderer(renderer.gl)
     this.setQuality(this.software ? 0 : 1)
     this.mesh(SLOTS.cape, cape())
@@ -379,6 +380,7 @@ export class Salon {
     x.frame()
     api.salon_report(h, ...at.fibers, ...at.feedback)
     this.updateViews()
+    this.controls[42] = this.feedback[38]
     this.controls[C.reset] = 0
     this.controls[39] = 0
     this.controls[C.snap] = 0
@@ -387,7 +389,7 @@ export class Salon {
     const { x, renderer } = this
     if (renderer.lost) return
     x.sync(renderer)
-    renderer.textures.setField(4, 21, COUNT, this.fibers)
+    renderer.textures.setField(4, 21, COUNT, this.fibers, this.feedback[38])
     renderer.begin(x)
     if (pose) renderer.drawXR(x, frame, pose)
     else renderer.drawFlat(x)

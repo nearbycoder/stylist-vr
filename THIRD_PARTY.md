@@ -12,9 +12,9 @@ The scene, input, interaction, geometry and host renderer are based on [Blood XR
 
 The mesh and expression targets used by [portraits.mjs](scripts/portraits.mjs) come from the MakeHuman team's [MPFB assets at 30c159e](https://github.com/makehumancommunity/mpfb2/tree/30c159e4632ce72a6c0c6ec9650987cf432608cc). The [upstream license, section C](https://github.com/makehumancommunity/mpfb2/blob/30c159e4632ce72a6c0c6ec9650987cf432608cc/LICENSE.md#c-the-license-for-the-bundled-assets) dedicates the graphical data to [CC0 1.0](docs/CC0.md). The importer reads graphical data only. The add-on's code is outside this distribution. Vertex pigmentation is sampled from the [MakeHuman system assets CC0 archive](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html).
 
-The resulting `faces.bin` includes 4,378 head vertices, 4,352 quads, 18 face shapes, 8 pigment samples per vertex and 8 morph targets. The game combines these with modeled eyes, hair, eyebrows, lashes, clothing and adornments. All clients and their requests are fictional.
+The resulting `faces.bin` includes 4,378 head vertices, 4,352 quads, 18 face shapes, 8 pigment samples per vertex and 8 morph targets. The importer also writes `complexion.bin` with two 16-bit chart coordinates per head vertex and `complexion.webp` with eight 512 × 512 face crops from those CC0 diffuse textures. The game combines these with modeled eyes, hair, eyebrows, lashes, clothing and adornments. All clients and their requests are fictional.
 
-To reproduce the face library from the upstream sources, use git, curl, unzip, Node and the locked npm dependencies. Run from the project root in a fresh checkout.
+To reproduce the face library from the upstream sources, use git, curl, unzip, Node, the locked npm dependencies and FFmpeg with libwebp. The atlas here was encoded with FFmpeg 9.0.2 and libwebp 1.6.0. Other encoders may change the compressed bytes. Run from the project root in a fresh checkout.
 
 ```sh
 mkdir -p .work

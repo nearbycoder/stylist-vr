@@ -1701,6 +1701,9 @@ input[name] {
     max-width: none;
     margin: auto;
   }
+  .dialog[open] {
+    max-width: calc(100vw - 16px);
+  }
   .dialog.sheet-chair {
     width: min(94vw, 460px);
   }
@@ -1736,9 +1739,9 @@ input[name] {
   .account {
     gap: 6px;
   }
-  .reference,
+  .sheet-content .reference,
   .reveal {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
   .reference img,
@@ -1749,6 +1752,13 @@ input[name] {
   }
   .receipt-detail .request {
     margin-block: 7px 14px;
+  }
+  .sheet-receipt .foot-actions .btn {
+    padding-inline: 9px;
+  }
+  .receipt-detail .score-blurb {
+    flex-wrap: wrap;
+    gap: 5px 12px;
   }
   .reference .row {
     padding: 9px 0;

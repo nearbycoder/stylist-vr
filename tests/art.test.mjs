@@ -27,10 +27,27 @@ test('every client has finite motion channels, facial hair anchors and complete 
     header.quads * 4 +
       header.vertices * 3 * (header.faces.length + header.shapes.length + header.pigments.length),
   )
+  const chartFile = await readFile('public/models/complexion.bin')
+  assert.equal(chartFile.byteLength, header.vertices * 4)
+  const chart = new Uint16Array(chartFile.buffer, chartFile.byteOffset, header.vertices * 2)
   for (const client of clients) {
-    const [head, eyes, anchors] = portrait([header, data], { ...client, seed: client.id }, client.id % 2)
+    const [head, eyes, anchors] = portrait(
+      [header, data, chart],
+      { ...client, seed: client.id },
+      client.id % 2,
+    )
     validate(client.name, head)
     validate(client.name, eyes)
+    assert.equal(head.detail.length, head.vertices.length / 2)
+    let covered = 0
+    for (let k = 0; k < head.detail.length; k += 4) {
+      if (!head.detail[k + 2]) continue
+      const slot = Math.floor((4 * head.detail[k]) / 65535) + 4 * Math.floor((2 * head.detail[k + 1]) / 65535)
+      assert.equal(slot, client.skin, 'complexion tile for ' + client.name)
+      assert.ok(head.detail[k + 3] > 0)
+      if (head.detail[k + 2] > 62000) covered++
+    }
+    assert.ok(covered > 800, client.name + ' has an incomplete face chart')
     assert.equal(anchors.length, 136 * 3)
     assert.ok(anchors.every((x) => Number.isFinite(x) && Math.abs(x) < 0.16))
   }

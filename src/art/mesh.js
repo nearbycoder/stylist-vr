@@ -51,6 +51,7 @@ export const M = {
   ink: 15,
   lamp: 16,
   water: 17,
+  brow: 18,
 }
 
 export class Mesh {

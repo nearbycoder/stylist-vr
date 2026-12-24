@@ -10,6 +10,7 @@ export class Mesh {
   constructor(gl, instanceBuffers) {
     this.count = 0;
     this.type = gl.UNSIGNED_SHORT;
+    this.detail = null;
     this.position = null;
     this.surface = null;
     this.index = null;
@@ -19,6 +20,7 @@ export class Mesh {
   /** Makes GPU objects, at first use and again after a lost context. */
   create(gl, instanceBuffers) {
     this.positionBuffer = gl.createBuffer();
+    this.detailBuffer = null;
     this.surfaceBuffer = gl.createBuffer();
     this.indexBuffer = gl.createBuffer();
     // One VAO per instance buffer, each remembering where its instances started, so a draw whose
@@ -45,8 +47,12 @@ export class Mesh {
   }
 
   /** Repacks and uploads. The packed copy stays, so a lost context can be restored. */
-  set(gl, vertices, indices) {
+  set(gl, vertices, indices, detail = null) {
     const n = vertices.length / abi.VERTEX_STRIDE;
+    if (detail && (!(detail instanceof Uint16Array) || detail.length !== n * 4)) {
+      throw Error('Expected four normalized detail words per vertex.');
+    }
+    this.detail = detail;
     if (this.position?.length !== n * 3) {
       this.position = new Float32Array(n * 3);
       this.surface = new Float32Array(n * 3);
@@ -91,6 +97,7 @@ export class Mesh {
   free(gl) {
     for (const vao of this.vaos) gl.deleteVertexArray(vao);
     gl.deleteBuffer(this.positionBuffer);
+    if (this.detailBuffer) gl.deleteBuffer(this.detailBuffer);
     gl.deleteBuffer(this.surfaceBuffer);
     gl.deleteBuffer(this.indexBuffer);
   }
@@ -106,6 +113,27 @@ export class Mesh {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.index, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
+    // Optional second UV set and weights. Keep it off the rest of the
+    // geometry and preserve the packed source on WebGL context recovery.
+    if (this.detail) {
+      this.detailBuffer ??= gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.detailBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, this.detail, gl.STATIC_DRAW);
+      for (const vao of this.vaos) {
+        gl.bindVertexArray(vao);
+        gl.vertexAttribPointer(9, 4, gl.UNSIGNED_SHORT, true, 8, 0);
+        gl.enableVertexAttribArray(9);
+      }
+      gl.bindVertexArray(null);
+    } else if (this.detailBuffer) {
+      for (const vao of this.vaos) {
+        gl.bindVertexArray(vao);
+        gl.disableVertexAttribArray(9);
+      }
+      gl.bindVertexArray(null);
+      gl.deleteBuffer(this.detailBuffer);
+      this.detailBuffer = null;
+    }
   }
 }
 

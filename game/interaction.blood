@@ -213,6 +213,14 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
     g.last = at
     g.feedback[12] = if g.active { 1.0 } else { 0.0 }
     put3(mut g.feedback,21,pos)
+    if hit {
+        let style = g.hair.locks[pick.guide].style
+        g.feedback[42] = style.wet
+        g.feedback[43] = style.knots
+        g.feedback[44] = style.density * g.hair.density
+        g.feedback[45] = style.length
+        g.feedback[46] = hex_color(style.ends).to_f32()
+    }
     g.feedback[24] = pick.length
     g.feedback[25] = 1.0
     let pointer = g.aim.rot
@@ -244,12 +252,4 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
         moving.pos.y -= 0.007 * swing
     }
     place(mut w,g.items[JOINT],moving,scale,0.0,c[41] > 0.5)
-    if g.action > 0.0 && c[35] > 0.5 && c[36] < 0.5 {
-        let fall = 1.0 - g.action
-        let puff = bxr.input.Pose {
-            pos: head.point(g.finger).add(v(0.0,-0.107 * fall * fall,0.0)).sub(ray.scale(0.031))
-            rot: math.Quat.from_rotation_z(fall * 1.35)
-        }
-        place(mut w,g.items[FX],puff,math.Vec3.splat(0.22 + swing * 0.94),0.0,true)
-    }
 }

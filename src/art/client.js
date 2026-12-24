@@ -1,3 +1,4 @@
+import { capeRings } from '../../content/cape.js'
 import {
   Mesh,
   M,
@@ -27,6 +28,12 @@ export async function loadHeads(base = './') {
     fetch(base + 'models/faces.bin')
       .then((r) => r.arrayBuffer())
       .then((x) => new Int16Array(x)),
+    fetch(base + 'models/complexion.bin')
+      .then((r) => r.arrayBuffer())
+      .then((x) => new Uint16Array(x)),
+    fetch(base + 'models/complexion.webp')
+      .then((r) => r.blob())
+      .then((blob) => createImageBitmap(blob)),
   ])
   return source
 }
@@ -100,7 +107,7 @@ function lashes(mesh, points, side, scale, rng) {
   }
 }
 
-export function portrait([header, data], client = {}, quality = 1) {
+export function portrait([header, data, chart], client = {}, quality = 1) {
   const { face = 0, skin = 0, seed = 1, iris = 0x73402a, darkness = 1, adult = true } = client
   const rnd = random(seed)
   const n = header.vertices,
@@ -126,11 +133,14 @@ export function portrait([header, data], client = {}, quality = 1) {
       p.push(value / 1e5)
       color.push(data[alb + skin * stride + q] * darkness * (k === 0 ? warm : 1))
     }
-    // Fit the upper cranium under the scalp shared by all the dynamic guides.
-    // Blend above the brows so the silhouettes and eyes stay individual.
-    if (p[1] > 0.021) {
+    // Bring the upper skull and occiput onto the common follicle surface.
+    // The blend stops at the ears, brows and the base of the neck.
+    if (p[1] > 0.009 || p[2] < -0.027) {
       const radius = Math.hypot(p[0] / 0.086, (p[1] - 0.001) / 0.115, (p[2] + 0.009) / 0.098)
-      const k = 1 + clamp((p[1] - 0.021) * 32) * (Math.min(1, 0.987 / radius) - 1)
+      const upper = clamp((p[1] - 0.009 - 0.017 * clamp(p[2] * 19)) * 43)
+      const rear = clamp((-p[2] - 0.029) * 37) * clamp((p[1] + 0.092) * 11)
+      const fit = Math.max(upper, rear)
+      const k = 1 + fit * fit * (3 - 2 * fit) * (Math.min(1.245, 0.997 / radius) - 1)
       p[0] *= k
       p[1] = 0.001 + (p[1] - 0.001) * k
       p[2] = -0.009 + (p[2] + 0.009) * k
@@ -152,7 +162,11 @@ export function portrait([header, data], client = {}, quality = 1) {
       data[shapes + stride + i * 3],
       data[shapes + stride + i * 3 + 1],
     )
-    points.push([...p, ...color, ...delta])
+    const u = chart?.[2 * i] || 0,
+      v = chart?.[2 * i + 1] || 0
+    // Premultiply chart coordinates by coverage so vertices shared with
+    // the ears and scalp do not interpolate across another complexion.
+    points.push([...p, ...color, ...delta, u / 65535, v / 65535, Number(!!(u || v))])
   }
   for (let i = 0; i < head; i += 4) faces.push([data[i], data[i + 1], data[i + 2], data[i + 3]])
   const [smooth, quads] = quality ? subdivide(points, faces) : [points, faces]
@@ -179,6 +193,8 @@ export function portrait([header, data], client = {}, quality = 1) {
   for (const [a, b, c, d] of quads) skinMesh.quad(a, b, c, d)
   const accessories = new Mesh()
   const brow = blend(client.brow ?? 0x39211f, 0x84543d, face >= 9 ? 0.13 : 0.26)
+  const baseBrow = blend(brow, pack(forehead), 0.29)
+  const arch = 0.002 * (rnd() - 0.45)
   const silver = face % 9 >= 3 && face % 9 < 6
   const masculine = face >= 9
   for (const side of [-1, 1]) {
@@ -205,27 +221,42 @@ export function portrait([header, data], client = {}, quality = 1) {
       return z < 0 ? 0.077 : z + 0.00072
     }
     const line = curve(
-      [side * 0.013, 0.0155, 0],
-      [side * 0.031, 0.021, 0],
-      [side * 0.042, 0.0245, 0],
-      [side * 0.054, 0.012, 0],
+      [side * 0.0127, 0.0142 + 0.32 * arch, 0],
+      [side * 0.029, 0.0187 + arch, 0],
+      [side * 0.043, 0.0235 + 1.23 * arch, 0],
+      [side * 0.0555, 0.0119 + arch, 0],
       20,
     )
     for (const p of line) p[2] = forehead(p[0], p[1])
     const width = line.map(
-      (_, i) => (masculine ? 0.00245 : 0.00186) * (0.64 + 0.4 * sin(i * 0.23)) * (i > 12 ? (21 - i) / 9 : 1),
+      (_, i) =>
+        (masculine ? 0.00194 : 0.00152) *
+        (0.72 + 0.27 * sin(i * 0.23)) *
+        clamp(i * 0.27 + 0.1) *
+        (i > 12 ? (20.35 - i) / 8 : 1),
     )
-    accessories.tube(line, width, brow, 8, 7)
-    for (let j = 0; j < 62; j++) {
-      const i = j % 19,
-        s = rnd(),
-        p = mix(line[i], line[i + 1], s)
-      const b = line[Math.min(20, i + 2)]
+    accessories.tube(line, width, baseBrow, M.brow, 6)
+    // Fine overlapping brow hairs taper in the direction of growth. They
+    // turn upwards near the bridge and follow the arch near the temples.
+    for (let j = 0; j < (quality ? 134 : 73); j++) {
+      const i = j % 20,
+        t = (i + rnd()) / 20,
+        flow = clamp(t * 4.2 + 0.16)
+      const p = mix(line[i], line[i + 1], t * 20 - i)
+      const spread = 0.86 + 0.4 * rnd(),
+        height = (masculine ? 0.0028 : 0.00212) * spread * (1 - clamp((t - 0.52) * 1.86))
+      const start = add(p, [0, -height * (0.8 - rnd() * 0.7), 0.00053])
+      const length = 0.55 + rnd() * 0.46
+      const b = add(line[Math.min(20, i + 2)], [0, height * (0.43 + rnd() * 0.27), 0.0011])
+      const end = mix(p, b, flow * length)
+      end[1] += height * (1 - flow) * 1.18
+      end[2] += 0.00092
+      const middle = add(mix(start, end, 0.49), [0, 0.00043, 0.00038])
       accessories.tube(
-        [add(p, [0, -width[i] * (0.83 + rnd() * 0.45), 0.00094]), add(b, [0, width[i] * rnd(), 0.00162])],
-        [0.00026, 0.000035],
-        dark(brow, 0.67 + rnd() * 0.61),
-        0,
+        [start, middle, end],
+        [(quality ? 0.000158 : 0.000235) * spread, 0.000124, 0.000013],
+        dark(brow, 0.77 + rnd() * 0.48),
+        M.brow,
         3,
       )
     }
@@ -244,7 +275,26 @@ export function portrait([header, data], client = {}, quality = 1) {
       )
     }
   }
-  return [skinMesh.finish(), accessories.finish(), fitBeard(smooth, quads)]
+  const faceMesh = skinMesh.finish()
+  if (chart) {
+    const detail = new Uint16Array((faceMesh.vertices.length / 8) * 4)
+    for (let i = 0; i < smooth.length; i++) {
+      const p = smooth[i],
+        coverage = p[12]
+      if (coverage < 0.01) continue
+      const u = p[10] / coverage,
+        v = p[11] / coverage
+      const mask = clamp(Math.min(u, v, 1 - u, 1 - v) * 18) * clamp((coverage - 0.88) * 8.34)
+      detail.set(
+        [((skin % 4) + u) / 4, (Math.floor(skin / 4) + v) / 2, mask, darkness / 1.5].map((x) =>
+          Math.round(clamp(x) * 65535),
+        ),
+        i * 4,
+      )
+    }
+    faceMesh.detail = detail
+  }
+  return [faceMesh, accessories.finish(), fitBeard(smooth, quads)]
 }
 
 // Intersect horizontal rays with the jaw once, when its topology changes.
@@ -296,10 +346,10 @@ export function fiberMesh(quality = 1, beard = true) {
   // shader. Separate the flyaways from the core ribbon at high detail.
   const strips = [
     [0, 0, 1],
-    [-0.44, 0.34, 0.31],
-    [0.46, 0.38, 0.28],
-    [0.71, 0.53, 0.079],
-    [-0.81, 0.54, 0.059],
+    [-0.48, 0.27, 0.35],
+    [0.51, 0.39, 0.185],
+    [0.83, 0.51, 0.057],
+    [-0.83, 0.44, 0.042],
   ]
   for (let i = 0; i < (beard ? 520 : 384); i++) {
     const jaw = i >= 384
@@ -311,7 +361,7 @@ export function fiberMesh(quality = 1, beard = true) {
         ? [((r + 0.5) / tufts) * 2 - 1, 0.04 + rng() * 0.19, (1.35 + seed * 0.43) / tufts]
         : strips[r]
       // Beard guides cover at most a few centimetres.
-      const steps = jaw ? (quality ? 7 : 4) : quality === 2 && r < 3 ? 48 : quality ? 32 : 16
+      const steps = jaw ? (quality ? 7 : 4) : quality === 2 && r < 3 ? 48 : quality ? 32 : 22
       for (let j = 0; j <= steps; j++) {
         const t = (16 * j) / steps
         const idx = g.vertex([i, t, -1], side, seed, 0)
@@ -320,22 +370,22 @@ export function fiberMesh(quality = 1, beard = true) {
       }
     }
   }
-  // A close-cropped foundation closes the spaces between follicles.
-  for (let row = 0; row < 12; row++)
-    for (let j = 0; j < 32; j++) {
-      const i = row * 32 + j,
-        next = row * 32 + ((j + 1) % 32)
-      const a = g.vertex([i, -1, 0], [0, 0, 0], 0, 0)
-      g.vertex([next, -1, 0], [0, 0, 0], 0, 0)
-      if (row) {
-        g.vertex([next - 32, -1, 0], [0, 0, 0], 0, 0)
-        g.vertex([i - 32, -1, 0], [0, 0, 0], 0, 0)
-        g.quad(a, a + 1, a + 2, a + 3)
-      } else {
-        g.vertex([0, -1, 0], [0, 0, 0], 0, 0)
-        g.index.push(a, a + 1, a + 2)
+  // Delicate hairs around the edge of the scalp follow the live guide.
+  // They use their own seed stream so switching detail never changes the cut.
+  const edgeRng = random(472)
+  for (let i = 352; i < 384; i++) {
+    for (let k = 0; k < [1, 6, 13][quality]; k++) {
+      const seed = edgeRng(),
+        jitter = edgeRng() * 2 - 1
+      const side = [jitter, edgeRng(), 0.028 + 0.047 * edgeRng()]
+      const n = quality ? 10 : 6
+      for (let j = 0; j <= n; j++) {
+        const a = g.vertex([i, (16 * j) / n, -1], side, seed, 1)
+        g.vertex([i, (16 * j) / n, 1], side, seed, 1)
+        if (j) g.quad(a - 2, a - 1, a + 1, a)
       }
     }
+  }
   const result = g.finish()
   result.radius = 0.74
   return result
@@ -343,19 +393,7 @@ export function fiberMesh(quality = 1, beard = true) {
 
 export function cape(color = 0x241a24, trim = 0xc69c67) {
   const g = new Mesh()
-  const rings = [
-    [0.29, -0.87, 0.27, 0.077],
-    [0.283, -0.62, 0.254, 0.053],
-    [0.267, -0.42, 0.197, 0.007],
-    [0.252, -0.27, 0.142, -0.015],
-    [0.223, -0.209, 0.115, -0.021],
-    [0.19, -0.176, 0.098, -0.023],
-    [0.126, -0.156, 0.082, -0.026],
-    [0.069, -0.142, 0.067, -0.021],
-    [0.052, -0.13, 0.055, -0.017],
-    [0.047, -0.123, 0.048, -0.017],
-    [0.021, -0.138, 0.02, -0.019],
-  ]
+  const rings = capeRings
   const N = 84
   for (let j = 0; j < rings.length; j++) {
     const [rx, y, rz, center] = rings[j]

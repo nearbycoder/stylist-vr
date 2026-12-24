@@ -28,16 +28,17 @@ export class StylistInput {
     this.points = new Map()
     this.pressed = false
     this.didWork = false
-    this.lastHit = 0
+    this.contactTime = null
     this.lastPulse = 0
     this.action = null
     this.connect()
   }
-  hit(held = false, dt = 0.016) {
+  hit(held = false, now = performance.now()) {
     const { e, game } = this
     e.controls[18] = +held
     e.step(0)
-    if (held && e.feedback[4]) this.use(dt)
+    if (held && e.feedback[4]) this.use(now)
+    else if (!e.feedback[4]) this.contactTime = null
     return e.feedback[4] === 1
   }
   at(x, y) {
@@ -49,29 +50,36 @@ export class StylistInput {
     this.game.studio.begin()
     this.pressed = true
     this.didWork = false
-    this.lastHit = 0
+    this.contactTime = null
     this.rejected = false
   }
-  use(dt) {
+  use(now = performance.now()) {
     if (this.rejected) return
     const b = this.e.feedback
     const { game } = this
     const settings = game.settings
     if (!this.pressed) this.start()
-    const now = performance.now()
     const id = b[35] ? 20 : settings.tool
     const dx = b[9],
       dy = b[10],
       dz = b[11]
-    if (this.lastHit && now - this.lastHit < 14 && Math.hypot(dx, dy, dz) < 0.001) return
+    const first = this.contactTime === null
+    const dt = first ? 0 : clamp((now - this.contactTime) * 0.001, 0, 0.1)
+    this.contactTime = now
+    const travel = Math.hypot(dx, dy, dz)
     const point = Array.from(b.subarray(6, 9))
     let force = 1
-    if (gradual.has(id))
-      force = clamp(
-        Math.min(0.1, dt) * (id === 8 || id === 9 ? 3.8 : 5.7) + (!this.didWork ? 0.17 : 0),
-        0.038,
-        0.72,
-      )
+    if (gradual.has(id)) {
+      // A short initial dose gives taps immediate feedback. A heater or
+      // liquid then runs on contact time alone, including during a sweep.
+      force = first ? 0.17 : dt * (id === 8 || id === 9 ? 3.8 : 5.7)
+      if (!force) return
+    } else if (id === 4 || id === 5) {
+      // Bristles work through knots with distance. A stationary brush
+      // shouldn't repeatedly detangle the same patch or vibrate forever.
+      force = first ? 0.18 : clamp(travel * 9.5)
+      if (!force) return
+    } else if (!first && travel < 0.00001 && id !== 20) return
     const options = { ...settings, tool: id, point, drag: [dx, dy, dz], force }
     if (id === 8) options.length = clamp(settings.length + b[20], 0.24, 1)
     const n = game.studio.apply(options)
@@ -82,20 +90,33 @@ export class StylistInput {
     }
     if (n) {
       this.didWork = true
-      this.lastHit = now
       this.effect(Array.from(b.subarray(21, 24)), b[13], n, id)
     }
   }
   effect(position, hand, n, id = this.game.settings.tool) {
     const { game, e } = this
     const tool = tools[id]
-    game.sound.play(tool.sound, position, 0.61 + Math.min(0.22, n / 115))
+    const wet = e.feedback[42],
+      knots = e.feedback[43],
+      density = e.feedback[44] || 1
+    const shearing = id <= 3 || id === 21
+    const bristles = id === 4 || id === 5 || id === 20
+    const weight = clamp(0.25 + density * 0.25 + n / 120)
+    const resistance = bristles
+      ? clamp(0.16 + knots * 0.65 + 0.12 * wet + 0.11 * weight)
+      : shearing
+        ? 0.28 + weight * 0.51
+        : once.has(id)
+          ? 0.53
+          : 0.14 + weight * 0.18
+    game.sound.play(tool.sound, position, 0.43 + 0.37 * resistance + 0.13 * weight)
     const now = performance.now()
-    if (now - this.lastPulse > 75) {
-      const weight = once.has(id) ? 0.65 : gradual.has(id) ? 0.28 : 0.36
-      if (e.xrInput) e.xrInput.pulse(hand, weight * game.studio.prefs.haptics, once.has(id) ? 30 : 17)
-      else if (navigator.vibrate && game.studio.prefs.haptics && navigator.userActivation?.isActive)
-        navigator.vibrate(once.has(id) ? 15 : 7)
+    const power = game.studio.prefs.haptics
+    if (power > 0 && now - this.lastPulse > (bristles ? 56 : 75)) {
+      const duration = shearing ? 27 : bristles ? Math.round(8 + resistance * 21) : 17
+      if (e.xrInput) e.xrInput.pulse(hand, resistance * power, duration)
+      else if (navigator.vibrate && navigator.userActivation?.isActive)
+        navigator.vibrate(Math.max(1, Math.round(duration * 0.58 * power)))
       this.lastPulse = now
     }
   }
@@ -114,9 +135,10 @@ export class StylistInput {
     this.action = null
     this.points.clear()
   }
-  update(dt) {
+  update() {
     const { game, e } = this,
       b = e.feedback
+    if (!b[4]) this.contactTime = null
     if (game.xr) {
       if (b[17] === 1) game.cycle(1)
       if (b[17] === 2) game.togglePanel()
@@ -127,10 +149,10 @@ export class StylistInput {
       if (this.pressed && this.second !== !!b[37]) this.end()
       this.second = !!b[37]
       if (b[12] && b[4]) {
-        this.use(dt)
+        this.use(1000 * e.time)
       } else if (!b[12]) this.end()
     } else {
-      if (this.pressed && b[4] && repeatable.has(game.settings.tool)) this.use(dt)
+      if (this.pressed && b[4] && repeatable.has(game.settings.tool)) this.use()
       const cursor = this.action === 'orbit' ? 'grabbing' : b[4] ? 'none' : 'grab'
       if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor
     }
@@ -199,9 +221,13 @@ export class StylistInput {
       } else if (this.action === 'style' && this.pressed) {
         const detail = game.settings.tool === 3
         const count = clamp(Math.ceil(Math.hypot(dx, dy) / (detail ? 3 : 14)), 1, detail ? 30 : 9)
+        // Subdivide the time between real events as well as the path.
+        // A coalesced pointer event gets exactly one event's contact time.
+        const now = performance.now()
+        const prior = Math.max(this.contactTime ?? now, now - 100)
         for (let i = 1; i <= count; i++) {
           this.at(last.x + (dx * i) / count, last.y + (dy * i) / count)
-          this.hit(true, 0.01 / count)
+          this.hit(true, prior + ((now - prior) * i) / count)
         }
       }
     })

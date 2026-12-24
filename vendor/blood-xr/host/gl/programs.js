@@ -70,6 +70,11 @@ export class Programs {
         gl.useProgram(program);
         gl.uniform1i(noise, 1);
       }
+      const detail = gl.getUniformLocation(program, 'u_detail');
+      if (detail) {
+        gl.useProgram(program);
+        gl.uniform1i(detail, 2);
+      }
       entry.ready = program;
     } else if (!gl.isContextLost()) {
       const log = [vertex, fragment].map((s) => gl.getShaderInfoLog(s)).concat(gl.getProgramInfoLog(program));

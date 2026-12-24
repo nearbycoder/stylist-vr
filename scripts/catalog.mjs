@@ -1,4 +1,5 @@
 // Compile the numeric rules into Blood. Text and icons remain host assets.
+import { capeRings } from '../content/cape.js'
 import { clients, recipes, tools, colors, modes, groups } from '../content/catalog.js'
 import { writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -105,4 +106,27 @@ table('tool_info', tools, '(u32, i32)', (t) => {
   return '(' + t.tier + ', ' + t.product + ')'
 })
 for (const m of modes) assert(recipes.some((r) => r.modes.includes(m.id)))
+// Generate the piecewise linear surface once. The inner solver can then
+// use scalar multiplies and adds, with no search or allocation per particle.
+const shoulder = capeRings.slice(0, -1).reverse()
+out +=
+  '/// X and Z radii, Z centre for the cape at depth below the head.\n@inline\nfn cape_at(depth: f32) -> math.Vec3 {\n'
+const section = ([x, , z, offset]) => 'v(' + [x, z, offset].map(f).join(',') + ')'
+out += '    if depth <= ' + f(-shoulder[0][1]) + ' { return ' + section(shoulder[0]) + ' }\n'
+for (let i = 1; i < shoulder.length; i++) {
+  const a = shoulder[i - 1],
+    b = shoulder[i]
+  const slope = a.map((v, k) => (b[k] - v) / (a[1] - b[1]))
+  out +=
+    '    if depth <= ' +
+    f(-b[1]) +
+    ' { return ' +
+    section(a) +
+    '.add(' +
+    section(slope) +
+    '.scale(depth - ' +
+    f(-a[1]) +
+    ')) }\n'
+}
+out += '    ' + section(shoulder.at(-1)) + '\n}\n'
 writeFileSync('game/catalog.blood', out.trimEnd() + '\n')

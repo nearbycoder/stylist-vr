@@ -26,13 +26,23 @@ The dynamic step applies a damped Verlet update with gravity, rotation inertia a
 
 [tools.blood](../game/tools.blood) defines physical changes, product interaction, heat, damage and pigment blending. [design.blood](../game/design.blood) adds narrow etched lines to cropped hair using a 256 × 144 scalp map with two bits per sample. This permits a razor mark smaller than the guide spacing. The state is independent of tessellation quality.
 
+At the shampoo station, [basin.blood](../game/basin.blood) resamples a path around the ear, over the neck rest and into a loose coil in the bowl. Its samples follow arc length. Only long loose hair takes that path. The regular solver reuses the same rest buffer when the basin goes away. [The cape ring table](../content/cape.js) drives both the rendered surface and the collision envelope. Cropped locks project the growth direction onto a tangent at every rest substep.
+
+The input host divides elapsed time across interpolated contacts. A tap starts a small dose, then liquids and heaters work in seconds. Bristles use the distance of a stroke. Contact data from the selected guide includes wetness, knots, density and color. This drives haptic resistance and cue level. [effects.blood](../game/effects.blood) samples removed ends before their original color is lost. A bounded set of up to 48 instanced fragments supplies airborne cuts, splashes, lather and heat effects. Trimmings land against the cape. Motion reduction hides transient effects.
+
 This is a real-time guide model. Strands within a guide share a centerline and material history. The body collisions are analytic approximations, with no quadratic hair-to-hair collision pass. The dye and temperature rules are game mechanics. They are unsuitable for predicting salon chemistry or real treatment times.
 
 ## Rendering and Blood XR extensions
 
 The upstream snapshot is identified in [THIRD_PARTY.md](../THIRD_PARTY.md). The Blood packages retain their original APIs. The host adds reserved buffers in [core.js](../vendor/blood-xr/host/core.js), a float field in [textures.js](../vendor/blood-xr/host/gl/textures.js) and material branches in [shaders.js](../vendor/blood-xr/host/gl/shaders.js). [salon.js](../vendor/blood-xr/host/gl/salon.js) supplies the material programs for the studio, facial expression and spline ribbons.
 
-The simulation writes 174,720 bytes per field update. Each ribbon expands near a cubic spline through the guides with varying width, strand direction, color, shine and flyaways. Light, Balanced and High use increasing geometry detail. The simulation and persistent cut lengths stay shared. Blood XR can adapt the viewport and fixed foveation when the session exposes them. The optional timer queries in a desktop profile are disabled on multiview paths.
+[lighting.blood](../game/lighting.blood) projects the guides into a 64 × 48 depth field. It fits in the W channel of nodes 10 through 15 in rows 0 through 511. The face shader performs filtered comparisons for soft shadows. The brow, lids, smile and eye direction share [one animation state](../game/expression.blood) in the direct and reflected instances. The cropped hair and guard stencil shade the actual head surface, following its contours and skin color. Material sample 20 stores lather, knots and the gathered state, signed foil or conditioner coverage, and the curl and cut finish.
+
+The simulation writes 174,720 bytes per field update. After 1.75 seconds without a disturbance the dynamic solver can sleep. Product heat and appointment time still advance. Feedback word 38 identifies the last exported field. A caller retaining the output buffer echoes this word into control 42. A new field revision, different backing view or context restoration invalidates the upload cache. Callers with temporary buffers leave that control at zero.
+
+Only the face adds a normalized four-word detail attribute, containing chart coordinates, coverage and tone. The other meshes keep the upstream vertex layout. The optional attribute buffer and the complexion atlas survive GL context restoration.
+
+Each ribbon expands near a cubic spline through the guides with varying width, strand direction, color, shine and flyaways. Light, Balanced and High use increasing geometry detail. The simulation and persistent cut lengths stay shared. Blood XR can adapt the viewport and fixed foveation when the session exposes them. The optional timer queries in a desktop profile are disabled on multiview paths.
 
 ## Content, scoring and storage
 

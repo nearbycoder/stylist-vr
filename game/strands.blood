@@ -1,8 +1,8 @@
 namespace velour
 
-/// The GPU sees each lock as 17 positions (with the cut length at the root and radius
-/// on the other points) followed by four
-/// material samples. Neither stereo nor the mirror repeats the simulation.
+/// Each row carries 17 positions and four material samples. W on the
+/// first two texels holds cut length and radius. The other W components
+/// carry the etched scalp and projected hair depth.
 pub const ROW: u64 = 21
 pub const STRAND_WORDS: u64 = COUNT * ROW * 4
 
@@ -35,15 +35,19 @@ pub fn Hair.strands(h: Hair, mut data: [f32]) {
         put3(mut data,base + 76,s.ends)
         data[base + 79] = l.gloss
         data[base + 80] = s.foam
-        data[base + 81] = s.knots
-        data[base + 82] = if s.foil { 1.0 } else { 0.0 }
+        data[base + 81] = s.knots + (if s.clipped || s.braid > 0 { 2.0f32 } else { 0.0 })
+        // Positive is a reflective foil. Negative is the rinse-out
+        // conditioning layer underneath, shown when a foil comes off.
+        data[base + 82] = if s.foil { 1.0 } else { -s.mask }
         // Encode finish with the curl sample. Curl is always in [0,1].
         data[base + 83] = s.curl + s.trim.to_f32() * 2.0
     }
+    h.cast(mut data)
 }
 
 @derive(Copy)
 struct Pick {
+    guide: u64 = 0
     distance: f32 = 1000.0
     zone: i32 = -1
     point: math.Vec3 = math.Vec3.ZERO
@@ -75,7 +79,8 @@ fn Hair.hit(h: Hair, from: math.Vec3, ray: math.Vec3, tolerance: f32, zone: i32)
     best.distance = limit
     let width = tolerance * tolerance
     let rank: f32 = 1000.0
-    for l in h.locks {
+    for index in 0..h.locks.len() {
+        let l = h.locks[index]
         if h.grip.latched && l.held_node == 0 { continue }
         if l.style.length <= 0.0 || (zone >= 0 && l.zone.to_i32() != zone) { continue }
         let step = l.style.length / STEPS.to_f32()
@@ -103,6 +108,7 @@ fn Hair.hit(h: Hair, from: math.Vec3, ray: math.Vec3, tolerance: f32, zone: i32)
             let cost = d + r * 38.0
             if cost < rank {
                 rank = cost
+                best.guide = index
                 best.distance = d
                 best.point = l.pos[j].lerp(l.pos[j + 1],u)
                 best.zone = l.zone.to_i32()

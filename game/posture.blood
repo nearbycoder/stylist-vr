@@ -43,7 +43,7 @@ fn Posture.local(p: Posture, x: math.Vec3) -> math.Vec3 {
 @inline
 fn Lock.drape(l: Lock, p: Posture, j: u64, start: math.Vec3) -> math.Vec3 {
     let point = l.rest[j]
-    if p.sine == 0.0 || l.style.clipped || l.style.braid == 3 || l.zone == 6 { return point }
+    if p.sine == 0.0 || l.bath < 1.1 || l.style.clipped || l.style.braid == 3 || l.zone == 6 { return point }
     let arc = l.style.length * j.to_f32() / STEPS.to_f32()
     let a = sat((arc - 0.034) * 13.0) * sat((0.049 - point.y) * 8.7)
     let w = a * a * (3.0 - 2.0 * a)

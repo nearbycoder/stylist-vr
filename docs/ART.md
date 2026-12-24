@@ -4,7 +4,7 @@
 
 The landing page opens with three campaign illustrations. Its interactive style viewer, tools, four spaces, before-and-after gallery and two films use the game. The opening art illustrates the visual direction. For an exact sample of the renderer, use [The Studio](https://nearbycoder.github.io/stylist-vr/#studio) or [play a booking](https://nearbycoder.github.io/stylist-vr/play.html).
 
-The meshes for chairs, mirrors, walls, fixtures, waiting area, shampoo basin, capes, bottles, tools, jewelry and eyes are built from the original modeling code under [src/art](../src/art). The head mesh and morph input data are CC0. See [credits](../THIRD_PARTY.md) for their provenance. Hair is generated at runtime. The palette pairs deep plum and black lacquer with warm metal, halo lighting and a range of fabric, floor and wall materials.
+The meshes for chairs, mirrors, walls, fixtures, waiting area, shampoo basin, capes, bottles, tools, jewelry and eyes are built from the original modeling code under [src/art](../src/art). The head mesh and morph input data are CC0. See [credits](../THIRD_PARTY.md) for their provenance. Hair is generated at runtime. The face atlas adds detail inside the facial region and fades into the unpainted scalp. Brow hairs and lashes follow expression weights. The mouth, lids, gaze and expression respond to interaction. Salon lighting presets affect both the space and client. The palette pairs deep plum and black lacquer with warm metal, halo lighting and a range of fabric, floor and wall materials.
 
 ## Recreate the gallery and films
 

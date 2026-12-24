@@ -93,12 +93,49 @@ try {
           }
         }
         const error = gl.getError()
+        const draws = e.x.out[0],
+          instances = e.x.out[1],
+          triangles = e.x.out[10]
+        // Nothing touches the client. The world, expression and visit
+        // keep ticking, but settled geometry should be reused.
+        e.controls[17] = e.controls[18] = e.controls[19] = 0
+        for (let i = 0; i < 260; i++) e.step(1 / 90)
+        const idleRevision = e.feedback[38]
+        const rest = performance.now()
+        for (let i = 0; i < 1200; i++) e.step(1 / 90)
+        const idleMs = (performance.now() - rest) / 1200
+        const fieldReused = e.feedback[38] === idleRevision
+        // Include picking, the wash pose, local doses and the wet solver.
+        e.controls[0] = -0.4
+        e.controls[38] = 1
+        e.controls[2] = -0.32
+        e.controls.set([13, -1, 0.045, 1, 1, 1, 0.055, 0.15, -1.1, 0, 1.26, 0.52, 1], 14)
+        let hits = 0
+        const wash = []
+        for (let i = -120; i < 360; i++) {
+          const tool = Math.floor((i + 120) / 18) % 2 ? 13 : 15
+          e.controls[14] = tool
+          e.controls[20] = 0.018 + 0.062 * Math.sin(i * 0.059)
+          const then = performance.now()
+          e.step(1 / 90)
+          const b = e.feedback
+          if (b[4]) {
+            e.stroke({ tool, serial: 128 + i, force: 0.063, radius: 0.045, point: b.subarray(6, 9) })
+            if (i >= 0) hits++
+          }
+          if (i >= 0) wash.push(performance.now() - then)
+        }
         return {
           quality,
           mirror,
-          draws: e.x.out[0],
-          instances: e.x.out[1],
-          triangles: e.x.out[10],
+          draws,
+          instances,
+          triangles,
+          idleMs: +idleMs.toFixed(4),
+          fieldReused,
+          washHits: hits,
+          washMedian: quant(wash, 0.5),
+          wash95: quant(wash, 0.95),
           cpuMean: +cpu.toFixed(3),
           cpu95: quant(work, 0.95),
           gpuSamples: gpu.length,
@@ -115,6 +152,8 @@ try {
     )
     assert.equal(row.error, 0, JSON.stringify(row))
     assert.equal(row.growth, 0)
+    assert.ok(row.fieldReused)
+    assert.equal(row.washHits, 360, JSON.stringify(row))
     console.log(row)
     summary.push(row)
   }

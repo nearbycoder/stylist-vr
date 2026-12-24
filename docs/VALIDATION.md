@@ -7,6 +7,8 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | Command | Evidence |
 | --- | --- |
 | `npm run verify` | Compiler typecheck, fresh WebAssembly build, simulation and Node tests, site build and one Chrome appointment |
+| `npm run test:layout` | Check nine in-game dialogs at six viewport sizes with standard and large text. Included in `verify` |
+| `npm run test:graphics` | Interrupt and restore WebGL, compare the image and saved cut, exercise the razor and relight the client. Included in `verify` |
 | `npm run test:engine` | Upstream ABI, geometry, input, interaction, world, session and host tests |
 | `npm run test:ui` | Desktop and touch strokes, undo, guidance, perfect first payout, save and reload, portfolio, upgrade, interior, color, beard, mode and settings |
 | `npm run test:restore` | Download and import a backup with editable portfolio, recover a damaged local save |
@@ -17,18 +19,24 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 
 The booking sweep runs each of the initial 28 recipes with seven seeds. The tests also check that an unrelated zone is protected, a partial stroke cannot masquerade as the requested entire style, wet services work, styling survives a mode change, a timer cannot be rewound and a duplicate receipt cannot pay twice. [The suites](../tests) run against the same module used by the browser. Test-only browser control is injected by the harness.
 
+The input suite varies display rates from 30 to 144 Hz and pointer samples up to 500 Hz. A 400 ms dry curl passes through the real browser module at 30, 90 and 120 steps per second. Tests cover the plate temperature, detangling travel and haptic commands. Chrome hardware and SwiftShader both restored the test scene without a changed pixel after an induced GL context loss. These cover software behavior. Haptic feel requires a controller.
+
+The geometry tests reconstruct shoulder clearance from the rendered rings and check coverage in the backwash basin, release, a short occipital cut, signed treatment layers, projected shadows and a settled chair. The profile uses active hair for its timing.
+
 Use `SOFTWARE_GL=1 npm run test:smoke` to check a release on a GPU-less Linux machine. The app requires WebGL 2. Set `SITE_URL=https://nearbycoder.github.io/stylist-vr/` to run the smoke or site test against the deployed site. Use a trailing slash. The default tests use an ephemeral local HTTP listener and temporary browser storage.
 
-## Initial desktop baseline
+## Desktop workload measurements
 
-The following measurements were taken on December 24, 2026 with Chrome 154, ANGLE using Mesa Radeon 780M graphics, at 1280 × 800, one view. Each row uses a rotating client during a brush gesture. There are 180 warmup steps, 900 simulation timing steps and 75 measured renders. The simulated timestep is 1/90 s. The wall measurement includes a forced pixel readback and synchronization. Times are milliseconds. The GPU query excludes presentation and the compositor.
+Measured on December 24, 2026 with Chrome 154, ANGLE and Mesa Radeon 780M graphics using one 1280 × 800 view. The brush follows a rotating client for 180 warmup steps, 900 simulation timing steps and 75 measured renders. The simulated timestep is 1/90 s. Readback includes a forced pixel read and synchronization. GPU queries exclude presentation and the compositor.
 
-| Detail | Mirror | Triangles | CPU mean | GPU median | GPU p95 | Readback p95 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Light | On | 142,564 | 0.323 | 1.840 | 2.126 | 3.4 |
-| Balanced | On | 339,428 | 0.402 | 2.205 | 2.966 | 4.3 |
-| Balanced | Off | 195,420 | 0.404 | 2.036 | 2.415 | 3.8 |
-| High | On | 526,692 | 0.485 | 2.793 | 3.673 | 5.2 |
+The idle column times 1,200 simulation steps with no contact. The test requires a stable field revision. The basin column includes aiming and applying shampoo and rinse in alternating local passes. The follow-up test requires 360 hits in 360 samples over the same path. All times are milliseconds.
+
+| Detail | Mirror | Triangles | Brush CPU mean | GPU median | GPU p95 | Readback p95 | Idle CPU mean | Basin CPU p95 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Light | On | 144,228 | 0.325 | 1.878 | 2.413 | 3.6 | 0.0041 | 0.4 |
+| Balanced | On | 259,668 | 0.428 | 2.341 | 3.313 | 4.5 | 0.0038 | 0.6 |
+| Balanced | Off | 185,684 | 0.423 | 2.147 | 2.847 | 4.0 | 0.0037 | 0.6 |
+| High | On | 410,452 | 0.531 | 2.636 | 3.992 | 5.5 | 0.0038 | 0.8 |
 
 The measured world's WebAssembly memory stayed at 3,968 KiB with zero growth and no reported GL errors. This excludes the separate capture world, browser, GPU, scene meshes, audio, DOM and saved photos. The benchmark isolates a styling workload. It does not measure a full session, cold start, or headset frame rate. On systems without timer queries the GPU results are null. Use `SAMPLES=300 npm run test:profile` to increase the sample count.
 

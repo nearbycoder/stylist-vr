@@ -65,6 +65,9 @@ pub struct Lock {
     pub gloss: f32
     pub part: f32
     pub allowance: f32 = 0.0
+    bath: f32 = 2.0
+    comb_x: f32 = 0.0
+    comb_y: f32 = 0.0
     pub style: Style
     pub pos: [math.Vec3; 17] = [math.Vec3.ZERO; 17]
     pub old: [math.Vec3; 17] = [math.Vec3.ZERO; 17]
@@ -77,8 +80,15 @@ pub struct Lock {
 }
 
 pub struct Hair {
+    tufts: Cuttings = Cuttings {}
+    gathered: bool = false
+    pending_comb: bool = false
     pub posture: Posture = Posture {}
     grip: Grip = Grip {}
+    quiet: f32 = 0.0
+    reduced: bool = false
+    dirty: bool = true
+    revision: u32 = 0
     pub locks: Vec<Lock>
     pub pattern: Vec<u32>
     pub etched: bool = false
@@ -112,7 +122,13 @@ fn follicle(i: u64, seed: u32) -> (math.Vec3, math.Vec3, u32) {
     // keep a natural irregular outline without a staircase at the hairline.
     let a = if col == 0 { 0.021f32 + noise * 0.014 }
         else if col == 31 { std.f32.TAU - 0.021 + noise * 0.014 }
-        else { (col.to_f32() - 0.15 + (row % 2).to_f32() * 0.3 + noise * 0.26) * std.f32.TAU / 31.0 }
+        else if col == 15 { std.f32.PI - 0.022 + noise * 0.014 }
+        else if col == 16 { std.f32.PI + 0.022 + noise * 0.014 }
+        else {
+            let rear = sat((7.0 - (col.to_f32() - 15.5).abs()) * 0.15)
+            let step = if col < 16 { 0.36f32 } else { -0.36 }
+            (col.to_f32() - 0.15 + (row % 2).to_f32() * 0.3 + noise * 0.26 + rear * step) * std.f32.TAU / 31.0
+        }
     let front = std.f32.cos(a)
     let side = std.f32.sin(a)
     let extent: f32 = 1.59 - 0.51 * sat(front * 1.25) + 0.61 * sat(-front * 1.5)
@@ -130,7 +146,10 @@ fn follicle(i: u64, seed: u32) -> (math.Vec3, math.Vec3, u32) {
 }
 
 pub fn Hair.reset(mut h: Hair, seed: u32, length: f32, curl: f32, color: math.Vec3, beard: f32, flaws: f32) {
+    h.wake()
     h.grip = Grip {}
+    h.tufts.total = 0
+    h.pending_comb = false
     h.locks.clear()
     h.pattern.clear()
     for _ in 0..DETAIL_WORDS { h.pattern.push(0) }
@@ -198,13 +217,18 @@ pub fn Lock.perimeter(l: Lock, cut: f32) -> f32 {
 @inline
 fn outside(p: math.Vec3, extra: f32) -> math.Vec3 {
     if p.y < -0.112 {
-        let r = 0.054 + 0.165 * sat((-p.y - 0.139) * 12.0)
-        let f = v(p.x, 0.0, (p.z + 0.017) * 1.54)
-        if f.length_sq() < r * r {
-            let off = f.normalize_or_zero().scale(r)
-            return v(off.x,p.y,off.z * 0.64935 - 0.017)
-        }
-        return p
+        let shell = cape_at(-p.y)
+        let fold = 0.003 + 0.009 * sat((-p.y - 0.139) * 14.0)
+        let rx = shell.x + fold
+        let rz = shell.y + fold
+        let z = p.z - shell.z
+        let u = p.x / rx
+        let w = z / rz
+        let d = u * u + w * w
+        if d >= 1.0 { return p }
+        if d < 0.000001 { return v(p.x,p.y,shell.z - rz) }
+        let r = 1.0 / std.f32.sqrt(d)
+        return v(p.x * r,p.y,shell.z + z * r)
     }
     let local = v(p.x, p.y - 0.001, p.z + 0.009)
     let s = local.mul(v(11.45,8.55,9.8))
@@ -217,19 +241,37 @@ fn outside(p: math.Vec3, extra: f32) -> math.Vec3 {
 /// Cache the rest curve on edits. The solver never evaluates a curl trigonometry
 /// function in the hot path. Each step uses its natural arc length.
 pub fn Lock.shape(mut l: Lock, i: u64, snap: bool) {
+    l.bath = 2.0
+    l.comb_x = 0.0
+    l.comb_y = 0.0
     let s = l.style
     let facial = l.zone == 6
     let side: f32 = if facial { if l.root.x < 0.0 { -1.0 } else { 1.0 } } else if i % 32 >= 16 { -1.0 } else { 1.0 }
     let ds = s.length / STEPS.to_f32()
     let curl = s.curl * (1.0 - 0.56 * s.wet)
     let phase = l.phase
+    // Part the front into curtains, then gradually merge the two fans
+    // across the crown. The occipital hair falls down the back as one sheet.
+    let behind = sat((0.16 - l.normal.z) * 2.8)
     let flow = if facial { l.normal } else {
-        v(side * (0.87 + l.normal.x.abs()) + s.sweep * 0.82 - l.part, 0.0, l.normal.z * 1.12 - 0.21).normalize_or_zero()
+        let parted = v(side * (0.87 + l.normal.x.abs()) + s.sweep * 0.82 - l.part, 0.0, l.normal.z * 1.12 - 0.21).normalize_or_zero()
+        let back = v(l.normal.x * 1.26 + s.sweep * 0.53,0.0,-0.67 + l.normal.z).normalize_or_zero()
+        parted.lerp(back,behind).normalize_or_zero()
     }
     let along = v(flow.z, 0.0, -flow.x)
     let crown = sat((l.root.y - 0.002) * 10.0)
     let volume = (0.004 + 0.007 * crown + 0.026 * s.lift + curl * curl * 0.032) * (1.0 - s.wet * 0.61)
-    let sway = l.normal.z * 1.3 + phase * 0.24
+    let coarse = sat((curl - 0.45) * 2.2)
+    let drape = 1.0 - 0.74 * s.wet
+    let curl_seed = std.f32.sin(phase * 2.38)
+    let grow = 0.75 * curl_seed + 0.48 * phase
+    let frequency = (24.0 + 29.0 * curl + 72.0 * curl * curl * curl) * (1.0 + 0.078 * std.f32.sin(phase * 1.73))
+    let origin = if facial { 0.0f32 } else { l.allowance }
+    let root_wave = 0.5 + 0.5 * std.f32.sin(phase * 1.7)
+    let lock_angle = (l.normal.x * side - 0.38) * 0.78 + l.normal.z * 0.73
+    let swing = 3.59 + 1.59 * lock_angle + (if side * l.part < 0.0 { 0.0 } else { 0.97 })
+    let sector = std.f32.sin(phase * 1.345) * 0.8 + std.f32.cos(phase * 4.19) * 0.36
+    let smooth = 1.0 - 0.13 * coarse
     let close = if s.trim == 2 { 0.0f32 } else { sat((0.193 - s.length) * 16.0) }
     let top_lock = sat((l.root.y - 0.019) * 21.0) * sat((l.normal.z + 0.44) * 2.2)
     let ridge = if l.part > 0.0 { -1.0f32 } else { 1.0 }
@@ -246,38 +288,59 @@ pub fn Lock.shape(mut l: Lock, i: u64, snap: bool) {
         for k in 0..4u64 {
             let t = (j.to_f32() - 0.75 + 0.25 * k.to_f32()) / STEPS.to_f32()
             let arc = t * s.length
-            let bend = sat(arc * 11.0) * sat((0.104 - p.y) * 9.6)
-            let angle = sway + arc * (20.0 + curl * curl * 74.0) + 0.3 * std.f32.sin(phase * 2.0)
-            let wave = std.f32.sin(angle) * (curl * 1.39 + 0.033) * bend
-            let twist = std.f32.cos(angle) * curl * curl * 1.5 * bend
+            let bend = sat(arc * (13.0 + 19.0 * coarse)) * sat((0.124 - p.y) * 12.0 + coarse * 0.62)
+            // Lateral motion is strongest in a wave. A tighter texture winds
+            // around both axes. Align neighboring locks by distance from
+            // the perimeter, then let the clumps diverge towards the ends.
+            let path = arc - origin * (0.84 - coarse * 0.51)
+            let angle = path * frequency + swing + sector + coarse * grow + 0.97 * curl_seed * t
+            let wave = std.f32.sin(angle) * (curl * 1.42 + 0.029) * bend * smooth * (0.78 + 0.47 * root_wave)
+            let twist = std.f32.cos(angle) * (0.25 + curl * 1.43) * curl * bend
             let radial = v(p.x,0.0,p.z + 0.009)
             let distance = radial.length()
             let n = radial.normalize_or_zero()
-            let width = 0.089 + volume + 0.009 * l.normal.z.abs() + 0.006 * std.f32.sin(phase * 1.75)
+            let width = 0.091 + volume + 0.009 * l.normal.z.abs() + 0.008 * std.f32.sin(phase * 1.75)
             let top = sat((p.y + 0.008) * 10.5)
             let cap = sat((width - distance) * 30.0)
             let face = sat((p.z - 0.027) * 23.0)
-            let lift = sat(1.0 - arc * 22.0)
-            let down = -1.0 + lift * (0.54 + 0.74 * crown + s.lift)
+            let lift = sat(1.0 - arc * (20.4 - root_wave * 2.8))
+            let down = -1.0 + lift * drape * (0.56 + 0.95 * crown + 0.33 * root_wave + 0.24 * curl + s.lift)
             let dir = v(s.sweep * 0.41 * bend,down,0.0)
                 .add(flow.scale(top * (0.19 + cap * 1.48)))
                 .add(v(side,0.0,-0.13).scale(face * sat((0.076 - p.x.abs()) * 40.0) * 1.37))
-                .add(n.scale(wave - std.f32.clamp((distance - width) * 13.0,-0.22,0.72)))
-                .add(along.scale(twist))
+                .add(n.scale(wave - std.f32.clamp((distance - width) * 12.0,-0.30,0.72)))
+                .add(along.scale(twist * side))
             if p.y < -0.074 {
                 // A section falls either over the chest or down the back.
                 let toward: f32 = if l.normal.z > 0.27 + l.part * side * 0.55 { 1.0 } else { -1.0 }
-                let ch = sat((-p.y - 0.074) * 11.1)
-                dir.z += ch * std.f32.clamp((toward * 0.172 - 0.015 - p.z) * 15.0,-1.44,1.44)
-                dir.x += ch * (side * (0.072 + 0.127 * l.normal.x.abs()) - p.x) * 5.9
+                let start = if s.trim == 2 { 0.119f32 } else { 0.06 + 0.011 * root_wave }
+                let ch = sat((-p.y - start) * 12.3)
+                let body = cape_at(-p.y)
+                let reach = std.f32.max(0.164,body.y + 0.012) + 0.01 * curl + 0.012 * curl_seed
+                let front = side * (0.068 + 0.078 * l.normal.x.abs())
+                let spread = if toward > 0.0 { front } else {
+                    0.148 * l.normal.x + 0.012 * std.f32.sin(2.7 * phase)
+                }
+                let fan = v((spread - p.x) * 8.4 + wave * (if toward > 0.0 { side } else { 0.68 }),-1.0,
+                    std.f32.clamp((toward * reach + body.z - p.z) * 15.3,-1.58,1.58) + twist * toward * (1.0 - 0.57 * ch))
+                dir = dir.lerp(fan,ch * 0.94)
             }
             if close > 0.0 && !facial {
                 // Short hair follows the surface of the head and can lift at
                 // the crown. Gravity wins over this bend as it grows out.
-                let high = top_lock * sat(1.48 - t)
+                let high = top_lock * sat(1.48 - t) * sat((p.z + 0.074) * 17.5) * sat((p.y + 0.007) * 17.0)
                 let quiff = v(ridge * 0.76 + s.sweep,1.13 - t * 2.05 + s.lift,-0.77 + 0.22 * std.f32.sin(phase))
                 let grain = v(side * 0.095,-0.85,-0.52).lerp(quiff,high)
                     .add(l.normal.scale(0.45 * lift + wave * 0.86 + s.lift * 0.41)).add(along.scale(twist))
+                // Follow the normal of the *current* ellipsoid, not the
+                // root. Project the growth direction onto its tangent plane,
+                // allowing extra body at the top and tapering at the neck.
+                let ell = v(p.x,std.f32.max(-0.077,p.y - 0.001),p.z + 0.009).mul(v(11.45,8.55,9.8))
+                let outward = ell.mul(v(11.45,8.55,9.8)).normalize_or_zero()
+                let lie = sat(arc * 87.0) * (1.0 - 0.81 * high)
+                let fullness = (0.036 + volume * 3.9 + 0.026 * root_wave + 0.029 * wave) * sat(arc * 34.0) * (1.0 - 0.45 * t)
+                let crease = std.f32.clamp((1.0 + fullness - ell.length()) * 3.6,-0.37,0.37)
+                grain = grain.add(outward.scale((crease - grain.dot(outward)) * lie))
                 dir = dir.lerp(grain,close)
             }
             if facial {
@@ -338,10 +401,14 @@ fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32, posture: P
         l.old[j] = p
         target = if posture.sine == 0.0 { l.rest[j] } else { l.drape(posture,j,target) }
         let drift = v(-p.z * yaw, (p.z + 0.017) * pitch, p.x * yaw - (p.y + 0.107) * pitch)
+        // Scalp support tapers off along the first few centimetres. A
+        // constant free-fall offset here would bend the very first particle
+        // like a hinge and leave a sharp triangular seam along the part.
+        let support = sat(1.0 - ds * j.to_f32() * (11.0 + 9.0 * s.wet))
         let ballistic = p.sub(q).scale(damping)
             .add(drift.scale(0.5 * t)).add(grab.scale(k * t))
-            .add(gravity)
-        l.pos[j] = p.add(ballistic).lerp(target, std.f32.min(spring, 0.9))
+            .add(gravity.scale(1.0 - support))
+        l.pos[j] = p.add(ballistic).lerp(target, std.f32.min(spring + 0.19 * support * k * k, 0.9))
     }
     for pass in 0..passes {
         for j in 1..=STEPS {
@@ -359,13 +426,31 @@ fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32, posture: P
     }
 }
 
+/// Wake immediately on material, posture or topology changes. While the
+/// geometry sleeps the thermal simulation and appointment clock stay live.
+fn Hair.wake(mut h: Hair) {
+    h.dirty = true
+    h.reduced = false
+    h.quiet = 0.0
+}
+
+fn Hair.cool(mut h: Hair, dt: f32) {
+    h.time += dt
+    for l in mut h.locks {
+        if l.style.heat > 0.0 { l.style.heat = sat(l.style.heat - dt * 0.11) }
+    }
+}
+
 /// Keep the new geometry and the thermal clock in reduced motion. Suppress
 /// secondary sway and avoid inheriting a velocity when the option is disabled.
 pub fn Hair.settle(mut h: Hair, dt: f32) {
     let time = std.f32.clamp(dt,0.0,0.05)
-    h.time += time
+    h.cool(time)
+    if h.reduced { return }
+    h.reduced = true
+    h.quiet = 0.0
+    h.dirty = true
     for l in mut h.locks {
-        l.style.heat = sat(l.style.heat - time * 0.11)
         let target = l.root
         for j in 1..=STEPS {
             target = l.drape(h.posture,j,target)
@@ -380,11 +465,14 @@ pub fn Hair.advance(mut h: Hair, dt: f32, yaw: f32, pitch: f32, quality: u32) {
     if dt <= 0.0 { return }
     let time = std.f32.min(dt,0.05)
     let steps: u32 = if time > 0.032 { 3 } else if time > 0.018 { 2 } else { 1 }
-    h.time += time
+    h.cool(time)
+    if h.reduced || yaw.abs() + pitch.abs() > 0.00001 { h.wake() }
+    if h.quiet >= 1.75 { return }
+    h.quiet += time
+    h.dirty = true
     let scale = 1.0 / steps.to_f32()
     for _ in 0..steps {
         for l in mut h.locks {
-            if l.style.heat > 0.0 { l.style.heat = sat(l.style.heat - time * scale * 0.11) }
             l.step(time * scale, yaw * scale, pitch * scale, 1 + std.num.min(quality, 2),h.posture)
         }
     }

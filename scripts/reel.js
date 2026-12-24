@@ -60,7 +60,7 @@ export function start(movie, no, scale = 1.3) {
   e.zoom = s.zoom[0]
   if (s.action) {
     const act = (state.action = { ...toolDefault(s.action.tool), ...s.action })
-    equip(e, act, e.measure()[0].color)
+    equip(e, act)
   }
   e.time = 0
   settle(72)

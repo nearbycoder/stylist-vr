@@ -72,6 +72,15 @@ async function play(mobile) {
     await page.waitForSelector('.sheet-receipt .payout')
     assert.equal((await state(page)).ledger[1], 267)
     await snap(tag + '-reveal')
+    const bounds = await page.locator('.sheet-receipt').evaluate((popup) => {
+      const { left, right } = popup.getBoundingClientRect()
+      const body = popup.querySelector('.sheet-content')
+      return { left, right, width: innerWidth, overflow: body.scrollWidth - body.clientWidth }
+    })
+    assert.ok(
+      bounds.left >= 0 && bounds.right <= bounds.width && bounds.overflow <= 1,
+      JSON.stringify(bounds),
+    )
     await page.locator('.sheet-receipt [data-action="photo"]').click()
     await page.waitForSelector('.gallery button')
     await click('look 0')
