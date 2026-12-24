@@ -12,6 +12,8 @@ Open **Play Now** in a WebGL 2 browser. Drag the brush over Sofia's hair. Drag t
 
 On a headset, open the same HTTPS page and choose **Enter the salon**. Your first booking is a spoken lesson with Odette. She has you ring a bell, set your height and reach, run your fingers through Sofia's hair, turn the chair, take a brush from the tray, lift a lock, cut it, undo it on your wrist, mix copper on a palette and show the result. A gold arrow points at whatever comes next. Everything works with controllers or bare hands, sitting or standing, and the left stick walks you around the salon.
 
+![Mixing color in VR: a palette over the left hand, the tint brush in the right](docs/hands.webp)
+
 All saves and photos stay in the browser's local storage and IndexedDB. Export a backup before clearing site data or moving to another device.
 
 ## In the salon

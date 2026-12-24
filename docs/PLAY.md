@@ -58,7 +58,7 @@ Your first booking teaches you to play. Each step waits until you have done it, 
 | Choose a color | Dip the brush in a pot on the palette | The same |
 | Undo, redo or resize a tool | Turn your free wrist toward you and tap | The same |
 | Take a photo | Pick up the camera and press the trigger | Pick it up and pinch |
-| Finish, or call the next client | Tap the bell twice | The same |
+| Finish, or call the next client | Tap the bell. It asks once more if requests are left | The same |
 | Open the menu | B or Y, or **Menu** on your wrist | **Menu** on your wrist |
 
 Each hand can hold its own tool, or one can hold a lock while the other cuts it. Tap a line on the client's card to have its tool set out for you.

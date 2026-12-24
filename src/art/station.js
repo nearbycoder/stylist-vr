@@ -132,7 +132,7 @@ export function propKit(engine) {
   colors.forEach((color, i) => {
     const [x, y] = potAt(i)
     palette.cylinder([x, y, -0.0005], 0.0133, 0.005, 0xf0e2d6, M.ceramic, 18, [PI / 2, 0, 0])
-    palette.oval([x, y, 0.0021], [0.0108, 0.0108, 0.0031], color[1] ?? color.hex ?? color, M.satin, 16, 8)
+    palette.oval([x, y, 0.0021], [0.0108, 0.0108, 0.0031], color[1] ?? color.hex ?? color, M.paint, 16, 8)
   })
   palette.turn(
     [0.112, 0, -0.002],

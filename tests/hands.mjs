@@ -102,6 +102,26 @@ async function play(kind, part) {
     await t.reach('right', tab(1), 'tip')
     await t.frames(8)
     assert.equal(await t.game((g) => g.rack.page), 1)
+    // The menu opens from the wrist and is worked with a fingertip or a ray.
+    await t.raise('left')
+    await touch('right', await t.slate(0.8, 0.8))
+    await t.frames(8)
+    assert.equal(await t.game((g) => g.panelOpen), true)
+    await t.game((g) => g.togglePanel())
+
+    // The bell asks once, then finishes. A third ring seats the next client.
+    await t.move('left', [-0.25, 1.2, -0.15], { turn: [0, 0, 0, 1] })
+    const guest = await t.game((g) => (g.studio.whole({ tool: 5 }), g.visit.seed))
+    for (const booked of [false, true]) {
+      await touch('left', bell)
+      assert.equal(await t.game((g) => !!g.booked), booked)
+      await t.reach('left', [-0.2, 1.2, -0.2], 'tip')
+      await t.frames(30)
+    }
+    await look('receipt')
+    await touch('left', bell)
+    await t.frames(20)
+    assert.notEqual(await t.game((g) => g.visit.seed), guest)
     assert.deepEqual(t.errors, [])
     console.log('ok: colour and reveal with ' + kind)
   }
