@@ -85,7 +85,7 @@ class StudioUI {
     $('bench').innerHTML = g.booked
       ? '<div class="glass final-buttons">' +
         btn('photo', 'Save look', 'camera') +
-        btn('next', g.visit.mode === 7 ? 'Retry' : 'Next client', 'next', 'btn gold') +
+        btn('next', g.studio.advanceLabel, 'next', 'btn gold') +
         '</div>'
       : kitBar(g, this.category)
     const selected = $('bench').querySelector('.implement.selected')
@@ -186,7 +186,7 @@ class StudioUI {
   book(job) {
     const g = this.game
     this.nextJob = job
-    if (g.studio.grade.work && !g.booked) this.show('confirm')
+    if (g.studio.changingBooking) this.show('confirm')
     else this.dispatch('go')
   }
   connect() {
@@ -327,6 +327,9 @@ class StudioUI {
         g.switchMode(id)
         if (g.booked) this.show('receipt')
         break
+      case 'invite':
+        this.book(s.invite(id))
+        break
       case 'take':
         this.book(s.queue()[id])
         break
@@ -342,8 +345,11 @@ class StudioUI {
         this.redraw()
         break
       case 'next':
-        this.close()
-        g.next()
+        if (s.party?.complete) this.show('appointments')
+        else {
+          this.close()
+          g.next()
+        }
         break
       case 'group': {
         const first = tools.find((t) => t.category === raw && (!g.career || t.tier <= s.account.tier))

@@ -122,6 +122,33 @@ pub fn Ledger.offer(b: Ledger, mode: u32, seed: u32, requested: i32, person: i32
     }
 }
 
+@derive(Copy)
+pub struct Occasion {
+    mode: u32, looks: [u32; 3]
+}
+
+/// The call sheet is regenerated from the event seed. Drawing without
+/// replacement gives each look a distinct eligible client. Viewing an
+/// invitation leaves the appointment, the account and the hair untouched.
+pub fn Ledger.invite(b: Ledger, id: u32, seed: u32, guest: u32) -> Visit {
+    let show = occasion(id)
+    let ids: [u32;3] = [PROFILE_COUNT;3]
+    let slot_seed = seed
+    for slot in 0..3u64 {
+        let brief = rule(show.looks[slot])
+        slot_seed = mix_seed(seed ^ (id * 131 + slot.to_u32() * 739)) & 0xffffff
+        let seen: u32 = 0
+        for i in 0..PROFILE_COUNT {
+            if i == ids[0] || i == ids[1] || !suitable(profile(i),brief,show.mode,true) { continue }
+            seen += 1
+            if mix_seed(slot_seed ^ (i * 1557 + 387)) % seen == 0 { ids[slot] = i }
+        }
+        if guest == slot.to_u32() { break }
+    }
+    let index = guest.to_u64()
+    b.offer(show.mode,slot_seed,show.looks[index].to_i32(),ids[index].to_i32())
+}
+
 pub fn Visit.limit(vs: Visit) -> f32 {
     if vs.mode == 9 { 45.0 + vs.brief.count.to_f32() * 22.0 } else { 0.0 }
 }

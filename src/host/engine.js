@@ -255,6 +255,13 @@ export class Salon {
   }
   offer({ mode = 0, seed = 1, recipe = -1, client = -1 } = {}, seat = false) {
     this.api.salon_offer(this.h, mode, seed, recipe, client, +seat, ...this.at.input)
+    return this.readVisit(seat)
+  }
+  invite(id, seed, guest) {
+    if (!this.api.salon_invite(this.h, id, seed, guest, ...this.at.input)) throw Error('Invalid invitation')
+    return this.readVisit(false)
+  }
+  readVisit(seat) {
     this.updateViews()
     const b = this.input
     const tasks = Array.from({ length: b[12] }, (_, i) => {

@@ -1,9 +1,82 @@
 import { modes, recipes, tools, clients, personalities, locations } from '../../content/catalog.js'
+import { eventsFor, partyRole } from '../../content/events.js'
+import { prizeFor } from '../../content/ornaments.js'
 import { taskName, instructions, toolSummary } from '../../content/techniques.js'
 import { btn, row, text, slider, disabled, tabs, title, switcher, bar, pct, compact, clock } from './dom.js'
 import { icon, esc, money } from './icons.js'
 import { response } from './appointment.js'
 import { angles } from '../host/portfolio.js'
+
+function invitation(s, compact = false) {
+  const p = s.party
+  if (!p) return ''
+  const { story, guest, scores, average, complete, earned } = p
+  const clientsInOrder = s.visit.party.cast
+  const status = complete ? average + ' / 100' : guest + 1 + ' of 3'
+  const list = story.looks
+    .map((look, i) => {
+      const score = scores[i],
+        current = i === guest && score === undefined
+      const name = esc(clients[clientsInOrder[i]].name)
+      const detail = partyRole(story.mode, i) + ' · ' + esc(recipes[look].name)
+      return (
+        '<div class="party-row' +
+        (current ? ' current' : '') +
+        '">' +
+        '<span class="two"><b>' +
+        name +
+        '</b>' +
+        (compact ? '' : '<small>' + detail + '</small>') +
+        '</span>' +
+        '<strong>' +
+        (score === undefined ? (current ? 'In chair' : 'To come') : score + '%') +
+        '</strong></div>'
+      )
+    })
+    .join('')
+  const win = prizeFor(story.mode)
+  const award = earned
+    ? 'Event won · ' + win + ' available in Adorn.'
+    : complete
+      ? 'Event finished. Average 90 and reach 80 on every look to win.'
+      : 'Average 90 and reach 80 on every look for the ' + win + '.'
+  return (
+    '<article class="ticket scorecard"><div class="metrics"><b>' +
+    esc(story.name) +
+    '</b><strong>' +
+    status +
+    '</strong></div>' +
+    (compact ? '' : '<p>' + esc(story.brief) + '</p>') +
+    '<div class="call-sheet">' +
+    list +
+    '</div><small>' +
+    esc(award) +
+    '</small></article>'
+  )
+}
+function eventBook(s) {
+  const mode = s.visit.mode
+  const choices = eventsFor(mode)
+  if (!choices.length) return ''
+  return (
+    invitation(s) +
+    title(mode === 4 ? 'Wedding parties' : 'Runway shows') +
+    text('Choose a fresh cast for three linked looks. Finish each appointment to advance.') +
+    choices
+      .map((x) => {
+        const record = s.data.shows[x.id]
+        return row(
+          'invite ' + x.id,
+          esc(x.name),
+          esc(x.brief),
+          modes[mode].icon,
+          record ? (record.wins ? 'Won · ' : 'Best ') + record.best + '%' : '',
+        )
+      })
+      .join('') +
+    title('Single appointments')
+  )
+}
 
 export function appointments(app) {
   const g = app.game,
@@ -79,6 +152,7 @@ export function appointments(app) {
     )
   }
   return (
+    eventBook(s) +
     text(
       'Your current appointment stays open until you seat another client. A new booking replaces unfinished work.',
     ) +
@@ -310,10 +384,11 @@ export function receipt(app) {
     '”</p>' +
     detail +
     figures +
+    invitation(s, true) +
     '</div></div>' +
     '<div class="foot-actions">' +
     btn('photo', 'Save look', 'camera') +
-    btn('next', v.mode === 7 ? 'Try again' : 'Next client', 'next', 'btn gold') +
+    btn('next', s.advanceLabel, 'next', 'btn gold') +
     '</div>'
   )
 }

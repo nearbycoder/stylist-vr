@@ -288,6 +288,16 @@ pub fn salon_offer(h: u64, mode: u32, seed: u32, request: i32, person: i32, seat
     close(move lease,move s)
 }
 
+@export("salon_invite")
+pub fn salon_invite(h: u64, id: u32, seed: u32, guest: u32, mut data: [f32]) -> u32 {
+    if id >= OCCASION_COUNT || guest >= 3 || seed > 0xffffff { return 0 }
+    let (lease,s) = open(h)
+    let next = s.game.book.invite(id, seed, guest)
+    report_visit(next,mut data)
+    close(move lease,move s)
+    1
+}
+
 @export("salon_grade")
 pub fn salon_grade(h: u64, mut d: [f32]) {
     let (lease,s) = open(h)

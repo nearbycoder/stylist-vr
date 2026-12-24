@@ -61,11 +61,14 @@ export function brief(g, expanded = false) {
   const r = recipes[v.recipe],
     person = clients[v.client]
   const mode = modes[v.mode]
-  const badge = g.career
-    ? '<span class="fee">' + money(v.fee) + '</span>'
-    : g.timed
-      ? '<span class="fee">' + v.target + ' pts</span>'
-      : ''
+  const party = s.party
+  const badge = party
+    ? '<span class="fee">' + (party.guest + 1) + '/3</span>'
+    : g.career
+      ? '<span class="fee">' + money(v.fee) + '</span>'
+      : g.timed
+        ? '<span class="fee">' + v.target + ' pts</span>'
+        : ''
   const picture = g.portrait
     ? btn(
         'reference',
@@ -83,7 +86,7 @@ export function brief(g, expanded = false) {
     '</h2><span>' +
     esc(g.relaxed ? 'Quiet session' : r.name) +
     '</span></div></div>'
-  const label = g.career ? 'Appointment' : mode.name
+  const label = party ? esc(party.story.name) : g.career ? 'Appointment' : mode.name
   const tabs = '<div class="brief-title"><span class="eyebrow">' + label + '</span>' + badge + '</div>'
   const quote = g.relaxed ? 'Take your time. I’m here for a little peace and quiet.' : r.request
   const goal = g.freedom
@@ -107,6 +110,14 @@ export function brief(g, expanded = false) {
     title +
     tabs +
     info +
+    (party
+      ? btn(
+          'appointments',
+          esc(party.role) + ' · ' + (party.complete ? 'Scorecard' : 'View event') + icon('right', 13),
+          '',
+          'party-link',
+        )
+      : '') +
     '<p class="request">“' +
     esc(quote) +
     '”</p>' +
@@ -141,6 +152,7 @@ export function mini(g) {
       '<span class="two"><b>' +
         esc(person.name) +
         '</b><small>' +
+        (g.studio.party ? g.studio.party.guest + 1 + '/3 · ' : '') +
         esc(text) +
         '</small></span>' +
         (g.relaxed ? '' : '<strong>' + g.studio.grade.score + '%</strong>') +

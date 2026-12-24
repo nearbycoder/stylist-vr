@@ -8,12 +8,13 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | --- | --- |
 | `npm run verify` | Compiler typecheck, fresh WebAssembly build, simulation and Node tests, site build and one Chrome appointment |
 | `npm run test:layout` | Check nine in-game dialogs at six viewport sizes with standard and large text. Included in `verify` |
-| `npm run test:graphics` | Interrupt and restore WebGL, compare the image and saved cut, exercise the razor and relight the client. Included in `verify` |
+| `npm run test:graphics` | Interrupt and restore WebGL, compare the image and saved cut, exercise the razor, relight the client and check the veil pixels against the same comb at two stations. Included in `verify` |
 | `npm run test:engine` | Upstream ABI, geometry, input, interaction, world, session and host tests |
 | `npm run test:ui` | Desktop and touch strokes, undo, guidance, reference angles, a same-angle comparison, perfect first payout, save and reload, portfolio, upgrade, interior, color, beard, mode and settings |
+| `npm run test:parties` | Bridal and runway casts, reload after the opener, scorecards, abandonment prompts and wearable rewards on desktop and touch |
 | `npm run test:restore` | Download and import a backup with editable portfolio, recover a damaged local save |
 | `npm run test:site` | Responsive layout, campaign controls, both films with captions and seeking, WebGL looks, tools, rooms, comparison sliders, all mode links and launch |
-| `npm run test:xr` | Stereo emulator, controller, hand, virtual tablet, camera picture checks, payment and desktop return |
+| `npm run test:xr` | Stereo emulator, controller, hand, virtual tablet, camera picture checks, payment, a three-guest wedding, award and desktop return |
 | `npm run test:profile` | Workload report in `test-results/profile.json` |
 | `npm run test:native` and `npm run test:android` | See [native evidence](NATIVE.md) |
 

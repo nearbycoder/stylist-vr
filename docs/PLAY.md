@@ -74,6 +74,12 @@ A career result of 80% or better brings that individual into your regular client
 
 Barbershop emphasizes guarded cuts and facial hair. Makeover changes shape and color. Bridal Studio concentrates on pinned work. Fashion Week rewards a strong creative direction. Hair Emergency begins with damage. Daily Challenge uses the date in UTC and keeps your best score. ASMR hides the target. Competition starts timing on the first effective stroke and disables the section shortcut.
 
+### Wedding parties and runway shows
+
+Bridal Studio and Fashion Week each open on a three-person event. **Bookings** lists four invitations per mode as well as single requests. View the cast by tapping the role on the appointment card. The headset tablet has a **Scorecard** button. Choose **Next guest** or **Next model** after each result. Switching modes keeps your place. Starting another booking ends the current event.
+
+For a win, reach 80 on every look and average at least 90. A wedding win unlocks the Pearl tiara. A runway win unlocks Silver orbit. Choose **Finish → Adorn** or **Adornments** on the tablet. Creative and ASMR always include every piece. The veil lifts away at the shampoo station and returns when the client sits up. Use **Save look** before seating the next guest to keep a photograph.
+
 ## Save and recover
 
 Each mode has an active chair. Switching modes saves the current style. Use **Clients → Restore original look** to start the current appointment over while keeping purchases and opened supplies. Undo brings back your earlier work. This option closes at checkout and is unavailable in Competition. A new client replaces the active visit within that mode. Save a photograph first if you want a reusable copy. The browser stores the account and appointments in localStorage, and photographs in IndexedDB. Neither follows you automatically to a new browser, device or site origin. From Settings use **Export save** for a JSON backup and **Import save** to restore it. A restore replaces the salon and merges the portfolio. When space permits, the salon keeps the previous valid autosave. If the current copy is unreadable, it keeps the damaged data separately and attempts to open the previous version. If another tab saves the same salon first, export your copy before reloading. Private browsing or a full storage quota can prevent saving.

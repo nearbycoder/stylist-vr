@@ -1,4 +1,5 @@
 // Compile the numeric rules into Blood. Text and icons remain host assets.
+import { occasions } from '../content/events.js'
 import { capeRings } from '../content/cape.js'
 import { clients, recipes, tools, colors, modes, groups } from '../content/catalog.js'
 import { writeFileSync } from 'node:fs'
@@ -99,6 +100,15 @@ table('rule', recipes, 'Rule', (r) => {
     set.join(',\n            ') +
     '\n        ] }'
   )
+})
+table('occasion', occasions, 'Occasion', ({ name, brief, mode, looks }) => {
+  assert(name && brief && [4, 5].includes(mode))
+  assert(looks.length === 3 && new Set(looks).size === 3)
+  assert(looks.every((x) => recipes[x].modes.includes(mode) && recipes[x].tasks.every((t) => t[1] !== 6)))
+  assert(
+    clients.filter((c) => c.beard === 0 && c.length >= 0.28 && (mode === 4 ? c.adult : c.vip)).length >= 3,
+  )
+  return 'Occasion { mode: ' + mode + ', looks: [' + looks.join(', ') + '] }'
 })
 table('tool_info', tools, '(u32, i32)', (t) => {
   assert(

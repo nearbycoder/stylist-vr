@@ -1997,3 +1997,74 @@ input[name] {
   background: #32161fee;
   border: 1px solid #dfb97f80;
 }
+
+.party-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  color: var(--gold);
+  font-size: 0.82em;
+  font-weight: 570;
+}
+.party-link:hover {
+  text-decoration: underline;
+}
+.scorecard {
+  background: linear-gradient(126deg, #89534137, #39203157);
+  border-color: #eac28d47;
+}
+.scorecard .metrics {
+  color: var(--gold);
+}
+.scorecard .call-sheet {
+  margin: 12px 0;
+}
+.party-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  font-size: 0.87em;
+}
+.party-row:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.party-row.current {
+  color: var(--gold);
+}
+.party-row strong {
+  font-size: 0.95em;
+  white-space: nowrap;
+}
+.receipt-detail .scorecard {
+  margin-bottom: 0;
+  font-size: 0.89em;
+  padding: 14px;
+}
+.receipt-detail .call-sheet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.receipt-detail .party-row {
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+  justify-content: center;
+  border-top: none;
+  border-bottom: none;
+  padding: 0;
+  font-size: 0.94em;
+}
+.receipt-detail .party-row + .party-row {
+  border-left: 1px solid var(--line);
+}
+.receipt-detail .party-row strong {
+  font-weight: 450;
+  color: var(--gold);
+}

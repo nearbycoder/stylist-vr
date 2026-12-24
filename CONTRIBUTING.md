@@ -42,6 +42,12 @@ The raw objective format is `[kind, zone, value, variant]`. Zone −1 means the 
 
 [techniques.js](content/techniques.js) maps tasks to ordered guidance. [evaluation.blood](game/evaluation.blood) is the scoring contract. Extend those together with [tools.blood](game/tools.blood) for a new technique. [bookings.test.mjs](tests/bookings.test.mjs) seats every request at several seeds and runs the guide through the production module. Try the technique by hand too, especially on short, curly and wet hair.
 
+### Add a multi-client event
+
+Append a name, short description and three distinct recipe IDs after the mode number in [events.js](content/events.js). Use mode 4 for a wedding and 5 for a fashion show. Each look must support that mode and suit the same theme. Preserve the order of existing invitations. Run `npm run build:blood` to compile the new call sheet. [The event sweep](tests/events.test.mjs) performs each service, changes modes and reloads a saved event between guests.
+
+Add a new adornment to [ornaments.js](content/ornaments.js) and its mesh to `ornament` in [tools.js](src/art/tools.js). Omit the prize argument to put it in every salon. Check loose curls, cropped hair and gathered work in the mirror.
+
 ### Add a tool, color or product
 
 - A palette entry is a readable name and 24-bit sRGB integer. Tint, foil, mixer and previews use these entries directly.

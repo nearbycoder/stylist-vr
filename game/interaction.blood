@@ -142,7 +142,7 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
     put3(mut g.feedback,32,f.head.rot.mul_vec3(math.Vec3.Y))
     g.action = sat(g.action - f.dt * 5.5)
     for i in [TOOL,JOINT,CURSOR,PANEL,FRAME,BEAM,FX,LEFT] { w.set_shown(g.items[i],false) }
-    for i in RACK..SLOTS { w.set_shown(g.items[i],false) }
+    for i in RACK..=RACK_FACE { w.set_shown(g.items[i],false) }
     if fresh || c[19] < 0.5 || c[40] > 0.5 { g.hair.let_go() }
     if c[19] < 0.5 {
         g.active = false

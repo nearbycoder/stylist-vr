@@ -45,7 +45,9 @@ function reference(app) {
 function bookingExit(app) {
   return (
     text(
-      'Your current work will be replaced. You can save this look to your portfolio before changing clients.',
+      app.game.studio.party && !app.game.studio.party.complete
+        ? 'Changing bookings ends this event and clears its unfinished scorecard. Photos in your portfolio will stay.'
+        : 'Your current work will be replaced. You can save this look to your portfolio before changing clients.',
     ) +
     '<div class="foot-actions">' +
     btn('photo', 'Save look', 'camera') +

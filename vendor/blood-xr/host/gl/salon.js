@@ -141,6 +141,13 @@ void main(){
     here.yz+=weight*(vec2(c*shaft.x+s*shaft.y,c*shaft.y-s*shaft.x)-shaft);
   }
 #else
+  if(a_uv.y>=19.) {
+    // A pinned comb follows the head while the hem hangs vertically.
+    vec2 offset=here.yz-vec2(-.038,-.204);
+    float c=turn(vec3(0.,1.,0.)).y;
+    float s=turn(vec3(0.,0.,sign(i_scale.z))).y;
+    here.yz+=smoothstep(.003,.115,-here.y)*(vec2(c*offset.x+s*offset.y,c*offset.y-s*offset.x)-offset);
+  }
   if(i_scale.w>1024.){
     // Packed head-local gaze for both irises. The eyelid belongs to the skin
     // and occludes this sphere, including in profile and in the mirror.
@@ -311,6 +318,16 @@ void main(){
   float track=band(abs(world.x)-.46,.22)*band(world.z+1.55,.32);
   float wallFade=smoothstep(-1.2,-.78,world.z);
   result=base*light;
+  if(m==19||m==20){
+    // Premultiplied chiffon. Both eyes see the same woven threads.
+    float facing=abs(dot(N,V));
+    vec2 thread=here.xy*1250.+here.zz*340.;
+    float detail=(cos(thread.x+thread.y)+cos(thread.x-thread.y))*.022;
+    float alpha=m==19?.27+.36*(1.-facing)+detail:.91;
+    float glow=.77+.34*abs(dot(N,keyLight))+.15*(1.-facing);
+    color=vec4(film(glow*base*(1.+ev*.5))*alpha,alpha);
+    return;
+  }
   if(m==1 || m==11){
     result=base*(roomReflection(R)*.76+.13+spec*.44)+fres*.12;
   }else if(m==2){

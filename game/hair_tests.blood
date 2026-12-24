@@ -166,3 +166,16 @@ test "a ponytail stays inside its band through chair turns and can be undone" {
         for l in h.locks { assert l.binding == 0 }
     }
 }
+
+test "an ornament fits the temple silhouette and the back ribbon rides over a chignon" {
+    let h = Hair.new()
+    h.reset(45,0.474,0.81,rgb(0x452831),0.0,0.0)
+    let loose = h.fit_ornament()
+    assert loose.scale.x > 1.18 && loose.scale.x < 1.7
+    assert h.touch(Stroke { tool: PIN,variant:0,whole:true }) == SCALP
+    let tied = h.fit_ornament()
+    assert tied.scale.x < loose.scale.x - 0.11
+    assert tied.scale.x > 0.9
+    assert tied.back > 0.158
+    assert tied.back > loose.back
+}

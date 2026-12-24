@@ -28,6 +28,8 @@ The dynamic step applies a damped Verlet update with gravity, rotation inertia a
 
 [updo.blood](../game/updo.blood) routes the guides according to a stored pattern and available length. A high or low ponytail holds two nodes at the tie while the ends swing. [fasteners.blood](../game/fasteners.blood) groups held guides by section and drives six clip poses and three cuff poses. The mirror draws the same entities. Undo and reload reconstruct the fasteners from the section data.
 
+The ornament fit uses the rest envelope on the left, right, crown, fringe and nape. It allows an asymmetric part to offset the band without following flying tips. The extra mesh stays opaque. The bridal train has two shared-mesh entities in slots 42 and 43 for the head and its reflection. Blood XR orders the premultiplied translucent train after opaque geometry. The vertex path counter-rotates the hem below the fastening point.
+
 [tools.blood](../game/tools.blood) defines physical changes, product interaction, heat, damage and pigment blending. [design.blood](../game/design.blood) adds narrow etched lines to cropped hair using a 256 × 144 scalp map with two bits per sample. This permits a razor mark smaller than the guide spacing. The state is independent of tessellation quality.
 
 At the shampoo station, [basin.blood](../game/basin.blood) resamples a path around the ear, over the neck rest and into a loose coil in the bowl. Its samples follow arc length. Only long loose hair takes that path. The regular solver reuses the same rest buffer when the basin goes away. [The cape ring table](../content/cape.js) drives both the rendered surface and the collision envelope. Cropped locks project the growth direction onto a tangent at every rest substep.
@@ -53,6 +55,8 @@ Each ribbon expands near a cubic spline through the guides with varying width, s
 ## Content, scoring and storage
 
 The numeric part of [catalog.js](../content/catalog.js) is compiled into [catalog.blood](../game/catalog.blood). The host uses the descriptive text and icons. [appointments.blood](../game/appointments.blood) draws from compatible profiles and rules, varies the starting challenge and evaluates visits. [evaluation.blood](../game/evaluation.blood) scores individual locks against each task, including the unpainted neighbors in a highlighted look. Client personality adjusts the weighting. Competition and Fashion Week also weight creative change.
+
+The catalog compiler validates every event against its mode and eligible client pool. `salon_invite` uses the event seed and slot to draw three distinct profiles without replacement. The save holds their IDs, the event ID, seed and prior grades. This keeps the call sheet stable if a contributor appends another client. Individual results use normal Blood settlement. The host records the aggregate at the last payment. Reopening a paid chair never issues a second award.
 
 [business.blood](../game/business.blood) quotes and commits purchases through the same conditions. It reserves supplies only after an effective stroke, settles an appointment at most once and tracks income, training, staff, branch decor and reputation. Practice slots are distinct from the career wallet. Words 30 and 31 of the ledger store distinct regulars by client ID. Older bookings reconstruct these bits from each client's best result. The grade passes its 32 used-tool bits through the float ABI as two 16-bit halves. Competition start and elapsed time live outside the reversible style history.
 

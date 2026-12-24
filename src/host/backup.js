@@ -3,6 +3,7 @@ import { portfolio } from './portfolio.js'
 import { Experience } from '../../vendor/blood-xr/host/core.js'
 import { Salon } from './engine.js'
 import { clients, recipes, modes, services } from '../../content/catalog.js'
+import { occasions } from '../../content/events.js'
 import { accessories } from '../art/tools.js'
 
 function requireValid(ok) {
@@ -115,6 +116,17 @@ export function validateBackup(bundle, module) {
         bounded(data.practice.products, 4) &&
         bounded(data.practice.active, 2),
     )
+    if (data.shows !== undefined) {
+      requireValid(plain(data.shows))
+      for (const [key, record] of Object.entries(data.shows))
+        requireValid(
+          id(occasions, key) &&
+            bounded(record?.best, 100) &&
+            bounded(record?.visits, 1e6) &&
+            bounded(record?.wins, record.visits) &&
+            (!record.wins || record.best >= 90),
+        )
+    }
     for (const [key, item] of Object.entries(data.clients))
       requireValid(id(clients, key) && bounded(item?.visits, 1000000) && bounded(item?.best, 100))
     for (const [key, value] of Object.entries(data.best)) requireValid(id(modes, key) && bounded(value, 100))

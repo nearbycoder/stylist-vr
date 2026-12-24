@@ -1,4 +1,22 @@
-import { Mesh, M, PI, TAU, cos, sin, random, add, mix, curve, dark, blend, rot, clamp } from './mesh.js'
+import {
+  Mesh,
+  sub,
+  cross,
+  unit,
+  M,
+  PI,
+  TAU,
+  cos,
+  sin,
+  random,
+  add,
+  mix,
+  curve,
+  dark,
+  blend,
+  rot,
+  clamp,
+} from './mesh.js'
 
 const gold = 0xe6b372,
   rose = 0xb9795d,
@@ -454,47 +472,190 @@ function fragments(engine) {
     engine.mesh(slot, m.finish())
 }
 
-export const accessories = ['None', 'Pearl band', 'Gold barrette', 'Flowers', 'Bridal veil', 'Ribbon']
+export { accessories } from '../../content/ornaments.js'
+
+function coronet(m) {
+  // Fit the comb above the fringe. Bend the wire work in head space
+  // so both temples sit on the same band in profile.
+  const arc = (a, y = 0) => {
+    const base = 0.046 + 0.053 * cos(a),
+      span = Math.sqrt(1 - (base / 0.131) ** 2)
+    return [(0.096 * span + y * 0.09) * sin(a), base + y, (0.108 * span + y * 0.08) * cos(a) - 0.009]
+  }
+  const rim = Array.from({ length: 47 }, (_, i) => arc((i - 23) * 0.078))
+  m.tube(rim, 0.002, gold, M.gold, 7)
+  m.tube(
+    rim.map((p) => add(p, [0, 0.006, 0])),
+    0.0011,
+    gold,
+    M.gold,
+    6,
+  )
+  for (let i = -6; i <= 6; i++) {
+    const a = i * 0.204,
+      h = 0.017 + 0.027 * (1 - Math.abs(i) / 6) + (i % 2 === 0 ? 0.006 : 0)
+    const stud = arc(a, h)
+    for (const s of [-1, 1]) {
+      const w = arc(a + s * 0.067, h * 0.55)
+      m.tube(
+        curve(arc(a + s * 0.102, 0.005), w, add(w, [0.002 * s, 0.005, 0]), stud, 7),
+        0.0012,
+        gold,
+        M.gold,
+        5,
+      )
+    }
+    m.oval(stud, [0.0034, 0.0051, 0.0035], ceramic, M.ceramic, 9, 6)
+    m.oval(
+      arc(a, h * 0.41),
+      [0.004, 0.006, 0.0035],
+      i === 0 ? wine : 0xffe4d1,
+      i === 0 ? M.glass : M.ceramic,
+      9,
+      6,
+    )
+    m.oval(arc(a, 0.003), [0.0021, 0.0021, 0.0021], ceramic, M.ceramic, 7, 5)
+  }
+}
+function orbit(m) {
+  for (const sign of [-1, 1]) {
+    const point = (a, r = 0.05) => {
+      const y = 0.059 + sin(a) * r * 0.74,
+        z = 0.008 + cos(a) * r * 0.74
+      const span = Math.sqrt(Math.max(0.045, 1 - (y / 0.133) ** 2 - ((z + 0.009) / 0.111) ** 2))
+      return [sign * (0.098 * span + 0.002), y, z]
+    }
+    for (let j = 0; j < 2; j++) {
+      const wire = Array.from({ length: 32 }, (_, i) => point(0.18 + (5.33 * i) / 31, 0.05 + j * 0.006))
+      m.tube(wire, j ? 0.001 : 0.002, chrome, M.silver, 8)
+    }
+    for (const [a, r] of [
+      [0.18, 0.005],
+      [1.5, 0.007],
+      [3.0, 0.004],
+      [5.51, 0.005],
+    ]) {
+      const c = point(a, 0.053)
+      m.oval(c, [r, r, r], chrome, M.silver, 10, 7)
+    }
+    for (let j = 0; j < 5; j++) {
+      const a = (j * TAU) / 5 + 0.3
+      m.tube(
+        [point(0, 0), point(a, 0.021), point(a + TAU / 10, 0.007), point(a + TAU / 5, 0.021)],
+        0.00155,
+        chrome,
+        M.silver,
+        6,
+      )
+    }
+    m.oval(point(0, 0), [0.005, 0.005, 0.005], 0x92b5d0, M.ceramic, 10, 7)
+    m.tube([add(point(0, 0), [-sign * 0.024, 0, 0]), point(0, 0), point(3.2)], 0.0018, chrome, M.silver, 6)
+  }
+}
+const pearlBand = (a) => [0.097 * cos(a), 0.014 + 0.117 * sin(a), -0.008 - 0.015 * sin(a)]
+
+function veil() {
+  // The veil has its own blended Blood XR entity. One pleated grid and
+  // a satin scallop replace thousands of individual thread crossings.
+  const m = new Mesh()
+  const panel = (u, t) => {
+    const anchor = pearlBand(PI * (0.5 - u * 0.19))
+    const gather = 1 - (1 - t) ** 7
+    const ripple = sin(27 * u + 0.65 * t) * 0.006 + cos(11 * u - 0.3 * t) * 0.007
+    return [
+      u * (0.056 + 0.083 * gather + 0.089 * t),
+      anchor[1] -
+        0.029 * gather +
+        0.022 * sin(Math.min(1, 4.2 * t) * PI) -
+        (0.527 - 0.033 * u * u + 0.023 * cos(4.5 * u) + 0.006 * sin(39 * u)) * t * t,
+      anchor[2] - gather * (0.196 - 0.076 * u * u + 0.037 * t + ripple),
+    ]
+  }
+  const rows = 24,
+    cols = 66
+  for (let n = 0; n <= rows; n++)
+    for (let j = 0; j <= cols; j++) {
+      const u = (j * 2) / cols - 1,
+        t = n / rows
+      const normal = unit(
+        cross(sub(panel(u + 0.001, t), panel(u - 0.001, t)), sub(panel(u, t + 0.001), panel(u, t - 0.001))),
+      )
+      const i = m.vertex(panel(u, t), normal, 0xe6dccf, M.tulle)
+      if (j && n) m.quad(i - cols - 2, i - cols - 1, i, i - 1)
+    }
+  for (const sign of [-1, 1]) {
+    m.tube(
+      Array.from({ length: 34 }, (_, i) => panel(sign, i / 33)),
+      0.0015,
+      ceramic,
+      M.satin,
+      6,
+    )
+    for (let i = 0; i < 14; i++)
+      m.oval(panel(sign, (i + 0.4) / 14), [0.0026, 0.0026, 0.0026], ceramic, M.satin, 7, 5)
+  }
+  for (let j = 0; j < 2; j++)
+    m.tube(
+      Array.from({ length: 90 }, (_, i) => panel(i / 44.5 - 1, 1 - j * 0.006)),
+      0.0014,
+      ceramic,
+      M.satin,
+      5,
+    )
+  return m.finish()
+}
+
 export function ornament(id) {
   const m = new Mesh()
+  if (id === 6) coronet(m)
+  if (id === 7) orbit(m)
   if (id === 1 || id === 4) {
-    m.loop([0, 0.013, -0.004], 0.11, 0.137, 0.0026, gold, M.gold, [-0.31, 0, 0], 36, 0, PI)
+    m.tube(
+      Array.from({ length: 37 }, (_, i) => pearlBand((PI * i) / 36)),
+      0.00175,
+      gold,
+      M.gold,
+      6,
+    )
     for (let i = 0; i < 23; i++) {
       const a = ((i + 0.5) / 23) * PI
-      const p = add([0, 0.013, -0.004], rot([0.11 * cos(a), 0.137 * sin(a), 0], [-0.31, 0, 0]))
       const r = (i % 2 ? 0.0036 : 0.0052) + 0.0015 * sin(a)
-      m.oval(p, [r, r, r], ceramic, M.ceramic, 9, 7)
-    }
-    if (id === 4) {
-      for (let i = 0; i <= 14; i++) {
-        const x = (i - 7) / 7
-        m.tube(
-          [
-            [x * 0.086, 0.109, -0.084],
-            [x * 0.116, 0.073, -0.112],
-            [x * 0.123, -0.072, -0.138],
-            [x * 0.179, -0.247, -0.185],
-            [x * 0.232, -0.427 - 0.049 * cos(x * 5), -0.234],
-          ],
-          [0.008, 0.009, 0.011, 0.014, 0.016],
-          i % 2 ? 0xd2c6b5 : 0xe8e1d8,
-          M.velvet,
-          7,
-        )
-      }
+      m.oval(pearlBand(a), [r, r, r], ceramic, M.ceramic, 9, 7)
     }
   }
   if (id === 2) {
-    const at = [0.111, 0.057, 0.021]
-    const angles = [0.11, 1.13, 0.12]
-    m.box(at, [0.078, 0.009, 0.004], gold, M.gold, angles)
-    m.loop(at, 0.038, 0.0056, 0.0014, gold, M.gold, angles, 20)
+    const point = (s, h = 0) => {
+      const y = 0.061 + s * 0.01 + h,
+        z = 0.016 - 0.037 * s
+      return [0.099 * Math.sqrt(1 - (y / 0.135) ** 2 - ((z + 0.009) / 0.109) ** 2), y, z]
+    }
+    for (const d of [-1, 1])
+      m.tube(
+        Array.from({ length: 15 }, (_, i) => point(i / 7 - 1, d * 0.0045)),
+        0.0018,
+        gold,
+        M.gold,
+        7,
+      )
+    m.tube(
+      [
+        add(point(-1), [-0.022, 0, 0]),
+        ...Array.from({ length: 15 }, (_, i) => point(i / 7 - 1)),
+        add(point(1), [-0.022, 0, 0]),
+      ],
+      0.0043,
+      gold,
+      M.gold,
+      8,
+    )
     for (let i = -2; i <= 2; i++)
-      m.oval(add(at, rot([i * 0.012, 0, 0.003], angles)), [0.0027, 0.0027, 0.0027], 0xf1e6d3, M.ceramic, 8, 6)
+      m.oval(add(point(i / 2.4), [0.004, 0, 0]), [0.0031, 0.0031, 0.0031], 0xf1e6d3, M.ceramic, 8, 6)
   }
   if (id === 3) {
     for (let i = 0; i < 5; i++) {
-      const at = [-0.11 + i * 0.009, 0.057 + i * 0.019, -0.017 + 0.017 * i]
+      const y = 0.048 + i * 0.015,
+        z = -0.021 + 0.015 * i
+      const at = [-0.097 * Math.sqrt(1 - (y / 0.137) ** 2 - ((z + 0.009) / 0.109) ** 2), y, z]
       for (let j = 0; j < 6; j++) {
         const a = (TAU * j) / 6 + i
         m.oval(
@@ -504,7 +665,7 @@ export function ornament(id) {
           M.velvet,
           9,
           6,
-          [0, 0.35, a - PI * 0.5],
+          [0, -0.35, a - PI * 0.5],
         )
       }
       m.oval(add(at, [-0.003, 0, 0.013]), [0.0059, 0.0059, 0.006], gold, M.gold, 10, 6)
@@ -679,5 +840,6 @@ export function equip(engine, settings) {
 }
 export function decorate(engine, id) {
   if (id) engine.mesh(26, ornament(id))
-  engine.controls[37] = Number(Boolean(id))
+  if (id === 4) engine.mesh(42, veil())
+  engine.controls[37] = id
 }

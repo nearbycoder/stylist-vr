@@ -22,7 +22,8 @@ import {
 } from '../../content/techniques.js'
 import { investments, priceText, furniture } from '../../content/management.js'
 import { decorPicks } from '../../content/interiors.js'
-import { accessories } from '../art/tools.js'
+import { ornaments, prizeFor } from '../../content/ornaments.js'
+import { eventsFor, partyRole } from '../../content/events.js'
 import { clamp, blend } from '../art/mesh.js'
 import { angles, suggestedAngle, portfolio } from '../host/portfolio.js'
 import { money, hex } from './icons.js'
@@ -86,7 +87,10 @@ export class Tablet {
     this.hot = -1
   }
   refresh(event) {
-    if (event === 'finish' || event === 'booking') this.navigate('home')
+    if (event === 'finish' || event === 'booking') {
+      this.message = null
+      this.navigate('home')
+    }
     if (event === 'photo') this.albums()
     this.pending = true
   }
@@ -117,10 +121,11 @@ export class Tablet {
     const toggle = (key, name) =>
       action(name, () => g.preference(key, !p[key]), p[key] ? 'On' : 'Off', p[key])
     const jump = (target) => () => this.navigate(target)
+    const party = s.party
     const go = (job) => () => {
-      this.queued = job
-      if (s.grade.work && !g.booked) this.navigate('confirm')
-      else g.next(job)
+      this.queued = typeof job === 'function' ? job() : job
+      if (s.changingBooking) this.navigate('confirm')
+      else g.next(this.queued)
     }
     const heading = (title, subtitle, items, image = null, large = false) => ({
       title,
@@ -146,7 +151,12 @@ export class Tablet {
           : recipes[v.recipe].name + ' · ' + grade.score + '%'
       const work = g.booked
         ? [
-            action('Next client', () => g.next(), 'New appointment', true),
+            action(
+              s.advanceLabel,
+              () => (party?.complete ? this.navigate('clients') : g.next()),
+              party ? party.story.name : 'New appointment',
+              true,
+            ),
             action('Save photo', () => g.photograph()),
             link('Portfolio', 'portfolio'),
             link('Modes', 'modes'),
@@ -179,6 +189,12 @@ export class Tablet {
             link('How to play', 'help'),
             action('Exit VR', () => g.xr.end()),
           ]
+      if (party)
+        work.splice(
+          g.booked ? 2 : 3,
+          0,
+          link('Scorecard', 'party', party.complete ? party.average + '%' : party.role),
+        )
       if (!g.booked && !g.timed)
         work.splice(
           4,
@@ -195,7 +211,9 @@ export class Tablet {
               ? ' · Passed'
               : ' · Target ' + v.target)
       return heading(
-        clients[v.client].name + ' · ' + modes[v.mode].name,
+        clients[v.client].name +
+          ' · ' +
+          (party ? party.story.name + ' ' + (party.guest + 1) + '/3' : modes[v.mode].name),
         g.booked ? outcome + '   ' + response(g) : g.inspecting ? g.inspectionLabel : toolSummary(t),
         work,
       )
@@ -423,6 +441,27 @@ export class Tablet {
         action('Recenter', () => g.recenter()),
         toggle('mirror', 'Mirror'),
       ])
+    if (this.page === 'party' && party) {
+      const { story, guest, scores, average, earned, complete } = party
+      const prize = prizeFor(story.mode)
+      const goal = earned
+        ? 'Won · ' + prize + ' in Adornments'
+        : 'Average 90, with 80 or better on all three looks, to win the ' + prize + '.'
+      const who = v.party.cast
+      const rows = story.looks.map((look, i) =>
+        action(
+          clients[who[i]].name + (scores[i] === undefined ? '' : ' · ' + scores[i] + '%'),
+          () => this.notice(recipes[look].name),
+          partyRole(story.mode, i) + ' · ' + recipes[look].name,
+          i === guest,
+        ),
+      )
+      return heading(story.name + (complete ? ' · ' + average + '%' : ''), goal, [
+        ...rows,
+        link('Bookings', 'clients', 'See other events'),
+        g.booked && !complete ? action(s.advanceLabel, () => g.next()) : link('Back to chair', 'home'),
+      ])
+    }
     if (this.page === 'clients') {
       let items
       if (v.mode === 1 || g.relaxed)
@@ -440,6 +479,17 @@ export class Tablet {
             ),
           )
         if (v.mode !== 7) items.push(action('Refresh', () => s.queue(true)))
+        for (const event of eventsFor(v.mode).reverse()) {
+          const past = s.data.shows[event.id]
+          items.unshift(
+            action(
+              event.name,
+              go(() => s.invite(event.id)),
+              past ? (past.wins ? 'Won · ' : 'Best ') + past.best + '%' : 'New event · 3 looks',
+            ),
+          )
+        }
+        if (party) items.unshift(link('Scorecard', 'party', party.story.name))
       }
       if (s.canRestart) items.unshift(link('Restore original look', 'restoreLook', 'Keep this appointment'))
       return heading('Booking book', 'Choose your next client.', items)
@@ -457,11 +507,17 @@ export class Tablet {
         ),
       ])
     if (this.page === 'confirm')
-      return heading('Change client?', 'The new booking replaces unfinished work.', [
-        action('Change client', () => g.next(this.queued)),
-        action('Save photo', () => g.photograph()),
-        action('Keep styling', jump('home')),
-      ])
+      return heading(
+        'Change client?',
+        party && !party.complete
+          ? 'A new booking ends the event and clears its unfinished scores.'
+          : 'The new booking replaces unfinished work.',
+        [
+          action('Change client', () => g.next(this.queued)),
+          action('Save photo', () => g.photograph()),
+          action('Keep styling', jump('home')),
+        ],
+      )
     if (this.page === 'finish')
       return heading(
         'Reveal look?',
@@ -490,7 +546,16 @@ export class Tablet {
       return heading(
         'Adornment',
         'Finishing pieces stay in portfolio styles.',
-        accessories.map((name, id) => action(name, () => g.wear(id), '', id === s.accessory)),
+        ornaments.map(({ id, name, prize }) => {
+          const open = s.canWear(id)
+          const need = prize === 4 ? 'Win a wedding' : 'Win a show'
+          return action(
+            name,
+            () => (open ? g.wear(id) : this.notice(need)),
+            open ? '' : need,
+            id === s.accessory,
+          )
+        }),
       )
     if (this.page === 'salon') {
       const items = [link('Interior', 'decor')]

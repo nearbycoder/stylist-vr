@@ -302,6 +302,37 @@ try {
   await tile(0)
   await frames(6)
   assert.notEqual((await state(page)).slots[0].visit.seed, finished.visit.seed, 'next client not seated')
+  await tap(0.853, 0.92)
+  await tile(1)
+  await tile(4)
+  await frames(6)
+  assert.equal((await state(page)).mode, 4)
+  await tile(3)
+  assert.ok(await label('Orchard vows'))
+  await home()
+  const wedding = (await state(page)).slots[4].visit.party
+  for (let i = 0; i < 3; i++) {
+    assert.equal((await state(page)).slots[4].visit.client, wedding.cast[i])
+    for (let goal = 0; goal < 3; goal++) {
+      await tile(0)
+      await tile(goal)
+      await tile(4)
+    }
+    await tap(0.853, 0.92)
+    await tile(1)
+    await tile(0)
+    await frames(6)
+    const settled = (await state(page)).slots[4]
+    assert.ok(settled.receipt.score >= 94)
+    if (i < 2) await tile(0)
+  }
+  assert.equal((await state(page)).shows[0].wins, 1)
+  await tile(2)
+  await page.evaluate(() => headset.quaternion.set(0, Math.sin(0.35), 0, Math.cos(0.35)))
+  await frames(6)
+  await snap('xr-event')
+  assert.ok(await label('Won · Pearl tiara in Adornments'))
+  console.log('Three seated Bridal appointments, scorecard and reward passed in stereo.')
   await page.evaluate(() => headset.activeSession.end())
   await frame(page)
   assert.deepEqual(errors, [])

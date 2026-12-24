@@ -52,6 +52,8 @@ export const M = {
   lamp: 16,
   water: 17,
   brow: 18,
+  tulle: 19,
+  satin: 20,
 }
 
 export class Mesh {

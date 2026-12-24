@@ -1,4 +1,6 @@
 import { clients, recipes, modes } from '../../content/catalog.js'
+import { ornaments } from '../../content/ornaments.js'
+import { occasions, eventsFor, validParty, milestone } from '../../content/events.js'
 import { instructions } from '../../content/techniques.js'
 import { defaultDesign } from '../../content/interiors.js'
 import { STYLE_WORDS } from './engine.js'
@@ -16,6 +18,7 @@ const initial = () => ({
   pending: [],
   clients: {},
   daily: {},
+  shows: {},
   best: {},
   records: [],
   prefs: {
@@ -65,6 +68,7 @@ export function validVisit(v) {
     !at(modes, v.mode) ||
     !at(clients, v.client) ||
     !at(recipes, v.recipe) ||
+    !validParty(v) ||
     !Number.isInteger(v.seed) ||
     v.seed < 0 ||
     v.seed > 0xffffff ||
@@ -106,6 +110,22 @@ export class Studio {
   }
   get visit() {
     return this.engine.visit
+  }
+  get party() {
+    return milestone(this.visit, this.receipt)
+  }
+  get changingBooking() {
+    const party = this.party
+    return (
+      (!this.receipt && !!(this.grade.work || this.accessory)) ||
+      (!!party && !party.complete && party.scores.length > 0)
+    )
+  }
+  get advanceLabel() {
+    const group = this.party
+    if (!group) return this.visit.mode === 7 ? 'Try again' : 'Next client'
+    if (group.complete) return 'Bookings'
+    return this.visit.mode === 4 ? 'Next guest' : 'Next model'
   }
   get prefs() {
     return this.data.prefs
@@ -189,6 +209,17 @@ export class Studio {
     if (seed === null) seed = mode === 0 && this.account.completed === 0 ? 1 : randomSeed()
     return this.engine.offer({ mode, seed, client, recipe })
   }
+  invite(id, seed = randomSeed(), marks = [], cast = null) {
+    const v = this.engine.invite(id, seed, marks.length)
+    // Keep the original cast across releases, even when new profiles
+    // change the pool of eligible people halfway through a show.
+    cast ??= occasions[id].looks.map((_, slot) => this.engine.invite(id, seed, slot).client)
+    const client = cast[marks.length]
+    const job = client === v.client ? v : this.offer(v.mode, v.seed, client, v.recipe)
+    const ticket = { ...job, party: { id, seed, marks: [...marks], cast: [...cast] } }
+    if (!validParty(ticket)) throw Error('Invalid invitation')
+    return ticket
+  }
   queue(refresh = false) {
     const mode = this.data.mode
     if (mode === 7) return [this.offer(7)]
@@ -219,7 +250,15 @@ export class Studio {
     const mode = this.data.mode
     let visit = which
     if (!which) {
-      if (mode === 7 || !this.visit || this.visit.mode !== mode) visit = this.offer(mode)
+      const first = !this.visit || this.visit.mode !== mode
+      const events = eventsFor(mode)
+      const party = this.party
+      if (first && events.length) {
+        const featured = events.find((x) => !this.data.shows[x.id]?.wins) || events[0]
+        visit = this.invite(featured.id)
+      } else if (!first && this.receipt && party && !party.complete) {
+        visit = this.invite(party.story.id, party.seed, party.scores, this.visit.party.cast)
+      } else if (mode === 7 || first) visit = this.offer(mode)
       else visit = this.queue()[0]
     }
     this.seat(visit)
@@ -308,8 +347,15 @@ export class Studio {
     this.sync()
     return true
   }
+  canWear(id) {
+    if (!Number.isInteger(id) || !ornaments[id]) return false
+    const { prize } = ornaments[id]
+    if (!prize || this.visit.mode === 1 || this.visit.mode === 8) return true
+    return eventsFor(prize).some((x) => this.data.shows[x.id]?.wins > 0)
+  }
   wear(id) {
-    if (this.receipt || this.engine.grade().expired || id === this.accessory) return false
+    if (!this.canWear(id) || this.receipt || this.engine.grade().expired || id === this.accessory)
+      return false
     this.begin()
     this.accessory = id
     this.changed = true
@@ -358,6 +404,13 @@ export class Studio {
     this.receipt = r
     this.sync()
     this.dirty = true
+    const show = this.party
+    if (show?.complete) {
+      const record = (this.data.shows[show.story.id] ??= { best: 0, visits: 0, wins: 0 })
+      record.visits++
+      record.best = Math.max(record.best, show.average)
+      if (show.earned) record.wins++
+    }
     this.data.best[v.mode] = Math.max(this.data.best[v.mode] || 0, r.score)
     if (v.mode === 7) {
       const key = new Date(v.seed * 86400000).toISOString().slice(0, 10)

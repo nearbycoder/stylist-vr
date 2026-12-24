@@ -62,7 +62,28 @@ try {
     e.controls[13] = 0.59
     e.step(1 / 90)
     const lit = snapshot()
+    // Both ornaments share exactly the same comb. The only differing
+    // pixels should be the blended train, hidden at the wash station.
+    const shotOfVeil = {
+      width: 360,
+      height: 420,
+      client: 0,
+      angle: Math.PI,
+      accessory: 4,
+      quality: 1,
+      strokes: [{ tool: 22 }],
+    }
+    shot(shotOfVeil)
+    const veil = snapshot()
+    shot({ ...shotOfVeil, accessory: 1 })
+    const comb = snapshot()
+    shot({ ...shotOfVeil, basin: true })
+    const rinse = snapshot()
+    shot({ ...shotOfVeil, accessory: 1, basin: true })
+    const dry = snapshot()
     return {
+      veil: diff(veil, comb),
+      tucked: diff(rinse, dry),
       recovered,
       same,
       gl: gl.getError(),
@@ -77,6 +98,8 @@ try {
   assert.ok(result.restored.error < 0.4, 'previous scene must be visually preserved')
   assert.ok(result.shaved.changed > 5000, 'the fade should be visibly removed')
   assert.ok(result.lit.changed > 9000, 'lighting should change the scene')
+  assert.ok(result.veil.changed > 14000, 'the tulle should remain visible over the back of the hair')
+  assert.ok(result.tucked.error < 0.2, 'the veil should stay out of the water')
   assert.deepEqual(b.errors, [])
 } catch (error) {
   await b.snap('graphics-failure')

@@ -17,6 +17,7 @@ On a headset, open the same HTTPS page, choose **Enter VR** and use the in-world
 - **Cut and sculpt.** Freehand length, measured cuts, layers, a blunt perimeter, guards, fades, tapers, razor designs, facial hair and nine gathered styles.
 - **Treat and color.** Wet, lather, rinse, condition, detangle and style with heat. Mix pigments and paint roots, lengths, highlights, balayage and ombré. Foils and clips protect sections.
 - **Study your work.** Compare the requested look and the real cut from five angles, then photograph the transformation for a reusable portfolio.
+- **Style an event.** Eight wedding parties and runway shows link three clients each. Finish a set with consistent results to earn a tiara or pair of silver pins.
 - **Build a business.** Choose bookings, replenish products, buy training, hire a team, equip more stations and open up to three locations with their own interiors.
 - **Try ten modes.** Career, Creative, Barbershop, Makeover, Bridal Studio, Fashion Week, Hair Emergency, Daily Challenge, ASMR and Competition keep separate in-progress appointments.
 - **Work at your pace.** Adjust reach, input hand, chair height, recline, camera, movement, haptics, audio, detail and motion. The competition clock begins with the first successful stroke.
@@ -63,6 +64,7 @@ The installer verifies the upstream installer and compiler archive against pinne
 | `npm test` | Blood unit tests followed by the Node suites |
 | `npm run verify` | Packaged digests, Blood check, rebuild, tests, site bundle and a browser booking |
 | `npm run test:browser` | Desktop and touch gameplay, recovery, marketing interactions, films, stereo WebXR with emulated controllers and hands |
+| `npm run test:parties` | Three-client bridal and runway bookings, reload, change warning and awards |
 | `npm run test:restore` | Import, export, photo restoration and interrupted saves in Chrome |
 | `npm run test:profile` | Frame workload and WebGL timer samples on the local GPU |
 | `npm run test:engine` | The upstream Blood XR engine and JavaScript XR host test suites |

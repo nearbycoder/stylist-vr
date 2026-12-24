@@ -71,3 +71,70 @@ fn Pins.place_on(pins: Pins, mut w: bxr.World, head: bxr.input.Pose, light: f32,
         place(mut w,m,reflect(p),scale.mul(v(size,size,-size)),light,mirror)
     }
 }
+
+/// Fit to the rest silhouette. A swinging lock should never pull an attached
+/// ornament away from the head. The diameter is measured at both temples
+/// and includes a small correction for the curved shell.
+@derive(Copy)
+struct OrnamentFit {
+    scale: math.Vec3 = math.Vec3.ONE
+    shift: f32 = 0.0
+    back: f32 = 0.135
+}
+
+fn Hair.fit_ornament(h: Hair) -> OrnamentFit {
+    let left: f32 = 0.089
+    let right: f32 = 0.089
+    let front: f32 = 0.086
+    let high: f32 = 0.12
+    let back: f32 = 0.116
+    for i in 0..SCALP {
+        for p in h.locks[i].rest {
+            if p.y < -0.019 || p.y > 0.147 { continue }
+            if p.z < -0.055 && p.y < 0.036 && p.x.abs() < 0.04 { back = std.f32.max(back,-p.z) }
+            if p.y < 0.041 { continue }
+            if p.z.abs() < 0.045 && p.y < 0.083 {
+                let width = p.x.abs() + 3.1 * p.y * p.y + 3.5 * (p.z+0.009) * (p.z+0.009)
+                if p.x < 0.0 { left = std.f32.max(left,width) }
+                else { right = std.f32.max(right,width) }
+            }
+            if p.x.abs() > 0.05 { continue }
+            if p.z.abs() < 0.029 && p.y > 0.09 { high = std.f32.max(high,p.y + 5.4 * p.x * p.x) }
+            if p.z > 0.02 && p.y > 0.075 && p.y < 0.112 {
+                front = std.f32.max(front,p.z + 3.4*p.y*p.y + 3.1*p.x*p.x)
+            }
+        }
+    }
+    left = std.f32.min(left,0.146)
+    right = std.f32.min(right,0.146)
+    let x = 1.0 + ((left+right)*0.5-0.095)*11.6
+    let y = 1.0 + std.f32.min(high-0.12,0.024)*7.1
+    let z = 1.0 + std.f32.min(front-0.089,0.025)*9.7
+    OrnamentFit { scale: v(x,y,z), shift: (right-left)*0.5, back: std.f32.min(0.203,back+0.003) }
+}
+
+fn Game.ornament(mut g: Game, mut w: bxr.World, head: bxr.input.Pose, face: bool, mirror: bool) {
+    let id = g.config[37].to_u32()
+    let decorated = id > 0 && face
+    if !decorated {
+        for i in [EXTRA,EXTRA_REFLECT,TULLE,TULLE_REFLECT] { w.set_shown(g.items[i],false) }
+        g.garnish = 0
+        return
+    }
+    if g.hair.dirty || g.garnish != id { g.fit = g.hair.fit_ornament() }
+    g.garnish = id
+    let fit = g.fit
+    let ribbon = id == 5
+    let scale = if ribbon { math.Vec3.ONE } else { fit.scale }
+    let offset = if ribbon { v(0.0,0.0,0.145-fit.back) } else { v(fit.shift,0.0,0.0) }
+    let pose = head.compose(bxr.input.Pose { pos: offset, rot: math.Quat.IDENTITY })
+    let reflection = reflect(pose)
+    let reversed = scale.mul(v(1.0,1.0,-1.0))
+    let exposure = g.config[13]
+    place(mut w,g.items[EXTRA],pose,scale,exposure,true)
+    place(mut w,g.items[EXTRA_REFLECT],reflection,reversed,exposure,mirror)
+    // The pearl comb stays in the hair. Take the train off for the basin.
+    let veil = id == 4 && g.config[38] <= 0.5
+    place(mut w,g.items[TULLE],pose,scale,exposure,veil)
+    place(mut w,g.items[TULLE_REFLECT],reflection,reversed,exposure,mirror && veil)
+}

@@ -258,6 +258,20 @@ pub fn rule(id: u32) -> Rule {
     }
 }
 
+pub const OCCASION_COUNT: u32 = 8
+pub fn occasion(id: u32) -> Occasion {
+    match id {
+        0 => Occasion { mode: 4, looks: [32, 27, 33] }
+        1 => Occasion { mode: 4, looks: [29, 31, 13] }
+        2 => Occasion { mode: 4, looks: [34, 14, 16] }
+        3 => Occasion { mode: 4, looks: [34, 28, 15] }
+        4 => Occasion { mode: 5, looks: [31, 35, 17] }
+        5 => Occasion { mode: 5, looks: [18, 30, 22] }
+        6 => Occasion { mode: 5, looks: [23, 16, 26] }
+        _ => Occasion { mode: 5, looks: [32, 28, 31] }
+    }
+}
+
 pub const TOOL_INFO_COUNT: u32 = 24
 pub fn tool_info(id: u32) -> (u32, i32) {
     match id {
