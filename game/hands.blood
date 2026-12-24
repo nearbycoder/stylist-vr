@@ -41,6 +41,7 @@ const ON_CHAIR: u32 = 12
 const ON_HAIR: u32 = 13
 const ON_RECALL: u32 = 14
 const ON_MENU: u32 = 15
+const ON_RADIO: u32 = 16
 
 // The parts of the station that are out. A first lesson brings them one by one.
 const HAS_RACK: u32 = 1
@@ -53,6 +54,7 @@ const HAS_BOARD: u32 = 64
 const HAS_CHAIR: u32 = 128
 const HAS_HAIR: u32 = 256
 const HAS_BUTTONS: u32 = 512
+const HAS_RADIO: u32 = 1024
 
 const POTS: u64 = 24
 
@@ -217,7 +219,7 @@ fn Game.screen(g: Game, h: u64, a: bxr.interact.Actor, pose: bxr.input.Pose, siz
 
 /// The station waits by the chair, so it is out of reach across the room.
 fn Game.has(g: Game, bit: u32) -> bool {
-    if g.tuck > 0.45 && bit & (HAS_RACK | HAS_CARD | HAS_BELL | HAS_CAMERA) != 0 { return false }
+    if g.tuck > 0.45 && bit & (HAS_RACK | HAS_CARD | HAS_BELL | HAS_CAMERA | HAS_RADIO) != 0 { return false }
     g.config[65].to_u32() & bit != 0
 }
 
@@ -324,6 +326,19 @@ fn Game.reach_for(g: Game, h: u64, a: bxr.interact.Actor, side: f32, eye: math.V
         let at = camera_rest(g.desk,side).pos
         if palm.hold.pos.distance(at) < 0.085 || palm.middle.distance(at) < 0.075 {
             return Focus { kind: ON_CAMERA,point: at }
+        }
+    }
+    if g.has(HAS_RADIO) {
+        let set = radio_pose(g.desk,side)
+        for p in [palm.tip,end] {
+            let q = set.rot.conjugate().mul_vec3(p.sub(set.pos))
+            if q.x.abs() < 0.064 && q.y.abs() < 0.050 && q.z.abs() < 0.042 { return Focus { kind: ON_RADIO,point: set.pos } }
+        }
+        if empty && a.aim.pos.distance(set.pos) < 0.9 {
+            let along = set.pos.sub(a.aim.pos).dot(a.aim.forward())
+            if along > 0.0 && a.aim.pos.add(a.aim.forward().scale(along)).distance(set.pos) < 0.040 {
+                return Focus { kind: ON_RADIO,point: set.pos,far: along }
+            }
         }
     }
     if g.has(HAS_RACK) {
@@ -550,7 +565,7 @@ fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bx
             g.feedback[base + 31] = focus.b
             // A finger 5 cm in front of the glass is at -0.0, the glass is -0.05.
             let through = screen && focus.far <= -0.043
-            let touch = through || focus.kind == ON_BELL && focus.far <= 0.0 || focus.kind == ON_POT
+            let touch = through || (focus.kind == ON_BELL || focus.kind == ON_RADIO) && focus.far <= 0.0 || focus.kind == ON_POT
             let choose = press && work.armed
             if (touch || choose) && !work.touched {
                 command = focus.kind
@@ -560,10 +575,11 @@ fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bx
             }
             if focus.kind == ON_STOW && !choose { work.touched = false }
             if !touch && !held && (focus.far > -0.030 || !screen) { work.touched = false }
-            if screen && focus.kind != ON_SLATE || focus.far > 0.0 {
+            if screen && focus.kind != ON_SLATE && (focus.kind != ON_TAB || focus.far <= 0.0) {
                 place(mut w,g.items[if h == 0 { LEFT } else { CURSOR }],bxr.input.Pose { pos: focus.point,rot: f.head.rot },math.Vec3.splat(0.006),0.0,true)
             }
-            if focus.far > 0.05 { place(mut w,g.items[BEAM],a.aim,v(1.0,1.0,focus.far),0.0,true) }
+            // Only a screen across the room needs a ray. Things within reach glow.
+            if focus.far > 0.05 && screen && focus.kind != ON_TAB { place(mut w,g.items[BEAM],a.aim,v(1.0,1.0,focus.far),0.0,true) }
         } else if !held { work.touched = false }
         work.busy = focus.kind != 0 && screen
 
@@ -755,6 +771,12 @@ fn Game.furnish(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, side: f32, ho
         place(mut w,g.items[FRAME],tablet,math.Vec3.splat(size),0.0,true)
     }
     if g.has(HAS_RACK) { g.lay_rack(mut w,rack_pose(g.desk,side),f,hover,-1) }
+    let set = radio_pose(g.desk,side)
+    let station = std.f32.clamp(c[99],0.0,3.0)
+    let playing = station > 0.5
+    place(mut w,g.items[RADIO],set,math.Vec3.ONE,0.0,g.has(HAS_RADIO))
+    let dial = bxr.input.Pose { pos: set.point(v(-0.030 + 0.020 * station,0.0135,0.0236)),rot: set.rot }
+    place(mut w,g.items[NEEDLE],dial,math.Vec3.ONE,0.0,g.has(HAS_RADIO) && playing)
     let shelf = g.has(HAS_CARD) || g.has(HAS_BELL) || g.has(HAS_CAMERA)
     place(mut w,g.items[SHELF],shelf_pose(g.desk,side),v(side,1.0,1.0),0.0,shelf)
     place(mut w,g.items[CARD],card_pose(g.desk,side),math.Vec3.ONE,0.0,g.has(HAS_CARD) && !menu)

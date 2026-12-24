@@ -20,6 +20,14 @@ Player height is a lift on the tracking rig (word 91). Reach (word 92) moves the
 
 [Lesson](../src/host/lesson.js) reads the same reports. Its steps are in [content/lesson.js](../content/lesson.js), and each one waits for the action itself, not a button.
 
+## Clients and staging
+
+[presence.blood](../game/presence.blood) adds breath, attention and gestures to the head on top of the chair's pose. It settles whenever an instrument touches the hair. Control words 93 to 96 carry whether it is on, the jaw, a flinch and a gesture. [Guest](../src/host/guest.js) decides what the client says and does. It never talks over Odette.
+
+A voice plays from the client's mouth through an HRTF panner. An analyser on the same clip opens the jaw. `mouth` in [client.js](../src/art/client.js) weights each point of the shared head by its distance along the skin to either lip, so touching lips part cleanly. It finds the inside of the mouth by following the closed loop of edges where the lips meet. The jaw weight shares a vertex channel with the complexion's depth.
+
+[stage.blood](../game/stage.blood) draws the sign and the dark. `Runtime.curtain` lowers the lights, changes something, and raises them. The street behind the windows is in the fragment shader. Each layer is intersected at its real distance from the eye, which gives correct stereo and parallax without geometry.
+
 ## Frame data
 
 1. The host fills Blood XR's view and input words. Flat mode unprojects an off-center pointer ray through the camera. WebXR uses the runtime's eye, aim, grip and hand poses. The game control block includes chair targets, comfort settings, tool, section and brush radius.

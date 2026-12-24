@@ -115,18 +115,26 @@ void main(){
   normal=turn(a_normal.xyz * sign(i_scale.xyz));
   details = vec4(a_uv.y,i_scale.w,0.,0.);
 #if SHADE == 82
-  skinUV=a_skin;
+  // The last channel carries the complexion's depth and how far a point
+  // follows the lower jaw. Lips part along their own seam.
+  float packed=floor(a_skin.w*65535.+.5);
+  float hinge=mod(packed,256.)/255.;
+  skinUV=vec4(a_skin.xyz,floor(packed/256.)/255.);
   roots=scalp(here);
   etched=texelFetch(u_texture,ivec2(16,0),0).w;
   whiskers=mod(i_scale.w,512.)>=256.?stubble(here):vec4(0.);
-  details.w=floor(i_scale.w/512.);
+  details.w=mod(floor(i_scale.w/512.),4.);
   uint d=uint(a_uv.y);
   vec4 delta=(vec4(uvec4(d, d>>6, d>>12, d>>18)&63u)-32.)*.00045;
   float closing=mod(i_scale.w,2.);
   float smile=floor(mod(i_scale.w,256.)*.5)*.01;
-  here.yz+=delta.xy*closing;
+  // Rested eyes sit a little wider than the scan.
+  here.yz+=delta.xy*(closing-.19);
   here.xy+=delta.zw*smile;
   here.z-=length(delta.zw)*.26*smile;
+  float open=floor(i_scale.w/2048.)/31.*.17*hinge;
+  vec2 jawbone=here.yz-vec2(-.018,.012);
+  here.yz+=vec2(-open*jawbone.y,open*jawbone.x);
   // The back of the neck faces away from the key. Avoid projecting
   // an additional hard shadow through the skull onto that surface.
   float keyCos=dot(a_normal.xyz,vec3(-.28,.768,.576));
@@ -234,6 +242,59 @@ vec3 roomReflection(vec3 R){
   return mix(vec3(.068,.03,.023),vec3(.55,.47,.397),ceiling)+
      (lamps+strip)*warm*2.2+vec3(3.1)*pow(max(0.,dot(R,keyLight)),18.);
 }
+#if SHADE == 81
+// A wet evening street beyond the glass. Every layer is a real distance from
+// the eye, so the two eyes and a moving head see depth, not a poster.
+vec3 block(vec3 p,vec3 dir,float depth,float width,float tall,float seed,vec3 behind){
+  vec2 q=p.xy+dir.xy/max(.12,abs(dir.z))*depth;
+  float col=floor(q.x/width);
+  float h=hash(vec2(col,seed));
+  float roof=tall*(.45+.75*h)-3.2;
+  float aa=fwidth(q.y)+.0001;
+  float inside=1.-smoothstep(roof-aa,roof+aa,q.y);
+  vec2 cell=vec2(fract(q.x/width)*floor(3.+3.*h),(q.y+90.)/1.55);
+  vec2 id=floor(cell)+vec2(col*17.,seed*31.);
+  vec2 f=fract(cell);
+  vec2 soft=fwidth(cell)+.02;
+  float pane=smoothstep(.20-soft.x,.20+soft.x,f.x)*(1.-smoothstep(.80-soft.x,.80+soft.x,f.x))*
+             smoothstep(.24-soft.y,.24+soft.y,f.y)*(1.-smoothstep(.76-soft.y,.76+soft.y,f.y));
+  pane=mix(pane,.33,clamp(max(soft.x,soft.y)*1.6-.3,0.,1.));
+  float r=hash(id);
+  vec3 lamp=mix(vec3(1.,.62,.27),vec3(.62,.74,1.),step(.80,hash(id+7.)));
+  vec3 wall=mix(vec3(.030,.021,.041),behind,.42);
+  return mix(behind,wall+lamp*pane*step(.64,r)*(.12+.52*hash(id+3.)),inside);
+}
+vec3 evening(vec3 p,vec3 dir){
+  float time=mod(e_lamp_color.w,512.);
+  // Drops bend the view. A few run down the pane.
+  vec2 g=p.xy*vec2(34.,19.);
+  float lane=hash(vec2(floor(g.x),4.));
+  float run=fract(g.y*.16+time*(.05+.11*lane)+lane*7.);
+  vec2 d=vec2(fract(g.x)-.5-.16*sin(g.y*1.7+lane*9.),(run-.5)*2.3);
+  float drop=smoothstep(.30,.06,length(d*vec2(1.5,2.6)))*step(.38,lane);
+  float trail=smoothstep(.17,.02,abs(d.x))*smoothstep(0.,.5,run-.5)*.20*step(.38,lane);
+  vec2 bead=fract(p.xy*61.)-.5;
+  float mist=smoothstep(.27,.10,length(bead))*step(.80,hash(floor(p.xy*61.)));
+  dir=normalize(dir+vec3((d*drop*.55+bead*mist*.8),0.));
+  float up=dir.y/max(.12,abs(dir.z));
+  vec3 sky=mix(vec3(.31,.128,.118),vec3(.040,.034,.088),smoothstep(-.02,.85,up));
+  vec3 c=sky;
+  c=block(p,dir,58.,7.,30.,3.,c);
+  c=block(p,dir,27.,5.4,15.5,11.,c);
+  // Street lamps and passing headlights, soft with distance.
+  vec2 s=p.xy+dir.xy/max(.12,abs(dir.z))*13.;
+  float street=1.-smoothstep(-3.6,-1.1,s.y);
+  c=mix(c,vec3(.055,.032,.040),street*.7);
+  float post=(fract(s.x/4.6+.3)-.5)*4.6;
+  c+=vec3(1.,.60,.27)*(.9*exp(-9.*(post*post+(s.y-.35)*(s.y-.35)))+.10*exp(-.7*(post*post+(s.y-.35)*(s.y-.35))));
+  float car=(fract(s.x/15.+time*.032)-.5)*15.;
+  float back=(fract(s.x/19.-time*.026)-.5)*19.;
+  float low=(s.y+2.25)*(s.y+2.25);
+  c+=vec3(1.,.90,.72)*.55*exp(-5.*(car*car+low))+vec3(1.,.13,.09)*.50*exp(-7.*(back*back+(s.y+2.0)*(s.y+2.0)));
+  c+=vec3(1.,.82,.62)*(drop*.05+mist*.035+trail*.10);
+  return c*1.25;
+}
+#endif
 void main(){
   vec3 N=normalize(normal);
   vec3 V=normalize(viewDir);
@@ -253,6 +314,10 @@ void main(){
     smoothstep(.015,.046,here.z)*(1.-smoothstep(.065,.077,abs(here.x)));
   vec3 tone=(albedo*1.025+.009)*sq(skinUV.w*1.5);
   base=mix(base,tone,.86*coverage);
+  // Painted albedo runs orange in the deepest complexions. Bring them back
+  // to brown without touching lighter skin.
+  float depth=dot(base,vec3(.3,.55,.15));
+  base=mix(depth*vec3(1.24,.95,.78),base,mix(.42,1.,smoothstep(.05,.36,depth)));
   // Soft wrap lighting and color bleed at the terminator.
   float facing=sat(.46+.54*dot(N,keyLight));
   float fill=sat(.53+.47*dot(N,vec3(.5,.12,.84)));
@@ -338,7 +403,7 @@ void main(){
     result+=base*pow(fres,.7)*1.7+spec*.021+warm*.021*fres;
   }else if(m==5){
     float pool=.5+.5*cos(here.x*5.3+here.z*4.);
-    result*=.3+pool*1.2*(.3+.7*band(here.y-1.42,1.3));
+    result*=.62+pool*1.1*(.34+.66*band(here.y-1.42,1.7));
   }else if(m==6 || m==7){
     vec2 q=here.xz+here.y*vec2(.3,1.2);
     float wave=sin(q.x*9.+sin(q.y*4.3)+.5*sin(q.y*13.+q.x*22.));
@@ -380,6 +445,16 @@ void main(){
   else if(m==15){result=base;}
   else if(m==16){result=base*3.;}
   else if(m==17){result=base*light+.42*warm*fres+spec*.21;}
+  else if(m==21){
+    // The ceiling takes its light from the ring and the two long strips.
+    float ring=abs(length(world.xz-vec2(0.,-.41))-.70);
+    float strip=abs(abs(world.x)-1.63);
+    result=base*.55+warm*(.115*exp(-ring*2.9)+.15*exp(-strip*3.6))*(1.+ev);
+  }
+  else if(m==22){
+    color=vec4(film(evening(world,-V)*.75),1.);
+    return;
+  }
   if(m!=3 && m!=10 && m!=9) result*=clamp(1.+ev,.5,1.65);
   if(m==16){
     result*=vec3(1.0,.77,.60)*(.64+.94*ndv);
@@ -390,7 +465,7 @@ void main(){
     result+=warm*(.64*exp(-15.*bulb)+.075*exp(-4.8*bulb)+.055*track);
   }
   float nearRoom=1.-smoothstep(1.25,4.95,length(viewDir));
-  result *= .39+.61*nearRoom;
+  result *= .56+.44*nearRoom;
 #endif
   color=vec4(film(result*.75),1.);
 }

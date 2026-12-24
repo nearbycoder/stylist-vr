@@ -18,6 +18,8 @@ All saves and photos stay in the browser's local storage and IndexedDB. Export a
 
 ## In the salon
 
+- **Stay a while.** A wet evening street moves behind the windows, the lights rise as you arrive, and the radio on your shelf plays three records.
+- **Meet real clients.** In VR they breathe, look at you, talk, flinch at a tug and light up when they love the result. All 28 have their own voice, and the card captions every line.
 - **Use your hands.** In VR the tools, the bell, the camera and the paint are objects you pick up, one in each hand. Menus stay on your wrist until you ask for them.
 - **Cut and sculpt.** Freehand length, measured cuts, layers, a blunt perimeter, guards, fades, tapers, razor designs, facial hair and nine gathered styles.
 - **Treat and color.** Wet, lather, rinse, condition, detangle and style with heat. Mix pigments and paint roots, lengths, highlights, balayage and ombré. Foils and clips protect sections.

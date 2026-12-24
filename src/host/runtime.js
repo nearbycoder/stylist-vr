@@ -17,6 +17,7 @@ import { Soundstage } from './sound.js'
 import { ToolRack } from '../art/rack.js'
 import { complexions } from '../art/hands.js'
 import { Hands } from './hands.js'
+import { Guest } from './guest.js'
 import { Lesson } from './lesson.js'
 
 const moneyErrors = {
@@ -193,6 +194,8 @@ export class Runtime {
     c[49] = +p.lowMotion
     c[64] = +this.handsOn
     c[91] = p.stature
+    c[99] = p.music
+    if (this.xr && !this.opening) this.sound.tune(p.music)
     c[92] = p.arm
     c[89] = complexions[p.skin] ?? complexions[2]
     this.rack?.sync()
@@ -239,7 +242,7 @@ export class Runtime {
   paintFurther() {
     const { e, studio } = this
     const score = studio.grade.score
-    e.controls[11] = this.booked ? clamp((score - 30) / 61) : 0.13 + score * 0.0032
+    this.smile = e.controls[11] = this.booked ? clamp((score - 30) / 61) : 0.13 + score * 0.0032
     const look = studio.accessory
     if (look !== this.adorned) {
       decorate(e, studio.accessory)
@@ -651,6 +654,10 @@ export class Runtime {
       this.rack ??= new ToolRack(this)
       this.hands ??= new Hands(this)
       this.lesson ??= new Lesson(this)
+      this.guest ??= new Guest(this)
+      // The first time in, a sign waits in the dark. Later the lights just rise.
+      this.stage = { phase: this.welcomed || !this.prefs.handsOn ? 'rise' : 'title', t: 0, sign: 0, dark: 1 }
+      this.guest.reset()
       e.controls[64] = +this.handsOn
       e.controls[89] = complexions[this.prefs.skin]
       this.rack.sync()
@@ -684,6 +691,11 @@ export class Runtime {
     const holder = document.getElementById('studio')
     if (holder && holder.firstElementChild !== this.e.canvas) holder.prepend(this.e.canvas)
     this.xr = null
+    this.stage = null
+    this.greeted = false
+    this.sound.tune(0)
+    this.sound.quiet()
+    for (const i of [93, 94, 95, 96, 97, 98]) this.e.controls[i] = 0
     this.panelOpen = true
     this.e.controls[43] = this.e.controls[50] = this.e.controls[64] = 0
     this.choose(this.settings, false)
@@ -696,6 +708,60 @@ export class Runtime {
     this.resize()
     this.emit('xr', false)
     this.loop = window.requestAnimationFrame(this.frame)
+  }
+  get opening() {
+    return this.stage?.phase === 'title' || this.stage?.phase === 'bloom'
+  }
+  // Lights down, change something, lights up.
+  curtain(change) {
+    if (!this.xr) change()
+    else if (this.stage?.phase !== 'fall') this.stage = { phase: 'fall', t: 0, sign: 0, dark: 0, change }
+  }
+  // Runs the title, the rise of the lights and the curtain between clients.
+  direct(dt) {
+    const c = this.e.controls
+    const s = this.stage
+    c[93] = 1
+    if (!s) return
+    s.t += dt
+    if (s.phase === 'title') {
+      s.sign = Math.min(1, s.sign + dt * 1.5)
+      const touched = this.e.feedback[146]
+      // It opens by itself for anyone who waits.
+      if (s.t > 0.9 && (touched || s.t > 6)) {
+        if (touched) for (const h of [0, 1]) this.hands.buzz(h, 0.55, 90)
+        this.sound.welcome()
+        s.phase = 'bloom'
+      }
+    } else if (s.phase === 'bloom') {
+      s.sign -= dt * 2.1
+      if (s.sign <= 0) this.arrive()
+    } else if (s.phase === 'fall') {
+      s.dark = Math.min(1, s.dark + dt * 3.4)
+      if (s.dark === 1) {
+        const { change } = s
+        s.phase = 'rise'
+        change?.()
+      }
+    } else if (s.phase === 'rise') {
+      if (!this.greeted) this.arrive()
+      s.dark -= dt * (this.prefs.lowMotion ? 3 : 0.95)
+      if (s.dark <= 0) this.stage = null
+    }
+    c[97] = this.stage ? clamp(s.dark) : 0
+    c[98] = this.stage ? clamp(s.sign) : 0
+  }
+  // The salon is open: the record starts and Odette, or the client, says hello.
+  arrive(now = false) {
+    if (this.stage) Object.assign(this.stage, { phase: 'rise', sign: 0 })
+    if (now) this.stage = null
+    this.e.controls[97] = this.stage ? this.stage.dark : 0
+    this.e.controls[98] = 0
+    if (this.greeted) return
+    this.greeted = this.welcomed = true
+    this.sound.tune(this.prefs.music)
+    if (this.handsOn && Lesson.due(this.prefs)) this.lesson.start()
+    else this.guest.event('booking')
   }
   frame(now, frame) {
     const { e, xr, studio } = this
@@ -722,17 +788,18 @@ export class Runtime {
       e.controls[53] = a
       e.controls[54] = b
     }
+    if (xr) this.guest.update(dt)
     if (this.handsOn) this.hands.before()
     e.step(dt, pose, frame)
+    e.controls[95] = e.controls[96] = 0
+    if (xr) this.direct(dt)
     if (mixing || this.stirred) this.stirBowl(now)
     if (xr && this.waitingForHeight) {
       if (this.waitingForHeight > 1) this.waitingForHeight--
       else {
-        const entering = this.waitingForHeight === true
         this.waitingForHeight = false
         this.calibrate()
         this.emit('chair')
-        if (entering && this.handsOn && Lesson.due(this.prefs)) this.lesson.start()
       }
     }
     if (this.handsOn) {

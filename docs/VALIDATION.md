@@ -16,6 +16,7 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | `npm run test:restore` | Download and import a backup with editable portfolio, recover a damaged local save |
 | `npm run test:site` | Responsive layout, campaign controls, both films with captions and seeking, WebGL looks, tools, rooms, comparison sliders, all mode links and launch |
 | `npm run test:hands` | Odette's whole lesson in the stereo emulator, once with controllers and once with tracked hands. Height, reach, walking, two-hand cutting, wrist undo, palette, bell and camera |
+| `npm run test:presence` | The opening sign, a client's voice, lips and flinch, the radio, and the lights between two guests |
 | `npm run test:xr` | Working from a distance. Stereo emulator, controller, hand, virtual tablet, camera picture checks, payment, a three-guest wedding, award and desktop return |
 | `npm run test:profile` | Workload report in `test-results/profile.json` |
 | `npm run test:native` and `npm run test:android` | See [native evidence](NATIVE.md) |

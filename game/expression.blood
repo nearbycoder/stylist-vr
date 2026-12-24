@@ -9,6 +9,8 @@ struct Expression {
     lids: f32 = 0.0
     smile: f32 = 0.0
     blink: f32 = 0.0
+    /// How far the mouth is open. The host follows the voice.
+    jaw: f32 = 0.0
 }
 
 fn Expression.update(mut m: Expression, g: Game, f: bxr.input.Frame, head: bxr.input.Pose, snap: bool) {
@@ -24,6 +26,7 @@ fn Expression.update(mut m: Expression, g: Game, f: bxr.input.Frame, head: bxr.i
         .add(v(glance,glance * 0.38,0.0)).max(math.Vec3.splat(-1.0)).min(math.Vec3.ONE)
     let ease = if snap || still { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 11.0) }
     m.look = m.look.lerp(target,ease)
+    m.jaw += (sat(g.config[94]) - m.jaw) * (if snap { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 34.0) })
     m.lids += (wash - m.lids) * ease
     m.smile += (sat(g.config[11]) - m.smile) * ease
     let cycle = 3.72 + 1.44 * rand(g.visit.seed ^ 5731)
@@ -44,4 +47,5 @@ fn Expression.eyes(m: Expression, light: f32) -> f32 {
 
 fn Expression.face(m: Expression, facial: bool, light: f32) -> f32 {
     std.f32.floor(m.smile * 100.0) * 2.0 + m.blink + (if facial { 256.0f32 } else { 0.0 }) + light * 512.0
+        + std.f32.floor(m.jaw * 31.0) * 2048.0
 }

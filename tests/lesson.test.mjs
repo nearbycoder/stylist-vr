@@ -82,3 +82,37 @@ test('two hands can work at once, and one undo takes both back', async () => {
   assert.ok(s.travel(-1))
   assert.deepEqual(s.engine.save(), original)
 })
+test('every client has a voice and every line was recorded by every speaker', async () => {
+  const { lines: said, speakers, voiceOf } = await import('../content/voices.js')
+  const { clients } = await import('../content/catalog.js')
+  const heard = new Set()
+  for (const c of clients) {
+    const { voice, pitch } = voiceOf(c.name)
+    heard.add(voice + pitch)
+    assert.ok(speakers.includes(voice), c.name)
+    if (c.age === 'Child') assert.ok(pitch > 1.1, c.name)
+    if (c.age === 'Senior') assert.ok(pitch <= 1, c.name)
+  }
+  assert.equal(heard.size, clients.length, 'no two clients sound the same')
+  for (const speaker of speakers)
+    for (const id of Object.keys(said))
+      assert.ok(
+        (await stat('public/audio/cast/' + speaker + '/' + id + '.mp3')).size > 2500,
+        speaker + ' ' + id,
+      )
+})
+test('music, its volume and nothing else unknown survive a backup', async () => {
+  const s = await load()
+  Object.assign(s.prefs, { music: 3, score: 0.2 })
+  const bundle = JSON.parse(JSON.stringify({ game: 'Velour', studio: s.record(), photos: [] }))
+  assert.equal(validateBackup(bundle, s.engine.x.module).prefs.music, 3)
+  for (const [key, value] of [
+    ['music', 9],
+    ['music', 0.5],
+    ['score', 4],
+  ]) {
+    const bad = structuredClone(bundle)
+    bad.studio.prefs[key] = value
+    assert.throws(() => validateBackup(bad, s.engine.x.module), key + ' ' + value)
+  }
+})

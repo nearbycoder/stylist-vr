@@ -54,6 +54,8 @@ export const M = {
   brow: 18,
   tulle: 19,
   satin: 20,
+  cove: 21,
+  city: 22,
 }
 
 export class Mesh {

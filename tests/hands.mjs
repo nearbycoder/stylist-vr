@@ -111,7 +111,9 @@ async function play(kind, part) {
 
     // The bell asks once, then finishes. A third ring seats the next client.
     await t.move('left', [-0.25, 1.2, -0.15], { turn: [0, 0, 0, 1] })
-    const guest = await t.game((g) => (g.studio.whole({ tool: 5 }), g.visit.seed))
+    await t.game((g) => g.next(g.studio.offer(1, 1, 0, 0)))
+    await t.frames(10)
+    const guest = await t.game((g) => (g.studio.whole({ tool: 5 }), (g.hands.sure = 0), g.visit.seed))
     for (const booked of [false, true]) {
       await touch('left', bell)
       assert.equal(await t.game((g) => !!g.booked), booked)
@@ -120,7 +122,8 @@ async function play(kind, part) {
     }
     await look('receipt')
     await touch('left', bell)
-    await t.frames(20)
+    // The lights go down before anyone changes places.
+    await t.frames(80)
     assert.notEqual(await t.game((g) => g.visit.seed), guest)
     assert.deepEqual(t.errors, [])
     console.log('ok: colour and reveal with ' + kind)

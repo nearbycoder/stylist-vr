@@ -73,6 +73,9 @@ export async function headset(options = {}) {
     await action(page, 'xr').click()
     await page.waitForFunction(() => Boolean(headset.activeSession))
     await frames(8)
+    // Step past the title, which has its own test.
+    if (!options.title) await page.evaluate(() => document.getElementById('view').game.arrive(true))
+    await frames(6)
   }
   const use = async (next) => {
     kind = next

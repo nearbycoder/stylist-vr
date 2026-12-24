@@ -1,6 +1,7 @@
 // Everything around the chair that answers to a hand. These props replace the
 // menus: a bell to call the next client, a camera, a card and a palette.
 import { Mesh, M, PI, curve } from './mesh.js'
+import { monogram } from './studio.js'
 import { colors } from '../../content/catalog.js'
 
 const gold = 0xdeae73,
@@ -33,11 +34,12 @@ export function propKit(engine) {
     ring = new Mesh(),
     arrow = new Mesh()
 
-  shelf.box([0, -0.002, 0], [0.3, 0.014, 0.142], walnut, M.wood)
-  shelf.box([0, 0.0055, 0], [0.284, 0.002, 0.127], 0x32161f, M.velvet)
+  // The open end has room for the radio.
+  shelf.box([-0.062, -0.002, 0], [0.424, 0.014, 0.142], walnut, M.wood)
+  shelf.box([-0.062, 0.0055, 0], [0.408, 0.002, 0.127], 0x32161f, M.velvet)
   for (const s of [-1, 1]) {
-    shelf.box([0, 0.004, s * 0.0715], [0.302, 0.006, 0.0035], gold, M.gold)
-    shelf.box([s * 0.151, 0.004, 0], [0.0035, 0.006, 0.146], gold, M.gold)
+    shelf.box([-0.062, 0.004, s * 0.0715], [0.426, 0.006, 0.0035], gold, M.gold)
+    shelf.box([s * 0.213 - 0.062, 0.004, 0], [0.0035, 0.006, 0.146], gold, M.gold)
   }
   shelf.cylinder([0, -0.33, -0.02], 0.011, 0.65, gold, M.gold, 12)
   shelf.cylinder([0, -0.014, -0.02], 0.03, 0.012, gold, M.gold, 16)
@@ -165,7 +167,45 @@ export function propKit(engine) {
     M.lit,
     5,
   )
+  const radio = new Mesh(),
+    needle = new Mesh(),
+    title = new Mesh(),
+    veil = new Mesh()
+  radio.box([0, 0, 0], [0.116, 0.068, 0.044], walnut, M.wood)
+  radio.box([0, 0, 0.0222], [0.108, 0.06, 0.0015], 0x2a141c, M.leather)
+  radio.box([-0.012, 0.0165, 0.0232], [0.08, 0.02, 0.0015], 0xf5e4c4, M.ceramic)
+  for (let i = 0; i < 13; i++)
+    radio.box([-0.047 + i * 0.0058, 0.0225, 0.0241], [0.0006, i % 4 ? 0.003 : 0.006, 0.0004], 0x4b2430, M.ink)
+  for (let i = 0; i < 7; i++)
+    radio.box([-0.012, -0.002 - i * 0.0043, 0.0234], [0.08, 0.0019, 0.0016], gold, M.gold)
+  for (const [y, r] of [
+    [0.0135, 0.0098],
+    [-0.0145, 0.0078],
+  ]) {
+    radio.cylinder([0.0415, y, 0.0275], r, 0.011, gold, M.gold, 22, [PI / 2, 0, 0])
+    radio.box([0.0415, y + r * 0.55, 0.0335], [0.0012, r * 0.7, 0.0006], walnut, M.ink)
+  }
+  for (const s of [-1, 1]) radio.cylinder([s * 0.044, -0.0355, 0], 0.005, 0.005, gold, M.gold, 10)
+  radio.tube(
+    curve([-0.042, 0.034, 0], [-0.04, 0.062, 0], [0.04, 0.062, 0], [0.042, 0.034, 0], 14),
+    0.0024,
+    gold,
+    M.gold,
+    8,
+  )
+  needle.box([0, 0, 0.0004], [0.0012, 0.0125, 0.0004], 0xffffff)
+  monogram(title, [0, 0, 0], 0.17, { brass: 0xf3c98d })
+  for (const [r, t] of [
+    [0.112, 0.0032],
+    [0.12, 0.0014],
+  ])
+    title.loop([0, 0, 0], r, r, t, 0xf0c488, M.gold, null, 72)
+  veil.oval([0, 0, 0], [1, 1, 1], 0xffffff, 0, 24, 14)
   for (const [slot, m] of [
+    [72, veil],
+    [73, title],
+    [74, radio],
+    [75, needle],
     [55, shelf],
     [56, bell],
     [57, camera],

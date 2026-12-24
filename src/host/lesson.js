@@ -128,7 +128,7 @@ export class Lesson {
   }
   get props() {
     const i = this.index
-    let mask = PROPS.board | PROPS.bell
+    let mask = PROPS.board | PROPS.bell | PROPS.radio
     if (i >= at('touch')) mask |= PROPS.hair
     if (i >= at('turn')) mask |= PROPS.chair
     if (i >= at('takeBrush')) mask |= PROPS.rack
@@ -255,7 +255,10 @@ export class Lesson {
         g.finish()
       } else if (this.id === 'ready') {
         this.finish(false)
-        if (g.booked) g.next()
+        if (g.booked) {
+          g.guest?.goodbye()
+          g.curtain(() => g.next())
+        }
       } else g.hands.board.notice('Not yet. ' + this.step.title + ' first.')
       return true
     }

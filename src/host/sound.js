@@ -58,6 +58,8 @@ export const takes = {
 }
 export const motors = ['dryer', 'diffuse', 'clipper', 'detail', 'rinse']
 const atmospheres = ['room', 'rain', 'courtyard']
+export const records = ['Off', 'Evening set', 'Bossa', 'Felt piano']
+const albums = [null, 'evening', 'bossa', 'piano']
 export const ambienceNames = ['Salon', 'Rain', 'Garden']
 
 export class Soundstage {
@@ -88,6 +90,10 @@ export class Soundstage {
       this.master.connect(this.ctx.destination)
       this.ambience = this.ctx.createGain()
       this.ambience.connect(this.master)
+      this.music = this.ctx.createGain()
+      this.music.gain.value = 0
+      this.music.connect(this.master)
+      this.air = this.hall()
       this.mix()
       this.ctx.resume().catch(() => {})
       this.prepare(this.selected || 'brush')
@@ -96,6 +102,132 @@ export class Soundstage {
     } catch {
       this.ctx = null
     }
+  }
+  // The room answers. A short, dark tail glues the tools and voices to it.
+  hall() {
+    const { ctx } = this
+    if (!ctx.createConvolver) return this.master
+    const rate = ctx.sampleRate,
+      n = Math.floor(rate * 0.62)
+    const tail = ctx.createBuffer(2, n, rate)
+    for (let side = 0; side < 2; side++) {
+      const data = tail.getChannelData(side)
+      let low = 0
+      for (let i = 0; i < n; i++) {
+        const t = i / rate
+        // The tail loses its brightness as it fades.
+        low += (Math.random() * 2 - 1 - low) * (0.62 - 0.5 * (i / n))
+        data[i] = low * Math.exp(-t * 9.5) * (t < 0.009 ? t / 0.009 : 1)
+      }
+    }
+    const send = ctx.createGain(),
+      room = ctx.createConvolver()
+    send.gain.value = 0.2
+    room.buffer = tail
+    send.connect(room)
+    room.connect(this.master)
+    return send
+  }
+  // ---- the client's voice, from where they sit
+  async say(key, pitch = 1, at = null) {
+    const { ctx } = this
+    if (!ctx || this.hidden || !this.prefs.volume || !this.prefs.voice) return 0
+    this.quiet()
+    const talk = (this.talk = { key })
+    const buffer = await this.load(key)
+    if (this.talk !== talk || !buffer || this.hidden || this.line) {
+      if (this.talk === talk) this.talk = null
+      return 0
+    }
+    const src = ctx.createBufferSource(),
+      gain = ctx.createGain(),
+      panner = ctx.createPanner(),
+      meter = ctx.createAnalyser()
+    src.buffer = buffer
+    src.playbackRate.value = pitch
+    meter.fftSize = 512
+    panner.panningModel = 'HRTF'
+    panner.refDistance = 0.8
+    panner.rolloffFactor = 0.7
+    if (at) this.position(panner, at)
+    src.connect(meter)
+    src.connect(gain)
+    gain.connect(panner)
+    panner.connect(this.master)
+    if (this.air) panner.connect(this.air)
+    Object.assign(talk, { src, gain, panner, meter, wave: new Float32Array(meter.fftSize), open: 0 })
+    src.onended = () => {
+      src.disconnect()
+      gain.disconnect()
+      panner.disconnect()
+      this.buffers.delete(key)
+      if (this.talk === talk) {
+        this.talk = null
+        this.mix()
+      }
+    }
+    src.start()
+    this.duck()
+    return buffer.duration / pitch
+  }
+  // How open the mouth is this moment, and where the voice comes from.
+  voice(at) {
+    const { talk } = this
+    if (!talk?.meter) return 0
+    this.position(talk.panner, at)
+    talk.meter.getFloatTimeDomainData(talk.wave)
+    let sum = 0
+    for (const x of talk.wave) sum += x * x
+    const loud = Math.min(1, Math.max(0, Math.sqrt(sum / talk.wave.length) - 0.011) * 7.5)
+    // Lips open quickly and close a little later.
+    talk.open += (loud - talk.open) * (loud > talk.open ? 0.62 : 0.3)
+    return talk.open
+  }
+  quiet() {
+    const { talk } = this
+    this.talk = null
+    if (!talk?.src) return
+    talk.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05)
+    talk.src.stop(this.ctx.currentTime + 0.25)
+  }
+  duck() {
+    if (!this.music) return
+    const speaking = this.line || this.talk
+    const t = this.ctx.currentTime
+    const level = this.hidden ? 0 : (this.prefs.score ?? 0.5) * 0.5
+    this.music.gain.setTargetAtTime(level * (speaking ? 0.42 : 1), t, speaking ? 0.16 : 0.7)
+  }
+  // ---- the record on the radio
+  async tune(id) {
+    const key = albums[id] ? 'music/' + albums[id] : null
+    if (!this.ctx || this.record === key) return
+    this.record = key
+    const { playing } = this
+    this.playing = null
+    const t = this.ctx.currentTime
+    if (playing) {
+      playing.gain.gain.setTargetAtTime(0, t, 0.18)
+      playing.src.stop(t + 1)
+      this.buffers.delete(playing.key)
+    }
+    if (!key) return
+    const audio = await this.load(key)
+    if (this.record !== key || !audio) return
+    const src = this.ctx.createBufferSource(),
+      gain = this.ctx.createGain()
+    src.buffer = audio
+    src.loop = true
+    gain.gain.setValueAtTime(0, this.ctx.currentTime)
+    gain.gain.setTargetAtTime(1, this.ctx.currentTime, playing ? 0.25 : 1.1)
+    src.connect(gain)
+    gain.connect(this.music)
+    src.onended = () => {
+      src.disconnect()
+      gain.disconnect()
+    }
+    src.start()
+    this.playing = { key, src, gain }
+    this.duck()
   }
   prepare(key) {
     this.selected = key
@@ -123,6 +255,19 @@ export class Soundstage {
       )
     }
     return this.buffers.get(key)
+  }
+  // The monogram answers a touch, and the salon wakes up around it.
+  welcome() {
+    this.strike(
+      [
+        [392, 0.3, 2.6],
+        [587.3, 0.26, 2.6, 0.1],
+        [784, 0.24, 2.8, 0.2],
+        [1174.7, 0.16, 3, 0.32],
+        [1568, 0.1, 3.2, 0.46],
+      ],
+      0.42,
+    )
   }
   // Struck metal is a handful of partials, so the bell needs no recording.
   strike(partials, strength, at = null) {
@@ -168,6 +313,7 @@ export class Soundstage {
   // Odette's voice. A new line replaces the last one, and the room drops back.
   async speak(id) {
     this.hush()
+    this.quiet()
     const ctx = this.ctx
     if (!ctx || !this.prefs.volume || !this.prefs.voice) return
     const line = (this.line = { id })
@@ -181,6 +327,7 @@ export class Soundstage {
     gain.connect(this.master)
     Object.assign(line, { src, gain })
     this.ambience.gain.setTargetAtTime(this.prefs.room * 0.3, ctx.currentTime, 0.2)
+    this.duck()
     src.onended = () => {
       src.disconnect()
       gain.disconnect()
@@ -250,6 +397,7 @@ export class Soundstage {
       this.ctx.currentTime,
       0.05,
     )
+    this.duck()
     this.room()
   }
   mute(hidden) {
@@ -260,6 +408,7 @@ export class Soundstage {
       this.muteTicket++
       this.release()
       this.hush()
+      this.quiet()
     }
   }
   follow(b) {
@@ -355,6 +504,7 @@ export class Soundstage {
       this.position(panner, at)
       gain.connect(panner)
       panner.connect(this.master)
+      if (this.air) panner.connect(this.air)
     } else gain.connect(this.master)
     const t = ctx.currentTime
     src.onended = () => {

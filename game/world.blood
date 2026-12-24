@@ -34,7 +34,7 @@ pub const TULLE: u64 = 42
 pub const TULLE_REFLECT: u64 = 43
 pub const BEAD: u64 = 44
 pub const TRACER: u64 = 45
-pub const SLOTS: u64 = 72
+pub const SLOTS: u64 = 76
 pub const CONTROL_WORDS: u64 = 128
 pub const REPORT_WORDS: u64 = 160
 const MIRROR_Z: f32 = -1.57
@@ -86,6 +86,9 @@ pub struct Game {
     second_down: bool = false
     wrist: f32 = 0.0
     expression: Expression = Expression {}
+    presence: Presence = Presence {}
+    awaiting: bool = false
+    sign: bxr.input.Pose = bxr.input.Pose.IDENTITY
     spray: Spray = Spray {}
     action: f32 = 0.0
 }
@@ -118,13 +121,15 @@ fn setup(mut w: bxr.World) -> Game {
     let flesh = w.material(bxr.Material { shade: 84, flags: bxr.abi.MATF_TWO_SIDED, texture: 10 })
     let glow = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT,
         color: v(4.5,2.45,1.14), flags: bxr.abi.MATF_TWO_SIDED })
+    let black = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT,color: math.Vec3.ZERO,layer: 15
+        flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_TWO_SIDED | bxr.abi.MATF_NO_DEPTH_WRITE })
     for i in 0..SLOTS {
         let k = if i > HAIR && i <= HAIR + REFLECT { i - REFLECT } else if i == EXTRA_REFLECT { EXTRA } else if i == TULLE_REFLECT { TULLE } else if i == LEFT { CURSOR } else if i == HAND_REFLECT || i == HAND_REFLECT + 1 { i - HAND_REFLECT + HAND_LEFT }
             else if i == TOOL_REFLECT { TOOL_LEFT } else if i == TOOL_REFLECT + 1 { JOINT_LEFT }
             else if i == TOOL_REFLECT + 2 { TOOL } else if i == TOOL_REFLECT + 3 { JOINT } else { i }
         let mat = if k == HAIR { strands } else if k == FACE { skin }
             else if k == TULLE { sheer } else if k == RACK_FACE { drawer } else if k == PANEL { tablet } else if k == CARD { sheet } else if k == BOARD { notes } else if k == SLATE { watch }
-            else if k == HAND_LEFT || k == HAND_RIGHT { flesh } else if k == CURSOR || k == DRAWER_LIGHT || k == RACK_LIGHT || k == LOADED { glow } else { surfaces }
+            else if k == HAND_LEFT || k == HAND_RIGHT { flesh } else if k == CURSOR || k == DRAWER_LIGHT || k == RACK_LIGHT || k == LOADED || k == NEEDLE { glow } else if k == VEIL { black } else { surfaces }
         // The distant reflection uses fewer ribbons per lock but the same field.
         let mesh = if i == k || k == HAIR { w.mesh(bxr.geo.Mesh.new()) } else { w.mesh_of(g.items[k]) }
         let e = w.spawn(mesh, mat, math.Vec3.ZERO)
@@ -208,16 +213,24 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     if c[36] > 0.5 || c[9] > 0.5 {
         g.hair.settle(f.dt)
     } else if !fresh {
-        g.hair.advance(f.dt,std.f32.clamp(turn,-0.04,0.04),std.f32.clamp(tilt,-0.025,0.025),c[4].to_u32())
+        // A slow sway carries the hair along. Only a real movement swings it.
+        let nod = g.presence.drift
+        let swing = nod.x.abs() + nod.y.abs() > 0.0016
+        g.hair.advance(f.dt,std.f32.clamp(turn + (if swing { nod.y } else { 0.0 }),-0.04,0.04),std.f32.clamp(tilt + (if swing { nod.x } else { 0.0 }),-0.025,0.025),c[4].to_u32())
     }
     let chair = bxr.input.Pose { pos: v(0.0,g.height,-g.distance),rot: math.Quat.from_rotation_y(g.yaw) }
     let head = chair.compose(bxr.input.Pose {
         pos: posture.body(math.Vec3.ZERO)
         rot: math.Quat.from_rotation_x(g.pitch)
     })
+    let presence = g.presence
+    presence.update(g,f,head)
+    g.presence = presence
+    head = presence.pose(head)
     let scene = c[5].to_u32()
     let mirror = c[10] > 0.5 && scene == 0
-    let face = scene != 2
+    let opening = xr && c[98] > 0.01
+    let face = scene != 2 && !opening
     let expression = g.expression
     expression.update(g,f,head,fresh || c[9] > 0.5)
     g.expression = expression
@@ -226,17 +239,19 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         let pose = if i <= CAPE { chair } else { head }
         let param = if i == FACE { expression.face(g.hair.beard,light) }
             else if i == EYES { expression.eyes(light) } else { c[13] }
-        place(mut w,g.items[i],pose,math.Vec3.ONE,param,face)
-        place(mut w,g.items[i + REFLECT],reflect(pose),v(1.0,1.0,-1.0),param,face && mirror)
+        // The cape rises and falls with the breath under it.
+        let size = if i == CAPE { v(1.0 + 0.0022 * presence.breath,1.0 + 0.0016 * presence.breath,1.0 + 0.0058 * presence.breath) } else { math.Vec3.ONE }
+        place(mut w,g.items[i],pose,size,param,face)
+        place(mut w,g.items[i + REFLECT],reflect(pose),size.mul(v(1.0,1.0,-1.0)),param,face && mirror)
     }
     let decor = bxr.input.Pose.IDENTITY
     for i in [ROOM,WALL,BACKDROP,TRAY,COVER] {
         let show = if i == COVER { !mirror } else if i == BACKDROP { mirror } else { true }
-        place(mut w,g.items[i],decor,math.Vec3.ONE,c[13],show && scene != 1)
+        place(mut w,g.items[i],decor,math.Vec3.ONE,c[13],show && scene != 1 && !(opening && i == TRAY))
     }
     g.ornament(mut w,head,face,mirror)
     let stand = bxr.input.Pose { pos: v(0.0,0.0,-g.distance),rot: math.Quat.IDENTITY }
-    place(mut w,g.items[BASE],stand,v(1.0,std.f32.max(0.18,g.height-0.79),1.0),c[13],scene == 0)
+    place(mut w,g.items[BASE],stand,v(1.0,std.f32.max(0.18,g.height-0.79),1.0),c[13],scene == 0 && !opening)
     place(mut w,g.items[BASIN],chair,math.Vec3.ONE,c[13],scene == 0 && c[38] > 0.5)
     if g.hair.dirty { g.pins.match_hair(g.hair) }
     g.pins.place_on(mut w,head,c[13],face,mirror)
@@ -245,6 +260,7 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     g.practice[1].view = view
     g.interact(mut w,f,head,fresh)
     g.show_hands(mut w)
+    g.stage(mut w,f)
     g.demonstrate(mut w,f,head)
     g.feedback[54] = g.pins.mask.to_f32()
     if !g.active { g.hair.finish_comb() }

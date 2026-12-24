@@ -177,7 +177,10 @@ export class Card extends Sign {
     }
     this.font(30, 400)
     ctx.fillStyle = dim
-    wrap(ctx, '“' + recipes[v.recipe].request + '”', 48, 200, 366, 39, 4)
+    // While the client talks, the card doubles as a caption.
+    const spoken = g.guest?.caption?.text
+    if (spoken) ctx.fillStyle = ink
+    wrap(ctx, '“' + (spoken || recipes[v.recipe].request) + '”', 48, 200, 366, 39, 4)
     if (g.freedom || g.relaxed) {
       this.font(38, 500)
       ctx.fillStyle = ink

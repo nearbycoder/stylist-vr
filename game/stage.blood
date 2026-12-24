@@ -1,0 +1,55 @@
+namespace velour
+
+pub const VEIL: u64 = 72
+pub const TITLE: u64 = 73
+pub const RADIO: u64 = 74
+pub const NEEDLE: u64 = 75
+
+/// The dark between two places, and the sign that waits in it. The host asks
+/// for an amount of each. Before the salon appears there is nothing but the
+/// player's own hands and a golden monogram to touch.
+fn Game.stage(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    let c = g.config
+    let dark = sat(c[97])
+    let title = sat(c[98])
+    let opening = title > 0.01
+    w.set_color(g.items[VEIL],bxr.rgba(1.0,1.0,1.0,dark))
+    // Around the sign the dark begins behind it. Otherwise it is at the eyes.
+    let veil = bxr.input.Pose { pos: f.head.pos,rot: math.Quat.IDENTITY }
+    place(mut w,g.items[VEIL],veil,math.Vec3.splat(if opening { 0.78 } else { 0.24 }),0.0,g.xr && dark > 0.002)
+    if !opening || !g.xr {
+        g.awaiting = false
+        w.set_shown(g.items[TITLE],false)
+        return
+    }
+    if !g.awaiting {
+        // It hangs where the player first looks, and stays there.
+        g.awaiting = true
+        let yaw = math.Quat.from_rotation_y(bxr.input.heading(f.head))
+        g.sign = bxr.input.Pose { pos: f.head.pos.add(yaw.mul_vec3(v(0.0,-0.10,-0.56))),rot: yaw }
+    }
+    let near: f32 = 9.0
+    let pressed = false
+    for h in 0..2u64 {
+        let palm = g.hands.palms[h]
+        if !palm.live { continue }
+        for p in [palm.tip,palm.middle] { near = std.f32.min(near,p.distance(g.sign.pos)) }
+        pressed = pressed || g.feedback[64 + h * 32 + 20] > 0.7
+    }
+    g.feedback[146] = if near < 0.125 { 1.0 } else if pressed { 2.0 } else { 0.0 }
+    g.feedback[147] = near
+    let still = c[36] > 0.5
+    let sway: f32 = if still { 0.0 } else { std.f32.sin(f.time * 0.7) }
+    let pose = bxr.input.Pose {
+        pos: g.sign.pos.add(v(0.0,0.006 * sway,0.0))
+        rot: g.sign.rot.mul(math.Quat.from_rotation_y(0.20 * sway))
+    }
+    let lean = 1.0 + 0.10 * sat((0.30 - near) * 5.0)
+    let ease = title * title * (3.0 - 2.0 * title)
+    place(mut w,g.items[TITLE],pose,math.Vec3.splat(ease * lean),0.35,true)
+}
+
+/// The radio sits at the open end of the shelf. A tap changes the record.
+fn radio_pose(desk: bxr.input.Pose, side: f32) -> bxr.input.Pose {
+    shelf_pose(desk,side).compose(bxr.input.Pose { pos: v(-side * 0.208,0.0435,0.0),rot: math.Quat.from_rotation_y(side * 0.12) })
+}

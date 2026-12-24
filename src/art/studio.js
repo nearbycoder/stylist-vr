@@ -243,7 +243,7 @@ function mainWall(s) {
   return { wall: m, cover }
 }
 
-function monogram(m, at, size, s) {
+export function monogram(m, at, size, s) {
   const line = (pts, r = 0.009) =>
     m.tube(
       pts.map(([x, y]) => add(at, [x * size, y * size, 0])),
@@ -284,6 +284,39 @@ function monogram(m, at, size, s) {
     ],
     0.006,
   )
+}
+
+// An arched window with slim glazing bars. The street behind it is drawn by
+// the shader at its true distance.
+function pane(m, x, z, r, y0, y1, brass) {
+  m.face(
+    [
+      [x - r, y0, z],
+      [x + r, y0, z],
+      [x + r, y1, z],
+      [x - r, y1, z],
+    ],
+    0xffffff,
+    M.city,
+    [0, 0, 1],
+  )
+  for (let j = 0; j < 24; j++) {
+    const a = (PI * j) / 24,
+      b = (PI * (j + 1)) / 24
+    m.face(
+      [
+        [x, y1, z],
+        [x + cos(a) * r, y1 + sin(a) * r, z],
+        [x + cos(b) * r, y1 + sin(b) * r, z],
+        [x, y1, z],
+      ],
+      0xffffff,
+      M.city,
+      [0, 0, 1],
+    )
+  }
+  for (const y of [0.62, 1.24, y1]) m.box([x, y, z + 0.008], [r * 2, 0.012, 0.012], brass, M.gold)
+  m.box([x, (y0 + y1 + r) / 2, z + 0.008], [0.012, y1 + r - y0, 0.012], brass, M.gold)
 }
 
 export function salonChair(s, chair = 0) {
@@ -467,7 +500,27 @@ function waitingRoom(s, design) {
     m.oval([d * 0.533, 1.64, z - 0.281], [0.082, 0.082, 0.082], s.light, M.lamp, 14, 9)
     m.cylinder([d * 0.533, 2.397, z - 0.282], 0.007, 1.4, s.brass, M.gold, 7)
     plant(m, d * 1.63, 0, z - 0.52, 1.14, s, true)
+    for (const x of [2.92]) {
+      m.box([d * x, 1.62, z - 0.026], [1.14, 2.52, 0.02], s.panel, M.wall)
+      m.face(
+        [
+          [x * d - 0.52, 0.42, z - 0.044],
+          [x * d - 0.52, 2.8, z - 0.044],
+          [x * d + 0.52, 2.8, z - 0.044],
+          [x * d + 0.52, 0.42, z - 0.044],
+        ],
+        0xffffff,
+        M.city,
+        [0, 0, -1],
+      )
+      for (const y of [0.42, 1.21, 2.0, 2.8])
+        m.box([d * x, y, z - 0.052], [1.05, 0.014, 0.014], s.brass, M.gold)
+      for (const e of [-0.52, 0, 0.52])
+        m.box([d * x + e, 1.61, z - 0.052], [0.014, 2.39, 0.014], s.brass, M.gold)
+    }
+    // The drapes are drawn back from the street.
     for (let i = 0; i < 11; i++) {
+      if (i > 2 && i < 8) continue
       const x = d * (2.14 + i * 0.154)
       m.turn(
         [x, 0, z - 0.08],
@@ -513,7 +566,7 @@ function waitingRoom(s, design) {
 function room(s, design) {
   const m = new Mesh(),
     b = s.brass
-  m.box([0, 3.15, 0.35], [7.62, 0.08, 4.05], s.cabinet, M.wall)
+  m.box([0, 3.15, 0.35], [7.62, 0.08, 4.05], s.cabinet, M.cove)
   const marble = design.floor === 1 || design.floor === 2
   const floor = flooring[design.floor][1]
   m.box([0, -0.032, 0.35], [7.6, 0.058, 4.16], dark(floor, 0.45), M.floor)
@@ -542,6 +595,7 @@ function room(s, design) {
     m.box([d * 1.63, 3.065, 0.37], [0.027, 0.03, 3.82], s.light, M.lit)
     arch(m, d * 2.38, -1.517, 0.54, 0.153, 1.867, b, M.gold, 0.027)
     arch(m, d * 2.38, -1.52, 0.51, 0.153, 1.867, s.light, M.lit, 0.011)
+    pane(m, d * 2.38, -1.545, 0.5, 0.17, 1.867, b)
     if (design.stations > (d < 0 ? 1 : 2)) {
       m.join(salonChair(s, design.chair), [2.38 * d, 1.34, -0.56], [0, -0.21 * d, 0])
       m.box([2.38 * d, 0.827, -1.36], [1.23, 0.092, 0.42], s.stone, M.marble)
@@ -644,7 +698,7 @@ export function buildStudio(config = {}) {
   const front = waitingRoom(s, design)
   const back = reflected(front)
   back.box([0, -0.021, -3.49], [7.64, 0.042, 3.87], flooring[design.floor][1], M.floor)
-  back.box([0, 3.13, -3.5], [7.64, 0.05, 3.96], s.cabinet, M.wall)
+  back.box([0, 3.13, -3.5], [7.64, 0.05, 3.96], s.cabinet, M.cove)
   for (const d of [-1, 1]) back.box([d * 3.78, 1.55, -3.5], [0.05, 3.16, 3.9], s.wall, M.wall)
   const main = room(s, design).join(front)
   return {

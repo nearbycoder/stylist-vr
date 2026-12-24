@@ -19,6 +19,7 @@ import {
   cross,
   mix,
   curve,
+  sq,
 } from './mesh.js'
 
 let source
@@ -36,6 +37,70 @@ export async function loadHeads(base = './') {
       .then((blob) => createImageBitmap(blob)),
   ])
   return source
+}
+// Points on the shared head topology: the middle of either lip, the seam
+// between them, two points along the line where they touch, and the throat.
+const UPPER = 512,
+  LOWER = 698,
+  SEAM = 554,
+  SEAL = [521, 520],
+  THROAT = 609
+// How far each point follows the jaw. Distance is measured along the skin, so
+// lips that touch still belong to different halves of the face.
+function mouth(points, faces) {
+  const next = points.map(() => new Map())
+  const gap = (a, b) => Math.hypot(...[0, 1, 2].map((k) => points[a][k] - points[b][k]))
+  for (const face of faces)
+    face.forEach((a, k) => {
+      const b = face[(k + 1) % face.length],
+        d = gap(a, b)
+      next[a].set(b, d)
+      next[b].set(a, d)
+    })
+  const reach = (from) => {
+    const far = points.map(() => 1)
+    far[from] = 0
+    const queue = [from]
+    while (queue.length) {
+      const a = queue.shift()
+      for (const [b, d] of next[a]) {
+        if (points[b][2] < -0.03 || points[b][1] > 0.01 || far[a] + d >= far[b] - 1e-7) continue
+        far[b] = far[a] + d
+        queue.push(b)
+      }
+    }
+    return far
+  }
+  const soft = (x) => sq(clamp(x)) * (3 - 2 * clamp(x))
+  const up = reach(UPPER),
+    down = reach(LOWER)
+  const hinge = points.map(
+    (p, i) =>
+      soft(0.5 + (up[i] - down[i]) / 0.036) *
+      soft((p[2] + 0.02) * 20) *
+      soft((p[1] + 0.135) * 25) *
+      soft(-p[1] * 45),
+  )
+  // Everything behind the lips is in shadow. One loop of edges runs along the
+  // line where they touch, straight through every crossing and back again.
+  const shared = (a, b, c) => faces.some((f) => f.includes(a) && f.includes(b) && f.includes(c))
+  const ring = [...SEAL]
+  while (ring.length < 90) {
+    const [a, b] = ring.slice(-2)
+    const on = [...next[b].keys()].find((c) => c !== a && !shared(a, b, c))
+    if (on === undefined || on === ring[0]) break
+    ring.push(on)
+  }
+  const cavity = new Set([THROAT]),
+    queue = [THROAT],
+    edge = new Set(ring)
+  while (queue.length)
+    for (const b of next[queue.pop()].keys())
+      if (!cavity.has(b) && !edge.has(b)) {
+        cavity.add(b)
+        queue.push(b)
+      }
+  return { hinge, cavity }
 }
 const mean = (rows) => rows[0].map((_, i) => rows.reduce((s, p) => s + p[i], 0) / rows.length)
 
@@ -169,6 +234,14 @@ export function portrait([header, data, chart], client = {}, quality = 1) {
     points.push([...p, ...color, ...delta, u / 65535, v / 65535, Number(!!(u || v))])
   }
   for (let i = 0; i < head; i += 4) faces.push([data[i], data[i + 1], data[i + 2], data[i + 3]])
+  const { hinge, cavity } = mouth(points, faces)
+  points.forEach((p, i) => {
+    if (cavity.has(i)) {
+      p.splice(3, 3, 52, 15, 17)
+      p.splice(10, 3, 0, 0, 0)
+    }
+    p.push(hinge[i])
+  })
   const [smooth, quads] = quality ? subdivide(points, faces) : [points, faces]
   const normals = smooth.map(() => [0, 0, 0])
   for (const ids of quads) {
@@ -275,20 +348,32 @@ export function portrait([header, data, chart], client = {}, quality = 1) {
       )
     }
   }
+  // Upper teeth sit just behind the seam, seen only when the client talks.
+  const seam = points[SEAM]
+  for (let i = -6; i < 6; i++) {
+    const tooth = (x, y) => [x, seam[1] + y, seam[2] - 0.0024 - 7.5 * x * x]
+    const a = i * 0.0029 + 0.0001,
+      b = (i + 1) * 0.0029 - 0.0001
+    accessories.face(
+      [tooth(a, 0.0012), tooth(b, 0.0012), tooth(b, 0.0092), tooth(a, 0.0092)],
+      0xd6cabb,
+      M.paint,
+    )
+  }
   const faceMesh = skinMesh.finish()
   if (chart) {
     const detail = new Uint16Array((faceMesh.vertices.length / 8) * 4)
     for (let i = 0; i < smooth.length; i++) {
       const p = smooth[i],
         coverage = p[12]
+      const depth = Math.round((darkness / 1.5) * 255) * 256 + Math.round(clamp(p[13]) * 255)
+      detail[i * 4 + 3] = depth
       if (coverage < 0.01) continue
       const u = p[10] / coverage,
         v = p[11] / coverage
       const mask = clamp(Math.min(u, v, 1 - u, 1 - v) * 18) * clamp((coverage - 0.88) * 8.34)
       detail.set(
-        [((skin % 4) + u) / 4, (Math.floor(skin / 4) + v) / 2, mask, darkness / 1.5].map((x) =>
-          Math.round(clamp(x) * 65535),
-        ),
+        [((skin % 4) + u) / 4, (Math.floor(skin / 4) + v) / 2, mask].map((x) => Math.round(clamp(x) * 65535)),
         i * 4,
       )
     }

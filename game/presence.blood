@@ -1,0 +1,75 @@
+namespace velour
+
+/// Nobody sits perfectly still. A client breathes, turns a little towards
+/// the person talking to them, holds steady while an instrument works, and
+/// draws away from a sharp tug. Angles stay small, because hair is being cut.
+@derive(Copy)
+struct Presence {
+    /// Pitch, yaw and roll of the head on top of the chair's own pose.
+    lean: math.Vec3 = math.Vec3.ZERO
+    /// How much `lean` moved this frame. Long hair follows through.
+    drift: math.Vec3 = math.Vec3.ZERO
+    flinch: f32 = 0.0
+    side: f32 = 0.0
+    gesture: u32 = 0
+    clock: f32 = 0.0
+    breath: f32 = 0.0
+}
+
+pub const NOD: u32 = 1
+pub const TILT: u32 = 2
+pub const SHAKE: u32 = 3
+const GESTURE: f32 = 1.15
+
+fn Presence.update(mut m: Presence, g: Game, f: bxr.input.Frame, head: bxr.input.Pose) {
+    let c = g.config
+    if c[93] < 0.5 || c[36] > 0.5 || c[9] > 0.5 {
+        m = Presence {}
+        return
+    }
+    let before = m.lean
+    let seed = (g.visit.seed % 97).to_f32()
+    let t = f.time + seed
+    m.breath = std.f32.sin(t * 1.52)
+    if c[95].abs() > 0.01 {
+        m.flinch = 1.0
+        m.side = std.f32.clamp(c[95],-1.0,1.0)
+    }
+    m.flinch *= std.f32.exp(-f.dt * 4.4)
+    if c[96] > 0.5 {
+        m.gesture = c[96].to_u32()
+        m.clock = 0.0
+    }
+    m.clock += f.dt
+    if m.clock > GESTURE { m.gesture = 0 }
+    let lying = c[38] > 0.5
+    // Working hands need a steady head. Curiosity waits.
+    let steady: f32 = if lying { 0.0 } else if g.active || g.hair.grip.latched { 0.16 } else { 1.0 }
+    let viewer = head.relative(f.head).pos.normalize_or_zero()
+    let front = sat(viewer.z * 2.2)
+    let want = v(
+        -viewer.y * 0.10 * front + 0.011 * std.f32.sin(t * 0.47) + 0.005 * m.breath
+        viewer.x * 0.20 * front + 0.022 * std.f32.sin(t * 0.31) + 0.010 * std.f32.sin(t * 0.83)
+        0.016 * std.f32.sin(t * 0.23 + 1.7) - viewer.x * 0.03 * front
+    ).scale(steady)
+    if m.gesture != 0 && !lying {
+        let u = m.clock / GESTURE
+        let swell = std.f32.sin(u * std.f32.PI)
+        if m.gesture == NOD { want.x += 0.115 * swell * std.f32.sin(u * 12.5).abs() }
+        else if m.gesture == TILT { want.z += 0.105 * swell }
+        else { want.y += 0.12 * swell * std.f32.sin(u * 14.0) }
+    }
+    want = want.add(v(0.075,0.045 * m.side,0.085 * m.side).scale(m.flinch * (if lying { 0.3 } else { 1.0 })))
+    let rate: f32 = if m.flinch > 0.25 { 19.0 } else if m.gesture != 0 { 12.0 } else { 3.1 }
+    m.lean = m.lean.lerp(want,1.0 - std.f32.exp(-f.dt * rate))
+    m.drift = m.lean.sub(before)
+}
+
+/// The head turns on the neck, a little below and behind the ears.
+fn Presence.pose(m: Presence, head: bxr.input.Pose) -> bxr.input.Pose {
+    if m.lean.length_sq() < 0.0000000001 && m.breath == 0.0 { return head }
+    let neck = v(0.0,-0.088,-0.022)
+    let rot = math.Quat.from_euler(.Yxz,m.lean.y,m.lean.x,m.lean.z)
+    let shift = neck.sub(rot.mul_vec3(neck)).add(v(0.0,0.0007 * m.breath - 0.004 * m.flinch,0.0))
+    head.compose(bxr.input.Pose { pos: shift,rot })
+}

@@ -6,6 +6,7 @@ import { drawers } from '../art/rack.js'
 import { Card, Slate, Board } from '../ui/signs.js'
 import { clients, colors, colorName, tools, zoneName } from '../../content/catalog.js'
 import { instructions, patternNames, taskName, toolDefault, toolSummary } from '../../content/techniques.js'
+import { records } from './sound.js'
 import { feedbackMessages, strokeForce } from './input.js'
 
 export const CAMERA = 24
@@ -26,6 +27,7 @@ export const ON = {
   hair: 13,
   recall: 14,
   menu: 15,
+  radio: 16,
 }
 export const PROPS = {
   rack: 1,
@@ -38,9 +40,18 @@ export const PROPS = {
   chair: 128,
   hair: 256,
   buttons: 512,
+  radio: 1024,
 }
 export const EVERYTHING =
-  PROPS.rack | PROPS.card | PROPS.bell | PROPS.camera | PROPS.slate | PROPS.palette | PROPS.chair | PROPS.hair
+  PROPS.rack |
+  PROPS.card |
+  PROPS.bell |
+  PROPS.camera |
+  PROPS.slate |
+  PROPS.palette |
+  PROPS.chair |
+  PROPS.hair |
+  PROPS.radio
 
 const soap = new Set([13, 14, 16])
 const washing = new Set([13, 14, 15, 16])
@@ -62,6 +73,7 @@ export class Hands {
     this.slate = new Slate(game)
     this.drawer = -1
     this.pulses = [0, 0]
+    this.over = [0, 0]
     this.focus = null
     this.goal = -1
     handKit(this.e)
@@ -81,6 +93,8 @@ export class Hands {
   }
   get props() {
     const lesson = this.g.lesson
+    // Nothing is laid out yet behind the title.
+    if (this.g.opening) return 0
     let mask = lesson?.running ? lesson.props : EVERYTHING
     if (this.board.visible) mask |= PROPS.board
     if (lesson?.running) mask |= PROPS.buttons
@@ -267,7 +281,13 @@ export class Hands {
       s.worked = true
       s.total += n
       g.input.effect(Array.from(b.subarray(10, 13)), h, n, settings.tool, [b[14], b[15], b[16]])
-      g.emit('stroke', { tool: settings.tool, n, hand: h, held: e.feedback[64 + (1 - h) * 32 + 19] > 0 })
+      g.emit('stroke', {
+        tool: settings.tool,
+        n,
+        hand: h,
+        held: e.feedback[64 + (1 - h) * 32 + 19] > 0,
+        knots: b[15],
+      })
     }
   }
   end(h) {
@@ -374,6 +394,14 @@ export class Hands {
       case ON.bell:
         this.ring(h)
         break
+      case ON.radio: {
+        const next = (g.prefs.music + 1) % records.length
+        g.preference('music', next)
+        this.buzz(h, 0.3, 22)
+        g.sound.play('clip', this.at(h), 0.3)
+        g.notice(next ? records[next] : 'Music off')
+        break
+      }
       case ON.camera:
         this.hold(h, { tool: CAMERA })
         this.buzz(h, 0.35, 26)
@@ -410,7 +438,10 @@ export class Hands {
       if (g.studio.party?.complete) {
         if (!g.panelOpen) g.togglePanel()
         g.tablet?.navigate('clients')
-      } else g.next()
+      } else {
+        g.guest?.goodbye()
+        g.curtain(() => g.next())
+      }
       return
     }
     const { grade } = g.studio
@@ -521,6 +552,15 @@ export class Hands {
       const at = 64 + h * 32
       const kind = b[at + 21]
       const focus = b[at + 29]
+      // A small tick as something comes within reach.
+      const over =
+        focus && focus !== ON.chair
+          ? focus * 100 + (focus === ON.slot || focus === ON.pot ? b[at + 30] : 0)
+          : 0
+      if (over !== this.over[h]) {
+        this.over[h] = over
+        if (over && !kind) this.buzz(h, 0.1, 9)
+      }
       if (focus === ON.tablet) g.tablet?.point(b[at + 30], b[at + 31], kind === ON.tablet)
       this.slate.hover(h, focus === ON.slate ? b[at + 30] : -1, b[at + 31])
       this.card.hover(h, focus === ON.card ? b[at + 30] : -1, b[at + 31])

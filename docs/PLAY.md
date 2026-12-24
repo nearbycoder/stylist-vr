@@ -58,10 +58,15 @@ Your first booking teaches you to play. Each step waits until you have done it, 
 | Choose a color | Dip the brush in a pot on the palette | The same |
 | Undo, redo or resize a tool | Turn your free wrist toward you and tap | The same |
 | Take a photo | Pick up the camera and press the trigger | Pick it up and pinch |
+| Change the record | Tap the radio on the shelf | The same |
 | Finish, or call the next client | Tap the bell. It asks once more if requests are left | The same |
 | Open the menu | B or Y, or **Menu** on your wrist | **Menu** on your wrist |
 
 Each hand can hold its own tool, or one can hold a lock while the other cuts it. Tap a line on the client's card to have its tool set out for you.
+
+### The person in the chair
+
+Clients answer what you do. Run your fingers through their hair, go gently on knots, and watch their face at the end. What they say also appears on their card. Set the music under **Comfort → Radio** and **Music**, and turn voices off with **Voices**.
 
 ### Walking, height and reach
 
@@ -69,7 +74,7 @@ Each hand can hold its own tool, or one can hold a lock while the other cuts it.
 - The right stick turns you sideways. Pushed forward, it aims a teleport.
 - **Menu → Comfort** has **Height** (40 cm down to 60 cm up) and **Reach** (up to 40 cm). Height moves you, not the furniture, and the chair rises to match. Reach carries your hands further the more you stretch, and changes nothing close to your body.
 - **Calibrate** brings the station to where you are facing. **Joystick** and **Turns** choose between walking, teleporting, both or neither, and between 30°, 45° and smooth turns.
-- Choose a skin tone under **My hands**, or turn off **Odette's voice**. The board always shows her instructions.
+- Choose a skin tone under **My hands**, or turn off **Voices**. The board always shows Odette's instructions.
 
 ### From a distance
 

@@ -1,0 +1,85 @@
+// What clients say in the chair. Nobody narrates the controls: these are the
+// small things people really say, and each one answers something that happened.
+export const lines = {
+  hello1: 'Hi! I have been looking forward to this all week.',
+  hello2: 'Hello. Ooh, this chair is comfortable.',
+  hello3: 'Hey, good to see you. I’m all yours.',
+  touch1: 'Mm. That’s nice.',
+  touch2: 'Oh, that feels lovely.',
+  brush1: 'I could fall asleep like this.',
+  brush2: 'Nobody has brushed my hair like this in years.',
+  knot1: 'Ow! Careful.',
+  knot2: 'Ooh. Okay. That was a knot.',
+  cut1: 'Here we go. No going back now!',
+  cut2: 'I can feel how much lighter that is.',
+  bold: 'Wow. That was a lot of hair.',
+  wash1: 'The water is perfect.',
+  wash2: 'Please don’t stop. That’s heaven.',
+  dry: 'Ahh. Nice and warm.',
+  heat: 'That’s toasty. It’s okay, I trust you.',
+  color1: 'Is it meant to be that color? Okay. I trust you.',
+  color2: 'I can’t wait to see this color.',
+  chat1: 'So, have you had a busy day?',
+  chat2: 'I love it in here. I might never leave.',
+  chat3: 'I almost cut it myself last night. Aren’t you glad I didn’t?',
+  chat4: 'Listen to that rain. I’m in no hurry at all.',
+  near: 'It’s really coming together, isn’t it?',
+  love1: 'Oh my gosh. I love it! Thank you!',
+  love2: 'Look at me! You are an artist.',
+  like: 'That’s just what I asked for. Thank you.',
+  meh: 'Oh. It’s, um. It’s different.',
+  photo: 'Wait, is this my good side?',
+  bye: 'See you next time!',
+}
+
+// Twelve speakers share the 28 clients. The second number bends the pitch, so
+// a child and a grandparent never sound alike.
+const speakers = [
+  'heart',
+  'bella',
+  'sky',
+  'nova',
+  'isabella',
+  'kore',
+  'puck',
+  'michael',
+  'george',
+  'fenrir',
+  'onyx',
+  'liam',
+]
+const cast = {
+  Sofia: [0, 1],
+  Amina: [1, 1],
+  Jun: [6, 0.97],
+  Vera: [4, 0.94],
+  Leo: [7, 1],
+  Nari: [2, 1],
+  Zuri: [3, 1.04],
+  Maya: [2, 1.13],
+  Ren: [8, 0.96],
+  Elise: [4, 1.02],
+  Oscar: [9, 0.98],
+  Milo: [3, 1.15],
+  Noor: [5, 1.02],
+  Imani: [5, 0.93],
+  Amos: [10, 0.93],
+  Rafa: [11, 1.05],
+  Yara: [0, 1.14],
+  Mae: [2, 1.05],
+  Ari: [3, 0.98],
+  Kai: [11, 1],
+  Inès: [1, 0.97],
+  Luca: [7, 0.96],
+  Mina: [0, 0.97],
+  Jules: [6, 1.02],
+  Nora: [4, 0.96],
+  Sol: [8, 1],
+  Lina: [3, 1.07],
+  Chiara: [5, 1.05],
+}
+export const voiceOf = (name) => {
+  const [id, pitch] = cast[name] ?? [0, 1]
+  return { voice: speakers[id], pitch }
+}
+export { speakers }

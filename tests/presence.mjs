@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import { headset, bell, shelf } from './xr.mjs'
+
+// Everything around the haircut: the sign in the dark, a client who answers,
+// the radio, and the lights between two guests.
+const t = await headset({ title: true })
+const stage = () => t.game((g) => g.stage?.phase ?? null)
+const waitFor = async (fn, why) => {
+  for (let i = 0; i < 50; i++) {
+    if (await t.game(fn)) return
+    await t.frames(6)
+  }
+  await t.snap('presence-stuck')
+  assert.fail(why)
+}
+try {
+  await t.enter()
+  assert.equal(await stage(), 'title')
+  await t.frames(80)
+  const dark = await t.game((g) => [g.e.controls[97], g.e.controls[98], g.hands.props, g.lesson.running])
+  assert.deepEqual(dark, [1, 1, 0, false], 'only the sign and the hands until it is touched')
+  await t.snap('presence-title')
+  await t.reach('right', [0.02, 1.26, -0.54], 'tip')
+  await waitFor((g) => g.stage?.phase === 'rise', 'touching the sign should raise the lights')
+  assert.equal(await t.game((g) => g.lesson.id), 'welcome')
+  await waitFor((g) => !g.stage, 'the lights should finish rising')
+  assert.equal(await t.game((g) => g.e.controls[97]), 0)
+
+  // The client breathes and looks around, but holds still for a haircut.
+  await t.game((g) => g.lesson.finish(true))
+  await t.reach('right', [0.26, 1.1, -0.1], 'tip')
+
+  // A voice moves the lips, and the card shows the words.
+  await waitFor((g) => !g.sound.line, 'Odette should stop')
+  await t.game((g) => {
+    window.widest = 0
+    const voice = g.sound.voice.bind(g.sound)
+    g.sound.voice = (at) => {
+      const open = voice(at)
+      window.widest = Math.max(window.widest, open)
+      return open
+    }
+    g.guest.say('chat2', { sure: true })
+  })
+  await waitFor(() => window.widest > 0.3, 'the lips never moved')
+  assert.match(await t.game((g) => g.guest.caption.text), /never leave/)
+  await waitFor((g) => !g.sound.talk && g.e.controls[94] < 0.02, 'the mouth should close again')
+
+  // A tug on a knot is felt.
+  const flinch = await t.game((g) => {
+    g.guest.after = 0
+    g.guest.event('stroke', { tool: 5, hand: 1, knots: 0.8 })
+    return [g.e.controls[95], g.guest.queue?.id]
+  })
+  assert.equal(flinch[0], 1)
+  assert.match(flinch[1], /^knot/)
+
+  // One tap on the radio changes the record.
+  const record = await t.game((g) => g.prefs.music)
+  await t.reach('left', shelf(-0.208, 0.05, 0.1), 'tip')
+  await t.reach('left', shelf(-0.208, 0.05, 0.01), 'tip')
+  await t.frames(6)
+  assert.equal(await t.game((g) => g.prefs.music), (record + 1) % 4)
+  await waitFor((g) => g.sound.playing?.key === 'music/bossa', 'the next record should start')
+  await t.reach('left', [-0.2, 1.25, -0.15], 'tip')
+
+  // Nobody changes places while the lights are up.
+  await t.game((g) => {
+    g.next(g.studio.offer(1, 1, 0, 0))
+    g.studio.whole({ tool: 5 })
+    g.finish()
+  })
+  await t.frames(20)
+  const seed = await t.game((g) => g.visit.seed)
+  await t.reach(
+    'left',
+    bell.map((x, i) => x + (i === 2 ? 0.1 : 0)),
+    'tip',
+  )
+  await t.reach('left', bell, 'tip')
+  assert.equal(await stage(), 'fall')
+  assert.equal(await t.game((g) => g.visit.seed), seed)
+  await waitFor((g) => g.stage?.phase === 'rise' && !g.booked, 'the next client should be seated in the dark')
+  await waitFor((g) => !g.stage, 'the lights should come back')
+  assert.notEqual(await t.game((g) => g.visit.seed), seed)
+
+  // A second visit to the headset skips the sign.
+  await t.page.evaluate(() => headset.activeSession.end())
+  await t.page.waitForFunction(() => !document.getElementById('view').game.xr)
+  assert.equal(await t.game((g) => g.sound.record), null, 'the radio stays in the salon')
+  await t.page.locator('button[data-action="xr"]').first().click()
+  await t.page.waitForFunction(() => Boolean(headset.activeSession))
+  await t.frames(6)
+  assert.equal(await stage(), 'rise')
+  assert.deepEqual(t.errors, [])
+  console.log('ok: arrival, voice, radio and curtain')
+} finally {
+  await t.close()
+}

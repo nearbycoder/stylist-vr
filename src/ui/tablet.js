@@ -1,4 +1,4 @@
-import { ambienceNames } from '../host/sound.js'
+import { ambienceNames, records } from '../host/sound.js'
 import {
   clients,
   colors,
@@ -796,7 +796,7 @@ export class Tablet {
           p.handsOn,
         ),
         choose('skin', 'My hands', complexionNames),
-        toggle('voice', 'Odette’s voice'),
+        toggle('voice', 'Voices'),
         toggle('precision', 'Precision assist'),
         toggle('tray', 'Tool tray'),
         choose('hand', 'Tool hand', sides),
@@ -816,6 +816,8 @@ export class Tablet {
           pct(p.panelSize),
         ),
         ...step('Volume', (n) => g.preference('volume', clamp(p.volume + n)), 0.1, pct(p.volume)),
+        choose('music', 'Radio', records),
+        ...step('Music', (n) => g.preference('score', clamp(p.score + n)), 0.1, pct(p.score)),
         choose('ambience', 'Background', ambienceNames),
         ...step('Ambience', (n) => g.preference('room', clamp(p.room + n)), 0.1, pct(p.room)),
         ...step('Haptics', (n) => g.preference('haptics', clamp(p.haptics + n)), 0.1, pct(p.haptics)),

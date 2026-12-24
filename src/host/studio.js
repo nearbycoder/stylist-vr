@@ -48,6 +48,9 @@ const initial = () => ({
     // Metres added to the player's own height and to the length of an arm.
     stature: 0,
     arm: 0,
+    // The record on the radio, and how loud it plays.
+    music: 1,
+    score: 0.5,
     panelSize: 1,
     eyeHeight: 0,
     largeText: false,
