@@ -178,8 +178,19 @@ async function play(mobile) {
     assert.equal(await page.locator('input[data-range=density]').count(), 0)
     await click('close')
     await click('tool 21')
+    await click('options')
+    await click('variant 2')
+    await click('length 12')
+    await snap(tag + '-guards')
+    await click('close')
     await click('section')
     await waitForSave(1, 1)
+    const jaw = decodeStyle((await state(page)).slots[1].hair)
+    assert.ok(
+      jaw[384 * 25] < 0.001 && jaw[396 * 25] > 0.0119 && jaw[512 * 25] > 0.0119,
+      'Goatee should keep chin and moustache',
+    )
+    await snap(tag + '-goatee')
     await click('group Style')
     await click('tool 8')
     await click('options')

@@ -55,6 +55,8 @@ Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR
 
 **Barbering.** Set a short guard and use a taper or fade to retain extra length higher on the head. Use the precision razor over a cropped area to draw a narrow design. Select the beard section or use the beard trimmer to separate chin work from the rest.
 
+Open **Beard trim** and choose a guard length and shape. **Sculpted** leaves a full chin with shorter sides. **Goatee** keeps the chin and moustache. **Moustache** clears the jaw. **Chops** leaves the sideburns. Turn the chair for the far cheek and check under the chin. The length applies only to the hair the guard touches. A new shape cannot restore hair you already cut. Use Undo to try another profile.
+
 **Wet services.** Shampoo, conditioner, masks and rinse move the chair to the basin. Long loose sections sweep back into the bowl. Pinned sections stay up. Move around a section to distribute the lather. A pale coating shows where there is conditioner or mask. Rinse before drying. Water weighs down curls. A dryer removes water and raises the roots. The diffuser adds curl. Heat transfers poorly through wet hair. A repair brief requires a mask and a rinse.
 
 **Thinning.** The shears remove about a fifth of the remaining density per pass. Set the minimum density to protect areas where strokes overlap. Manual thinning leaves only the simulator's minimum safety stop.

@@ -18,7 +18,9 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | `npm run test:profile` | Workload report in `test-results/profile.json` |
 | `npm run test:native` and `npm run test:android` | See [native evidence](NATIVE.md) |
 
-The booking sweep runs each of the 36 recipes with seven seeds. The tests also check that an unrelated zone is protected, a partial stroke cannot masquerade as the requested entire style, wet services work, styling survives a mode change, a timer cannot be rewound and a duplicate receipt cannot pay twice. [The suites](../tests) run against the same module used by the browser. Test-only browser control is injected by the harness.
+The booking sweep runs each of the 40 recipes with seven seeds. The tests also check that an unrelated zone is protected, a partial stroke cannot masquerade as the requested entire style, wet services work, styling survives a mode change, a timer cannot be rewound and a duplicate receipt cannot pay twice. [The suites](../tests) run against the same module used by the browser. Test-only browser control is injected by the harness.
+
+The [barber suite](../tests/barbershop.test.mjs) checks individual touches, five profiles, protected scalp lengths and undo. It tests four shaped requests against an incorrect uniform pass and a correct contour on each bearded client. The [mesh tests](../tests/art.test.mjs) compare moustache roots with anatomical landmarks to catch attachments on the nose.
 
 The [stroke guide sweep](../tests/strokes.test.mjs) samples nine tool motions, five clients and four chair angles with precision assistance on and off. It points simulated rays through the markers. A second test follows the motion with each of the 24 tools, checks the saved journal and replays undo and redo. The desktop and phone exercises use actual browser pointer and touch events. The headset emulator reads the resulting technique history on the tablet.
 
@@ -38,10 +40,10 @@ The idle column times 1,200 simulation steps with no contact. The test requires 
 
 | Detail | Mirror | Triangles | Brush CPU mean | GPU median | GPU p95 | Readback p95 | Idle CPU mean | Basin CPU p95 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Light | On | 144,228 | 0.325 | 1.878 | 2.413 | 3.6 | 0.0041 | 0.4 |
-| Balanced | On | 259,668 | 0.428 | 2.341 | 3.313 | 4.5 | 0.0038 | 0.6 |
-| Balanced | Off | 185,684 | 0.423 | 2.147 | 2.847 | 4.0 | 0.0037 | 0.6 |
-| High | On | 410,452 | 0.531 | 2.636 | 3.992 | 5.5 | 0.0038 | 0.8 |
+| Light | On | 151,396 | 0.357 | 2.047 | 2.419 | 3.6 | 0.0045 | 0.5 |
+| Balanced | On | 272,468 | 0.481 | 2.333 | 3.298 | 4.6 | 0.004 | 0.7 |
+| Balanced | Off | 194,900 | 0.478 | 2.255 | 2.815 | 4.1 | 0.0037 | 0.7 |
+| High | On | 425,812 | 0.617 | 2.729 | 4.122 | 5.6 | 0.004 | 1 |
 
 The measured world's WebAssembly memory stayed at 3,968 KiB with zero growth and no reported GL errors. This excludes the separate capture world, browser, GPU, scene meshes, audio, DOM and saved photos. The benchmark isolates a styling workload. It does not measure a full session, cold start, or headset frame rate. On systems without timer queries the GPU results are null. Use `SAMPLES=300 npm run test:profile` to increase the sample count.
 

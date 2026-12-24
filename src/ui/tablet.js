@@ -16,6 +16,7 @@ import {
   taskName,
   cuts,
   guards,
+  beardShapes,
   temperatures,
   patternNames,
   toolDefault,
@@ -334,6 +335,10 @@ export class Tablet {
           update({ length: clamp(Math.round(t.length * 1000) + n, 1, short ? 50 : 635) / 1000 })
         items.push(...step('Length', f, short ? 1 : 10, Math.round(t.length * 1000) + ' mm'))
         if (!short) items.push(...step('Fine trim', f, 1, '1 mm'))
+        if (id === 21)
+          beardShapes.forEach((name, i) =>
+            items.push(style(name, { variant: i }, t.variant === i, 'Beard shape')),
+          )
         if (id === 0 || id === 2) {
           for (const [variant, label] of (id === 0 ? cuts : guards).entries())
             items.push(style(label, { variant, length: t.length || 0.215 }, variant === t.variant))

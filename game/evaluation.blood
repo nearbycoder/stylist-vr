@@ -60,7 +60,8 @@ fn Lock.requested(l: Lock, i: u64, task: Task, base: math.Vec3) -> f32 {
     match task.kind {
         0 | 9 => {
             let precise = value < 70.0
-            let goal = if task.kind == 0 && task.variant == 3 { l.perimeter(value * 0.001) } else { goal_length(task,l.root) }
+            let goal = if task.zone == 6 { beard_length(i,value * 0.001,task.variant) }
+                else if task.kind == 0 && task.variant == 3 { l.perimeter(value * 0.001) } else { goal_length(task,l.root) }
             accuracy(s.length - goal, if precise { 0.0014 } else { 0.012 }, if precise { 0.011 } else { 0.069 })
         }
         1 => accuracy(s.curl - value * 0.01,0.04,0.31)

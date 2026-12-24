@@ -16,6 +16,14 @@ export const curlName = (v) =>
 export const cuts = ['Even', 'Layers', 'Graduated', 'Blunt bob'],
   guards = ['Even', 'Fade', 'Taper'],
   temperatures = ['Low', 'Medium', 'High']
+export const beardShapes = ['Even', 'Sculpted', 'Goatee', 'Moustache', 'Chops']
+export const beardHints = [
+  'One guard length along the jaw and upper lip.',
+  'Leave the chin full. The guard tapers the cheeks to a quarter length and trims the moustache.',
+  'Keep the chin and upper lip. Move across both cheeks to shave them.',
+  'Keep just the upper lip. Trace the jaw from one sideburn to the other.',
+  'Keep full sideburns. Clear the chin and upper lip with short passes.',
+]
 export const plaits = [
   'Single braid',
   'Twin braids',
@@ -50,7 +58,7 @@ export const toolDefault = (id) => ({
 
 export function taskName({ kind, zone, value: v, variant: k }) {
   const name = [
-    () => (zone === 6 ? 'Beard' : cuts[k]) + ' · ' + lengthName(v),
+    () => (zone === 6 ? (k ? beardShapes[k] : 'Beard') : cuts[k]) + ' · ' + lengthName(v),
     () => (v === 0 ? 'Straighten' : curlName(v) + ' · ' + v + '%'),
     () => colorName(v) + (k === 0 ? '' : ' ' + techniques[k].toLowerCase()),
     () => 'Shampoo & rinse',
@@ -159,7 +167,9 @@ export function toolSummary({ tool, length, variant, color, zone }) {
     summary = length === 0 ? 'Freehand' : cuts[variant] + ' · ' + lengthName(Math.round(length * 1000))
   if (tool === 1) summary = length ? Math.round(length * 100) + '% density stop' : 'Manual thinning'
   if ([2, 21, 19].includes(tool))
-    summary = (tool === 2 ? guards[variant] + ' · ' : '') + lengthName(Math.round(length * 1000))
+    summary =
+      (tool === 2 ? guards[variant] + ' · ' : tool === 21 ? beardShapes[variant] + ' · ' : '') +
+      lengthName(Math.round(length * 1000))
   if (tool === 8) summary = curlName(Math.round(length * 100)) + ' · ' + Math.round(length * 100) + '%'
   if (tool === 9) summary = temperatures[variant] + ' heat'
   if (patterns[tool]) summary = patternNames(tool)[variant]

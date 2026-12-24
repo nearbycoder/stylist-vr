@@ -8,7 +8,16 @@ import {
   colorName,
   clients,
 } from '../../content/catalog.js'
-import { cuts, guards, temperatures, patternNames, curlName, lengthName } from '../../content/techniques.js'
+import {
+  cuts,
+  guards,
+  beardShapes,
+  beardHints,
+  temperatures,
+  patternNames,
+  curlName,
+  lengthName,
+} from '../../content/techniques.js'
 import { icon, esc, hex } from './icons.js'
 import { blend, clamp } from '../art/mesh.js'
 import { ornaments, prizeLabel } from '../../content/ornaments.js'
@@ -93,7 +102,8 @@ export function context(g) {
     info = adjust(curlName(Math.round(s.length * 100)) + ' · ' + Math.round(s.length * 100) + '%')
   if (s.tool === 9) info = choices('Heat', temperatures, s.variant, 'variant')
   if (s.tool === 10 || s.tool === 22) info = choices('Pattern', patternNames(s.tool), s.variant, 'variant')
-  if (s.tool === 19 || s.tool === 21) info = adjust(lengthName(mm))
+  if (s.tool === 19) info = adjust(lengthName(mm))
+  if (s.tool === 21) info = adjust(beardShapes[s.variant] + ' · ' + lengthName(mm))
   if (s.tool === 17 || s.tool === 18)
     info = adjust(colorName(s.color) + ' · ' + techniques[s.variant], swatch(s.color))
   const available = [['All hair', -1], ...zones.map((z, i) => [z, i])].filter(
@@ -142,6 +152,13 @@ export function settingsSheet(app) {
   }
   if (id === 2 || id === 21) {
     if (id === 2) content += title('Blend') + tabGroup('Blend', guards, s.variant, 'variant')
+    else
+      content +=
+        title('Beard shape') +
+        '<div class="pills wrap">' +
+        beardShapes.map((name, n) => btn('variant ' + n, name, '', n === s.variant ? 'on' : '')).join('') +
+        '</div>' +
+        text(beardHints[s.variant])
     content +=
       title('Guard') +
       '<div class="pills wrap">' +

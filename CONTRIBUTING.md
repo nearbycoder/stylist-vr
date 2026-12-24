@@ -29,7 +29,8 @@ The raw objective format is `[kind, zone, value, variant]`. Zone −1 means the 
 
 | Kind | Value | Variants and meaning |
 | --- | --- | --- |
-| 0 | mm | 0 even, 1 layers, 2 graduated, 3 blunt |
+| 0 | scalp length in mm | 0 even, 1 layers, 2 graduated, 3 blunt |
+| 0 | beard length in mm (zone 6) | 0 even, 1 sculpted, 2 goatee, 3 moustache, 4 chops |
 | 1 | curl percentage | 0 straight, 24 to 100 heated curl |
 | 2 | palette index | 0 solid, 1 highlights, 2 balayage, 3 ombré, 4 root melt |
 | 3–6 | use the helpers | wash, comb, dry, repair |

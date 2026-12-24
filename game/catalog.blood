@@ -36,7 +36,7 @@ pub fn profile(id: u32) -> Profile {
     }
 }
 
-pub const RULE_COUNT: u32 = 36
+pub const RULE_COUNT: u32 = 40
 pub fn rule(id: u32) -> Rule {
     match id {
         0 => Rule { modes: 137, tier: 0, count: 3, tasks: [
@@ -249,11 +249,35 @@ pub fn rule(id: u32) -> Rule {
             Task {},
             Task {}
         ] }
-        _ => Rule { modes: 33, tier: 2, count: 4, tasks: [
+        35 => Rule { modes: 33, tier: 2, count: 4, tasks: [
             Task { kind: 4, zone: -1, value: 100, variant: 0, omit: 0, skip_roots: false },
             Task { kind: 2, zone: -1, value: 16050903, variant: 0, omit: 0, skip_roots: true },
             Task { kind: 2, zone: -1, value: 2169117, variant: 4, omit: 0, skip_roots: false },
             Task { kind: 7, zone: -1, value: 8, variant: 0, omit: 0, skip_roots: false }
+        ] }
+        36 => Rule { modes: 133, tier: 1, count: 3, tasks: [
+            Task { kind: 9, zone: 2, value: 4, variant: 1, omit: 0, skip_roots: false },
+            Task { kind: 9, zone: 3, value: 4, variant: 1, omit: 0, skip_roots: false },
+            Task { kind: 0, zone: 6, value: 17, variant: 1, omit: 0, skip_roots: false },
+            Task {}
+        ] }
+        37 => Rule { modes: 517, tier: 1, count: 2, tasks: [
+            Task { kind: 9, zone: 5, value: 3, variant: 2, omit: 0, skip_roots: false },
+            Task { kind: 0, zone: 6, value: 13, variant: 2, omit: 0, skip_roots: false },
+            Task {},
+            Task {}
+        ] }
+        38 => Rule { modes: 133, tier: 1, count: 3, tasks: [
+            Task { kind: 0, zone: 6, value: 12, variant: 3, omit: 0, skip_roots: false },
+            Task { kind: 0, zone: 2, value: 8, variant: 0, omit: 0, skip_roots: false },
+            Task { kind: 0, zone: 3, value: 8, variant: 0, omit: 0, skip_roots: false },
+            Task {}
+        ] }
+        _ => Rule { modes: 5, tier: 1, count: 2, tasks: [
+            Task { kind: 0, zone: 6, value: 16, variant: 4, omit: 0, skip_roots: false },
+            Task { kind: 8, zone: 1, value: 79, variant: 0, omit: 0, skip_roots: false },
+            Task {},
+            Task {}
         ] }
     }
 }

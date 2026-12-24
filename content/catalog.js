@@ -552,6 +552,34 @@ const looks = [
     [0, 5],
     [comb, dye(8), dye(0, 4), braid(8)],
   ],
+  [
+    'The sculptor',
+    'I’d like a full chin and softly tapered cheeks. Blend my sides into the beard.',
+    1,
+    [0, 2, 7],
+    [fade(4, 2), fade(4, 3), cut(17, 6, 1)],
+  ],
+  [
+    'Opening night',
+    'Give me a neat goatee with a matching moustache. I’d like a clean neckline for tonight.',
+    1,
+    [0, 2, 9],
+    [fade(3, 5, 2), cut(13, 6, 2)],
+  ],
+  [
+    'Leading man',
+    'Take the beard off, leave a precise moustache and keep the sides close.',
+    1,
+    [0, 2, 7],
+    [cut(12, 6, 3), cut(8, 2), cut(8, 3)],
+  ],
+  [
+    'Vinyl club',
+    'I’m after old-school chops with a clean chin and a little more texture up top.',
+    1,
+    [0, 2],
+    [cut(16, 6, 4), [8, 1, 79, 0]],
+  ],
 ]
 export const recipes = looks.map(([name, request, tier, modes, tasks], id) => ({
   id,

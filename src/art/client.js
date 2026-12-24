@@ -303,14 +303,22 @@ function fitBeard(points, quads) {
   const dst = new Float32Array(136 * 3)
   const profile = quads.filter((q) => points[q[0]][1] < -0.002 && points[q[0]][2] > 0.001)
   const rnd = random(42)
+  // Vertex 386 sits on the philtrum, safely below the nostrils. Anchor
+  // the row there and curve it down to meet the corners of the mouth.
+  const philtrum = points[386][1]
+  const lipRise = philtrum - points[399][1]
   const chin = Math.min(...points.filter((p) => p[2] > 0.061).map((p) => p[1]))
   for (let i = 0; i < 136; i++) {
     const lip = i >= 120
     const x = lip ? ((i - 120) / 15) * 0.052 - 0.026 : 0
-    const a = lip ? 0 : ((i % 24) / 23 - 0.5) * 2.4 + (rnd() - 0.5) * 0.054
+    const a = lip ? 0 : ((i % 24) / 23 - 0.5) * 2.73 + (rnd() - 0.5) * 0.043
+    // Shape the cheek line between the lower lip and the sideburn.
+    const arc = Math.abs(a / 1.365)
+    const under = chin + 0.008 + 0.044 * arc * arc
+    const cheek = points[701][1] - 0.005 + 0.072 * arc * arc - 0.003 * sin(arc * 6.28)
     const y = lip
-      ? -0.0455 - Math.abs(x) * 0.23 + (rnd() - 0.5) * 0.0011
-      : chin + 0.009 + 0.025 * a * a + Math.floor(i / 24) * (0.005 + 0.0028 * a * a) + (rnd() - 0.5) * 0.003
+      ? philtrum - (0.08 + 0.68 * (x / 0.026) ** 2) * lipRise + (rnd() - 0.5) * 0.00082
+      : under + ((cheek - under) * Math.floor(i / 24)) / 4 + (rnd() - 0.5) * 0.004
     const dx = sin(a),
       dz = cos(a)
     let best = 0
@@ -332,7 +340,7 @@ function fitBeard(points, quads) {
         }
       }
     }
-    const radius = best ? best + 0.00085 : 0.066
+    const radius = best ? best + (lip ? 0.00041 : 0.00071) : 0.066
     dst.set([x + dx * radius, y, dz * radius], i * 3)
   }
   return dst
@@ -340,14 +348,14 @@ function fitBeard(points, quads) {
 
 export function fiberMesh(quality = 1, beard = true) {
   const g = new Mesh()
-  const lanes = quality === 2 ? 5 : quality === 1 ? 3 : 1
+  const lanes = quality === 2 ? 5 : quality === 1 ? 3 : 2
   const rng = random(140)
   // The x offset is packed to a signed normal, then expanded in the vertex
   // shader. Separate the flyaways from the core ribbon at high detail.
   const strips = [
-    [0, 0, 1],
-    [-0.48, 0.27, 0.35],
-    [0.51, 0.39, 0.185],
+    [0, 0, 0.79],
+    [-0.5, 0.26, 0.31],
+    [0.5, 0.39, 0.169],
     [0.83, 0.51, 0.057],
     [-0.83, 0.44, 0.042],
   ]
@@ -356,12 +364,14 @@ export function fiberMesh(quality = 1, beard = true) {
     const tufts = [4, 8, 12][quality]
     for (let r = 0; r < (jaw ? tufts : strips.length); r++) {
       const seed = rng()
-      if (!jaw && r >= lanes) continue
+      // A second, finer follower breaks up the silhouette at the part on
+      // low detail. Keep the underside to one strip in the mirror.
+      if (!jaw && (r >= lanes || (quality === 0 && r === 1 && i >= 64))) continue
       const side = jaw
         ? [((r + 0.5) / tufts) * 2 - 1, 0.04 + rng() * 0.19, (1.35 + seed * 0.43) / tufts]
         : strips[r]
       // Beard guides cover at most a few centimetres.
-      const steps = jaw ? (quality ? 7 : 4) : quality === 2 && r < 3 ? 48 : quality ? 32 : 22
+      const steps = jaw ? (quality ? 7 : 4) : quality === 2 && r < 3 ? 48 : quality ? 36 : r === 0 ? 23 : 22
       for (let j = 0; j <= steps; j++) {
         const t = (16 * j) / steps
         const idx = g.vertex([i, t, -1], side, seed, 0)

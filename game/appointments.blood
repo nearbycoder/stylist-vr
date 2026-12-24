@@ -186,7 +186,7 @@ pub fn Visit.grade(vs: Visit, h: Hair) -> Grade {
     let g = Grade {}
     let r = h.summary(-1)
     let diversity = sat(variety.to_f32() / 4.0)
-    let coverage = sat(vs.work.to_f32() / SCALP.to_f32())
+    let coverage = std.f32.max(sat(vs.work.to_f32() / SCALP.to_f32()),h.beard_coverage())
     // Shaping the silhouette and blending a fade are creative changes too.
     // A barber can satisfy a brief without adding a color the guest never asked for.
     let shape = sat((r.length - vs.length).abs() * 9.0 + (1.0-r.density).abs() * 3.0)

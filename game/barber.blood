@@ -1,0 +1,43 @@
+/// The guide comb rides on the five rows of the jaw. A shaped guard
+/// changes the stop for each tooth. It still needs to touch the hair.
+namespace velour
+
+fn beard_length(i: u64, length: f32, shape: u32) -> f32 {
+    if shape == 0 || i < SCALP { return length }
+    let lip = i >= 504
+    let cheek = ((i-SCALP)%24).to_f32()
+    let side = (cheek-11.5).abs()/11.5
+    let row = ((i-SCALP)/24).to_f32()*0.25
+    if shape == 1 {
+        // Full at the chin, 1/4 length at the sideburns.
+        let gradient = sat((side-0.17)/0.83)
+        let ratio = if lip {0.7f32} else {1.0-0.75*gradient}
+        return std.f32.max(MIN_LENGTH,ratio*length)
+    }
+    if shape == 2 {
+        // A goatee follows the corners of the mouth and narrows towards
+        // the chin. A soft outer line blends into the shaved cheeks.
+        if lip { return length }
+        let edge = sat((0.311+0.078*row-side)*14.0)
+        return MIN_LENGTH + (length-MIN_LENGTH)*edge
+    }
+    if shape == 3 && !lip { return MIN_LENGTH }
+    if shape == 4 {
+        if lip { return MIN_LENGTH }
+        let edge = sat((side-0.42-0.18*row)*10.5)
+        return MIN_LENGTH + (length-MIN_LENGTH)*edge
+    }
+    length
+}
+
+/// A full beard is a complete work area in its own right. Count trimmed
+/// follicles once, including a clean shave. Repeating a pass on one cheek
+/// does not turn that cheek into a full beard.
+fn Hair.beard_coverage(h: Hair) -> f32 {
+    if !h.beard { return 0.0 }
+    let touched: u64 = 0
+    for i in SCALP..COUNT {
+        if h.locks[i].style.trim != 0 { touched += 1 }
+    }
+    touched.to_f32() / (COUNT-SCALP).to_f32()
+}

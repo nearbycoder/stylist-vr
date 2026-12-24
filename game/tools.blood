@@ -133,6 +133,7 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
     if tool == SHEARS || tool == CLIPPERS || tool == RAZOR || tool == DETAIL {
         let cut = if a.length > 0.0 { a.length } else { s.length * t }
         if tool == RAZOR { cut = MIN_LENGTH }
+        if tool == DETAIL { cut = beard_length(i,cut,a.variant) }
         if tool == SHEARS && a.variant == 1 { cut *= 1.15 - 0.38 * layers }
         if tool == SHEARS && a.variant == 2 { cut *= 0.78 + 0.36 * layers }
         if tool == SHEARS && a.variant == 3 && l.zone != 6 { cut = l.perimeter(cut) }

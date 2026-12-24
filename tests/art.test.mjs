@@ -49,6 +49,18 @@ test('every client has finite motion channels, facial hair anchors and complete 
     }
     assert.ok(covered > 800, client.name + ' has an incomplete face chart')
     assert.equal(anchors.length, 136 * 3)
+    // The top of the philtrum, its midpoint and the upper lip are fixed
+    // landmarks of the source mesh and survive one subdivision pass.
+    const coord = (id, axis) => head.vertices[8 * id + axis]
+    if (client.beard) {
+      for (let k = 120; k < 136; k++) {
+        const [x, y, z] = anchors.subarray(k * 3, k * 3 + 3)
+        const center = Math.abs(x) < 0.006
+        assert.ok(y < coord(373, 1), client.name + ' has a moustache above the base of the nose')
+        assert.ok(y > coord(398, 1) - 0.001, client.name + ' has a moustache below the lip')
+        if (center) assert.ok(Math.abs(z - coord(386, 2)) < 0.004, client.name + ' has a floating moustache')
+      }
+    }
     assert.ok(anchors.every((x) => Number.isFinite(x) && Math.abs(x) < 0.16))
   }
 })

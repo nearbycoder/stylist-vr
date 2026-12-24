@@ -89,7 +89,7 @@ vec4 sampleJaw(int j,int first,float u){
 vec4 stubble(vec3 p){
   if(p.y>-.008 || p.z<.001)return vec4(0.);
   float a=atan(p.x,p.z);
-  float col=clamp((a/2.4+.5)*23.,0.,22.999);
+  float col=clamp((a/2.73+.5)*23.,0.,22.999);
   vec4 bottom=sampleJaw(0,384,col);
   vec4 top=sampleJaw(0,480,col);
   float layer=clamp(4.*(p.y-bottom.y)/max(.003,top.y-bottom.y),0.,3.999);
@@ -98,7 +98,7 @@ vec4 stubble(vec3 p){
   vec3 tint=mix(sampleJaw(17,row,col).rgb,sampleJaw(17,row+24,col).rgb,fract(layer));
   float mask=(1.-smoothstep(top.y-.006,top.y+.009,p.y))
                *smoothstep(bottom.y-.023,bottom.y-.004,p.y)
-               *(1.-smoothstep(1.15,1.32,abs(a)));
+               *(1.-smoothstep(1.28,1.459,abs(a)));
   mask*=smoothstep(.0008,.007,root.w);
   float u=clamp((p.x/.052+.5)*15.,0.,14.999);
   vec4 lip=sampleJaw(0,504,u);
@@ -452,15 +452,15 @@ void main(){
     vec3 start=strand(0,i).xyz;
     bool lip=i>=504;
     float seed=a_uv.x;
-    float angle=lip?0.:(float((i-384)%24)/23.-.5)*2.4;
+    float angle=lip?0.:(float((i-384)%24)/23.-.5)*2.73;
     vec3 along=vec3(cos(angle),0.,-sin(angle));
     vec3 outwards=vec3(sin(angle),0.,cos(angle));
-    float range=lip?.0024:.0056;
-    float fraction=mix(.59,1.,seed);
-    localPos=mix(start,localPos,lip?fraction*.78:fraction);
-    localPos+=along*((a_normal.x+.12*sin(seed*34.+t*3.))*range);
-    localPos+=outwards*t*range*(.33+.31*cos(seed*84.+t));
-    localPos.y+=(fract(seed*41.7)-.5)*(lip?.0028:.005);
+    float range=lip?.00251:.00571;
+    float fraction=mix(.68,1.,seed);
+    localPos=mix(start,localPos,lip?fraction*.91:fraction);
+    localPos+=along*((a_normal.x+(.06+.13*t)*sin(seed*34.+t*5.))*range);
+    localPos+=outwards*t*range*(.24+.45*cos(seed*84.+t*5.));
+    localPos.y+=(fract(seed*41.7)-.5)*(lip?.0034:.0064);
   }
   if(wisp){
     vec3 follicle=strand(0,i).xyz;
@@ -500,15 +500,21 @@ void main(){
   float nearRoot=smoothstep(0.,mix(.125,.16,facial),t);
   float atEnd=smoothstep(mix(.72+seed*.17,.942+.046*seed,fresh),1.,t);
   diameter*=mix(.66,.24,facial)*(1.-nearRoot)+nearRoot;
-  diameter*=mix(1.,.12,shortness)*(1.-mix(.97,.24,fresh)*atEnd);
+  // Keep the followers separated while tapering the width of each tip.
+  float free=(1.-facial)*(1.-tied)*(1.-fresh)*silk*smoothstep(.06,.20,cut);
+  float combed=smoothstep(.55,.99,t)*free;
+  float taper=1.-mix(.97,.24,fresh)*atEnd;
+  taper*=1.-combed*mix(.73,.19,fine);
+  diameter*=mix(1.,.12,shortness);
   if(i<384){
     diameter*=mix(.025,1.,smoothstep(.021,.054,cut));
     diameter*=mix(.6,1.,nearRoot);
     if(i>=224 || tied>.5)diameter*=mix(.27,1.,smoothstep(0.,.018,t*cut));
   }else diameter*=mix(.74,1.01,seed);
   float offset=(a_normal.x*1.32+wave)*mix(.51,1.,nearRoot)*(1.-facial);
-  float twist=seed*23.4+t*cut*(56.+curl*84.);
-  float ring=smoothstep(.38,.96,curl)*mix(.23,.53,fine)+.22*fly;
+  float winding=min(30./max(.12,cut), (43.+curl*63.))*(.78+.28*seed);
+  float twist=seed*23.4+t*cut*winding;
+  float ring=smoothstep(.38,.96,curl)*mix(.127,.6,fine)+.19*fly;
   float fuzz=fly*mix(.16,.72,seed)*silk;
   float edge=(a_normal.y+fuzz)*nearRoot+ring*sin(twist)*nearRoot;
   float rootWidth=mix(1.18,1.,smoothstep(0.,.069,t));
@@ -518,6 +524,8 @@ void main(){
     offset=0.;
     edge=0.;
     ring=0.;
+    taper=1.;
+    combed=0.;
   }
   if(info.z>0. && !wisp){
     // A silver sheet around each painted lock keeps a straight edge.
@@ -527,8 +535,22 @@ void main(){
     edge*=1.-wrapped*.65;
     edge+=wrapped*.57;
   }
-  p+=left*diameter*across*a_normal.z*rootWidth;
-  p+=diameter*(wing*(offset+ring*cos(twist)*nearRoot)+outward*edge);
+  float spread=combed*(1.17+.88*knots+.49*curl);
+  float bank=seed*92.3+cut*t*12.;
+  edge+=spread*(.82*cos(bank)+.32*fly);
+  offset+=spread*(.75*sin(bank)+.22*a_normal.x);
+  float loosen=mix(taper,1.,free);
+  if(!wisp && i<384) {
+    // Use the helix tangent for silk highlights and the ribbon axis.
+    // Follower curls turn independently of their guide in both eyes.
+    float rate=diameter*loosen*ring*winding*nearRoot;
+    float duv=diameter*spread*9.;
+    tangent=normalize(tangent+wing*(cos(bank)*duv-rate*sin(twist))
+        +outward*(rate*cos(twist)-duv*sin(bank)));
+    left=normalize(cross(tangent,eye)+vec3(.000001));
+  }
+  p+=left*diameter*across*a_normal.z*rootWidth*taper;
+  p+=diameter*loosen*(wing*(offset+ring*cos(twist)*nearRoot)+outward*edge);
   p+=outward*(.0004*sin(11.*t+seed*7.)*nearRoot);
   if(info.x>0.||info.z!=0.||traced>.1){
     // Evaluate soap in head space at the expanded surface. This keeps
@@ -590,36 +612,36 @@ void main(){
   vec3 side=normalize(cross(T,V));
   vec3 dome=normalize(envelope);
   vec3 N=normalize(mix(cross(side,T),dome,.56)+side*across*.38);
-  float glint=(strand-.5)*.053;
+  float glint=(strand-.5)*.124+.077*across+.026*sin(3.185*across+seed);
   vec3 H=normalize(keyLight+V);
-  float lobe=silk(T,H,.044+glint,54.+wet*55.);
-  lobe+=.45*silk(T,H,-.123+glint,28.);
+  float lobe=silk(T,H,.044+glint,27.+wet*55.);
+  lobe+=.45*silk(T,H,-.123+glint,20.);
   lobe*=sat(.3+.7*dot(N,keyLight));
-  float rim=silk(T,normalize(V+rimLight),-.027+glint,34.);
+  float rim=silk(T,normalize(V+rimLight),-.027+glint,23.);
   float wrap=sat(.34+.66*dot(N,keyLight));
   float light=.16+.55*wrap+.13*strand;
   float radial=length(localPos.xz);
   float depth=clamp((radial-.057)*14.+(localPos.y-.024)*3.5,.25,1.);
   float hairline=1.-smoothstep(.0,.089,here.y);
   float occ=mix(.23,1.,depth)*(1.-.28*hairline);
-  float bounce=.5+.5*sin(localPos.y*48.+localPos.x*7.2+localPos.z*5.);
+  float bounce=.5+.5*sin(localPos.y*35.+localPos.x*6.2+localPos.z*7.+.86*seed);
   float silkBand=exp(-sq((localPos.y-.065)*40.-localPos.x*4.6));
   float ends=smoothstep(.58,.96,here.y);
   float strandID=.5+.5*sin(seed*63.);
-  float grain=.58+.72*strand+.085*sin(seed*382.);
+  float grain=.69+.58*strand+.064*sin(seed*382.);
   vec3 base=pigment*pigment;
   vec3 c=base*light*(1.-wet*.45)*grain;
   c*=occ*(.76+.24*bounce+.13*strandID);
   c*=mix(vec3(1.,.80,.77),vec3(1.),wrap);
-  float spec=(.028+.127*details.y+.18*wet)*grain;
-  spec*=occ*(.78+silkBand*.62+.25*bounce);
+  float spec=(.016+.101*details.y+.17*wet)*grain;
+  spec*=occ*(.66+silkBand*.74+.29*bounce);
   c+=warm*.029*silkBand*(.28+strand)*occ;
-  float window=silk(T,normalize(V+vec3(.31,.89,.34)),.072+glint,123.);
+  float window=silk(T,normalize(V+vec3(.31,.89,.34)),.072+glint,68.);
   c+=.019*warm*sq(bounce)*strand*ends*occ;
-  c+=vec3(.86,.87,1.)*window*(.037+.085*strand)*occ*wrap;
+  c+=vec3(.86,.87,1.)*window*(.028+.054*strand)*occ*wrap;
   c+=vec3(1.,.65,.38)*.068*(1.-sat(dot(dome,V)))*pow(sat(dot(dome,rimLight)),2.);
   c+=(1.16*lobe*(.67+.33*sq(1.-abs(across)))+.71*rim)*spec*(warm*.55+pigment*.74);
-  c*=1.-.27*ends;
+  c*=1.-.157*ends;
   c*=1.-across*across*.125;
   c*=mix(1.,.73+.27*strand,facial);
   if(details.w<0.){
