@@ -1,0 +1,90 @@
+namespace velour
+
+/// Portable appointment and undo records. Transient velocity never leaks into
+/// the next visit. Version changes to this record also bump the web save version.
+pub const LOCK_WORDS: u64 = 25
+pub const STYLE_WORDS: u64 = COUNT * LOCK_WORDS + DETAIL_WORDS
+
+fn put3(mut b: [f32], at: u64, p: math.Vec3) {
+    b[at] = p.x
+    b[at + 1] = p.y
+    b[at + 2] = p.z
+}
+
+fn take3(b: [f32], at: u64) -> math.Vec3 { v(b[at],b[at + 1],b[at + 2]) }
+
+pub fn Hair.pack(h: Hair, mut b: [f32]) {
+    if b.len() != STYLE_WORDS { return }
+    for i in 0..DETAIL_WORDS { b[COUNT * LOCK_WORDS + i] = h.pattern[i].to_f32() }
+    for i in 0..h.locks.len() {
+        let s = h.locks[i].style
+        let at = i * LOCK_WORDS
+        b[at] = s.length
+        b[at + 1] = s.curl
+        put3(mut b,at + 2,s.roots)
+        put3(mut b,at + 5,s.mid)
+        put3(mut b,at + 8,s.ends)
+        b[at + 11] = s.wet
+        b[at + 12] = s.foam
+        b[at + 13] = s.clean
+        b[at + 14] = s.health
+        b[at + 15] = s.knots
+        b[at + 16] = s.heat
+        b[at + 17] = if s.clipped { 1.0 } else { 0.0 }
+        b[at + 18] = s.braid.to_f32()
+        b[at + 19] = s.density
+        b[at + 20] = s.sweep
+        b[at + 21] = s.lift
+        b[at + 22] = if s.foil { 1.0 } else { 0.0 }
+        b[at + 23] = s.mask
+        b[at + 24] = 1.0 + s.trim.to_f32()
+    }
+}
+
+pub fn valid_style(b: [f32]) -> bool {
+    if b.len() != STYLE_WORDS { return false }
+    for i in COUNT * LOCK_WORDS..STYLE_WORDS {
+        let x = b[i]
+        if !std.f32.is_finite(x) || x < 0.0 || x > 16777215.0 || x != std.f32.floor(x) { return false }
+    }
+    for i in 0..COUNT {
+        let at = i * LOCK_WORDS
+        for j in 0..LOCK_WORDS {
+            let x = b[at + j]
+            if !std.f32.is_finite(x) || x < (if j == 20 { -1.0 } else { 0.0 }) { return false }
+            if x > (if j == 18 { 3.0 } else if j == 19 { 1.15 } else if j == 24 { 4.0 } else { 1.0 }) { return false }
+            if (j == 17 || j == 18 || j == 22 || j == 24) && x != std.f32.floor(x) { return false }
+        }
+        if b[at] > 0.64 || (i < SCALP && b[at] < 0.00079) || b[at + 24] < 1.0 { return false }
+    }
+    true
+}
+
+pub fn Hair.unpack(mut h: Hair, b: [f32]) -> bool {
+    if !valid_style(b) || h.locks.len() != COUNT { return false }
+    h.beard = false
+    h.etched = false
+    for i in 0..DETAIL_WORDS {
+        h.pattern[i] = b[COUNT * LOCK_WORDS + i].to_u32()
+        if h.pattern[i] != 0 { h.etched = true }
+    }
+    for i in 0..COUNT {
+        let at = i * LOCK_WORDS
+        let s = Style {
+            length: b[at], curl: b[at + 1]
+            roots: take3(b,at + 2), mid: take3(b,at + 5), ends: take3(b,at + 8)
+            wet: b[at + 11], foam: b[at + 12], clean: b[at + 13]
+            health: b[at + 14], knots: b[at + 15], heat: b[at + 16]
+            clipped: b[at + 17] > 0.5, braid: b[at + 18].to_u32()
+            density: b[at + 19], sweep: b[at + 20], lift: b[at + 21]
+            foil: b[at + 22] > 0.5, mask: b[at + 23]
+            trim: b[at + 24].to_u32() - 1
+        }
+        if i >= SCALP && s.length > 0.0 { h.beard = true }
+        h.locks[i].style = s
+        h.locks[i].last = 0
+        h.locks[i].kick = math.Vec3.ZERO
+        h.locks[i].shape(i,true)
+    }
+    true
+}

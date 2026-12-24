@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=yes" />
+    <meta name="theme-color" content="#251018" />
+    <meta
+      name="description"
+      content="Step behind the chair in Velour Hair Studio. Play the Blood XR salon simulator on desktop, phone or a WebXR headset."
+    />
+    <link rel="icon" href="icon.svg" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="fonts/dm-sans-latin-wght-normal.woff2"
+    />
+    <link rel="stylesheet" href="play.css" />
+    <title>Play Velour Hair Studio · Blood XR</title>
+  </head>
+  <body>
+    <main id="studio">
+      <canvas
+        id="view"
+        aria-label="3D salon. Drag on hair to style. Drag in empty space to rotate the chair."
+        tabindex="0"
+      ></canvas>
+      <div class="shade"></div>
+      <div id="hud">
+        <header id="top"></header>
+        <aside id="booking" aria-label="Current appointment"></aside>
+        <nav id="actions" aria-label="Chair and photo controls"></nav>
+        <section id="bench" aria-label="Workstation"></section>
+        <div id="tip"></div>
+        <div id="mini"></div>
+        <div id="timer" hidden></div>
+      </div>
+      <button class="round restore-ui" aria-label="Show controls" data-action="hide" hidden></button>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="flash"></div>
+      <div id="loading" role="status">
+        <div data-brand></div>
+        <div class="loading-track"></div>
+        <p>Preparing your station…</p>
+      </div>
+    </main>
+    <dialog id="sheet"></dialog>
+    <script type="module" src="play.js"></script>
+  </body>
+</html>

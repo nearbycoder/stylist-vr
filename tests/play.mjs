@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict'
+import { decodeStyle } from '../src/host/studio.js'
+import { browser, action, state, frame } from './browser.mjs'
+
+async function play(mobile) {
+  const b = await browser(mobile ? { width: 390, height: 844, mobile: true, pixels: 1 } : { pixels: 1 })
+  const { page, goto, snap, errors } = b
+  const key = (k) => action(page, k)
+  const click = async (k) => {
+    const el = key(k)
+    if (mobile) await el.tap()
+    else await el.click()
+  }
+  const tag = mobile ? 'phone' : 'desktop'
+  const waitForSave = async (mode, work = 0) =>
+    page.waitForFunction(
+      ({ mode, work }) => {
+        const data = JSON.parse(localStorage.getItem('velour/studio-v2'))
+        return data?.mode === mode && data.slots[mode]?.grade.work >= work
+      },
+      { mode, work },
+    )
+  try {
+    await goto()
+    await snap(tag + '-arrival')
+    const first = await state(page)
+    assert.equal(first.mode, 0)
+    assert.equal(first.slots[0].visit.client, 0)
+    assert.equal(first.ledger[1], 160)
+    console.log(tag, 'ready')
+    if (mobile) {
+      await page.touchscreen.tap(239, 348)
+    } else {
+      await page.mouse.move(833, 249)
+      await page.mouse.down()
+      await page.mouse.move(814, 419, { steps: 5 })
+      await page.mouse.up()
+    }
+    await waitForSave(0, 1)
+    const worked = (await state(page)).slots[0].grade.work
+    const style = decodeStyle((await state(page)).slots[0].hair)
+    const brushed = style.filter((v, i) => i % 25 === 15 && i < 384 * 25 && v < 0.001).length
+    assert.ok(brushed > 0 && brushed < 384)
+    console.log(tag, 'physical brush stroke', brushed)
+    await click('undo')
+    if (!mobile) await click('prepare 0')
+    await click('section')
+    if (mobile) {
+      await click('brief')
+      await click('prepare 1')
+    } else await click('prepare 1')
+    await click('section')
+    if (mobile) {
+      await click('brief')
+      await click('prepare 2')
+    } else await click('prepare 2')
+    await click('section')
+    await waitForSave(0, 1152)
+    const dressed = (await state(page)).slots[0]
+    assert.equal(dressed.grade.score, 100)
+    assert.notEqual(first.slots[0].hair, dressed.hair)
+    await snap(tag + '-styled')
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await waitForSave(0, 1152)
+    await page.waitForSelector('#loading[hidden]', { state: 'attached' })
+    const returned = await state(page)
+    const cooled = decodeStyle(returned.slots[0].hair),
+      hot = decodeStyle(dressed.hair)
+    // The last pagehide persists heat that has dissipated since the previous autosave.
+    assert.ok(cooled.every((n, i) => (i % 25 === 16 ? n <= hot[i] : n === hot[i])))
+    await click('finish')
+    await page.waitForSelector('.sheet-receipt .payout')
+    assert.equal((await state(page)).ledger[1], 267)
+    await snap(tag + '-reveal')
+    await page.locator('.sheet-receipt [data-action="photo"]').click()
+    await page.waitForSelector('.gallery button')
+    await click('look 0')
+    await snap(tag + '-album')
+    await click('close')
+    console.log(tag, 'saved, reloaded, paid and photographed')
+    await click('salon')
+    await click('buy 1 0')
+    assert.equal((await state(page)).ledger[1], 172)
+    await click('shopTab 2')
+    await click('buy 8 1')
+    assert.equal((await state(page)).ledger[1], 119)
+    await click('close')
+    await click('next')
+    await click('modes')
+    await click('mode 1')
+    await waitForSave(1)
+    await click('appointments')
+    await click('client 4')
+    assert.equal((await state(page)).slots[1].visit.client, 4)
+    await click('group Cut')
+    await click('tool 21')
+    await click('section')
+    await waitForSave(1, 1)
+    await click('group Color')
+    await click('options')
+    await click('pigmentSide 1')
+    await click('pigment ' + 0x2758a8)
+    await snap(tag + '-mix')
+    await click('close')
+    await click('section')
+    await click('mirror')
+    await frame(page)
+    await snap(tag + '-mirror')
+    await click('preferences')
+    await click('pref precision')
+    await click('set quality 0')
+    await click('close')
+    await click('modes')
+    await click('mode 9')
+    await waitForSave(9)
+    assert.ok((await state(page)).slots[9].visit.limit > 0)
+    assert.equal(await key('section').count(), 0)
+    assert.deepEqual(errors, [])
+    console.log(tag, 'upgraded, switched modes and passed')
+  } catch (error) {
+    console.error(tag, 'failed', error.message.slice(0, 420))
+    console.error(
+      await page
+        .locator('body')
+        .innerText()
+        .then((s) => s.slice(0, 550)),
+    )
+    await snap(tag + '-failure').catch(() => {})
+    throw error
+  } finally {
+    await b.close()
+  }
+}
+if (process.argv[2] !== 'phone') await play(false)
+if (process.argv[2] !== 'desktop') await play(true)

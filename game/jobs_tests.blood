@@ -1,0 +1,95 @@
+namespace velour
+
+test "an even tint and foiled highlights are distinct requests" {
+    let hair = Hair.new()
+    hair.reset(15,0.33,0.4,rgb(0x322112),0.0,0.0)
+    let job = Task { kind: 2,zone: -1,value: 0xddba94,variant: 1 }
+    let base = rgb(0x322112)
+    assert hair.match_task(job,base,0.0) < 0.35
+    assert hair.touch(Stroke { tool: TINT,variant: 1,whole: true,color: rgb(0xddba94) }) > 0
+    assert hair.match_task(job,base,0.0) > 0.999
+    let _ = hair.touch(Stroke { tool: TINT,variant: 0,whole: true,color: rgb(0xddba94) })
+    assert hair.match_task(job,base,0.0) < 0.65
+}
+
+test "the first appointment is playable with the starter kit and can only be paid once" {
+    let book = Ledger {}
+    let h = Hair.new()
+    let visit = offer(0,1,0,0,-1,-1)
+    assert visit.client == 0 && visit.recipe == 0
+    visit.seat(mut h)
+    let before = book.cash
+    assert book.settle(mut visit,h).total == 0
+    assert visit.use_tool(mut h,mut book,Stroke { tool: BRUSH, whole: true }) > 0
+    assert visit.use_tool(mut h,mut book,Stroke { tool: TINT, color: rgb(0xb35b32),whole: true }) > 0
+    assert visit.use_tool(mut h,mut book,Stroke { tool: CURLER, length: 0.42,variant: 1,whole: true }) > 0
+    let result = book.settle(mut visit,h)
+    assert result.score >= 95 && result.tip > 0
+    assert book.cash == before + result.total
+    assert book.completed == 1 && book.stock[0] == 3
+    assert book.settle(mut visit,h).total == 0 && book.completed == 1
+}
+
+test "using color across sections consumes a single unit and a missed brush costs nothing" {
+    let b = Ledger {}
+    let h = Hair.new()
+    let visit = offer(0,1,0,0,-1,-1)
+    visit.seat(mut h)
+    assert visit.use_tool(mut h,mut b,Stroke { tool: TINT, center: v(2.0,2.0,0.0) }) == 0
+    assert b.stock[0] == 4 && visit.work == 0
+    for i in 0..6u32 {
+        assert visit.use_tool(mut h,mut b,Stroke { tool: TINT,whole: true,zone: i.to_i32() }) > 0
+    }
+    assert b.stock[0] == 3
+    assert visit.use_tool(mut h,mut b,Stroke { tool: MASK,whole: true }) == -2
+    assert b.stock[1] == 2
+}
+
+test "account round trip keeps per-location designs, team, spending and stock" {
+    let b = Ledger { xp: 600,cash: 4000,regulars: 14 }
+    assert b.buy(3,0) == -3
+    for kind in [1u32,1,2,3,4,5,6] { assert b.buy(kind,0) > 0 }
+    assert b.buy(7,2) > 0
+    assert b.buy(10,3) > 0
+    assert b.buy(11,1) == 0 && b.theme == 0
+    assert b.buy(8,1) > 0
+    assert b.buy(0,2) > 0
+    let data = [0u32; 32]
+    b.pack(mut data)
+    let restored = Ledger {}
+    assert restored.read(data) && restored == b
+    assert restored.buy(11,0) == 0 && restored.theme == 2 && restored.chair == 0 && restored.light == 3
+    assert restored.buy(7,2) == 0
+    assert restored.cash + restored.expenses == 4000
+    data[0] = 0
+    assert !restored.read(data)
+}
+
+test "timer starts with the first style change and locks at the competition bell" {
+    let b = Ledger {}
+    let h = Hair.new()
+    let visit = offer(9,41,0,0,2,-1)
+    visit.seat(mut h)
+    visit.tick(120.0)
+    assert visit.seconds == 0.0
+    assert visit.use_tool(mut h,mut b,Stroke { tool: BRUSH,whole: true }) > 0
+    visit.tick(visit.limit() + 3.0)
+    assert visit.expired && visit.seconds == visit.limit()
+    assert visit.use_tool(mut h,mut b,Stroke { tool: IRON,whole: true }) == -1
+}
+
+test "holding a brush still does not farm points or change the number of paid strokes" {
+    let b = Ledger {}
+    let h = Hair.new()
+    let visit = offer(0,1,0,0,-1,-1)
+    visit.seat(mut h)
+    let action = Stroke { tool: BRUSH,whole: true,serial: 5 }
+    assert visit.use_tool(mut h,mut b,action) == 384
+    assert visit.use_tool(mut h,mut b,action) == 0
+    action.drag = v(0.01,0.0,0.0)
+    assert visit.use_tool(mut h,mut b,action) > 0
+    assert visit.work == 384
+    action.serial = 6
+    assert visit.use_tool(mut h,mut b,action) > 0
+    assert visit.work == 768
+}

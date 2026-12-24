@@ -1,0 +1,338 @@
+import { modes, recipes, tools, clients, personalities, locations } from '../../content/catalog.js'
+import { taskName, instructions, toolSummary } from '../../content/techniques.js'
+import { btn, row, text, slider, disabled, tabs, title, switcher, bar, pct, compact, clock } from './dom.js'
+import { icon, esc, money } from './icons.js'
+import { response } from './appointment.js'
+
+export function appointments(app) {
+  const g = app.game,
+    v = g.visit,
+    s = g.studio
+  if (v.mode === 1 || g.relaxed) {
+    return (
+      text(
+        'Pick a client for the chair. Switching clients replaces the current look. Photograph it first to keep a copy.',
+      ) +
+      '<div class="roster">' +
+      clients
+        .map((c) => {
+          const subtitle = [
+            c.age,
+            Math.round(c.length * 100) + ' cm',
+            c.beard ? 'Beard' : c.curl > 0.66 ? 'Coils' : c.curl > 0.27 ? 'Waves' : 'Straight',
+          ].join(' · ')
+          return btn(
+            'client ' + c.id,
+            '<i style="--swatch:#' +
+              c.color.toString(16).padStart(6, '0') +
+              '">' +
+              esc(c.name[0]) +
+              '</i><span class="two"><b>' +
+              esc(c.name) +
+              '</b><small>' +
+              subtitle +
+              '</small></span>',
+            '',
+            'client' + (v.client === c.id ? ' on' : ''),
+          )
+        })
+        .join('') +
+      '</div>'
+    )
+  }
+  if (v.mode === 7)
+    return (
+      title(s.day + ' · UTC') +
+      text(
+        'One client and the same requested style for everyone each day. Your best result today is ' +
+          (s.data.daily[s.day] || 0) +
+          '%.',
+      ) +
+      row('take 0', 'Start today’s challenge', recipes[s.offer(7).recipe].name, 'calendar')
+    )
+  const card = (job, i) => {
+    const r = recipes[job.recipe],
+      p = clients[job.client],
+      flags = p.vip ? ' · ' + p.age : ''
+    const count = s.data.clients[p.id]?.visits || 0
+    return (
+      '<article class="ticket"><div class="metrics"><b>' +
+      esc(p.name) +
+      flags +
+      '</b><strong>' +
+      (g.career ? money(job.fee) : job.target + ' pts') +
+      '</strong></div><h3>' +
+      esc(r.name) +
+      '</h3><p>' +
+      esc(r.request) +
+      '</p><div class="metrics"><small>' +
+      personalities[p.personality][0] +
+      (count ? ' · ' + count + ' prior visits' : '') +
+      '</small>' +
+      btn('take ' + i, 'Seat client', 'chair', 'btn') +
+      '</div></article>'
+    )
+  }
+  return (
+    text(
+      'Your current appointment stays open until you seat another client. A new booking replaces unfinished work.',
+    ) +
+    s.queue().map(card).join('') +
+    btn('refresh', 'Refresh requests', 'rotate', 'btn wide')
+  )
+}
+
+export function gameModes(g) {
+  return (
+    text('Each mode remembers the last client in the chair. Career keeps its own inventory and balance.') +
+    modes
+      .map((m) =>
+        row(
+          'mode ' + m.id,
+          m.name,
+          m.description,
+          m.icon,
+          g.studio.account.awards & (1 << m.id) ? 'Won' : '',
+          m.id === g.visit.mode,
+        ),
+      )
+      .join('')
+  )
+}
+
+export function guide(g) {
+  const s = g.studio,
+    h = s.stats[0],
+    v = g.visit
+  const k = g.tool
+  const step = (a, i) =>
+    row('step ' + i, tools[a.tool].name, toolSummary(a), tools[a.tool].icon, '', s.grade.tasks[a.task] > 0.96)
+  const guide = g.freedom
+    ? text('This is a free session. Try different tools, then take a photo to keep your favorite looks.')
+    : instructions(v).map(step).join('')
+  const props = [
+    ['Length', Math.round(h.length * 1000) + ' mm'],
+    ['Wet', pct(h.wet)],
+    ['Care', pct(h.health)],
+    ['Knots', pct(h.knots)],
+    ['Clean', pct(h.clean)],
+    ['Heat', pct(h.heat)],
+  ]
+  return (
+    '<h3 class="big">' +
+    esc(k.name) +
+    '</h3>' +
+    text(k.tip) +
+    '<div class="shop-numbers inspect">' +
+    props
+      .map(([name, value]) => '<div><strong>' + value + '</strong><span>' + name + '</span></div>')
+      .join('') +
+    '</div>' +
+    title('Suggested order') +
+    guide +
+    title('Pointer & touch') +
+    text(
+      'Drag a tool through the hair. Rotate the chair by dragging the background, or hold Shift and drag anywhere. Drag vertically to recline. Pinch or scroll to zoom. Choose a section to protect the rest.',
+    ) +
+    text(
+      'Choose Apply to all for one assisted pass through the scalp, or select a smaller zone. Freehand scissors cut at your pointer. A section must be unclipped before you can work on it.',
+    ) +
+    title('Keyboard') +
+    text(
+      'Use the arrow keys to turn and raise the chair, 1–5 for tool groups, [ and ] to switch tools, + and − to zoom, Space for an assisted pass, Ctrl or ⌘ + Z to undo, and P to save a photograph.',
+    ) +
+    title('Headset') +
+    text(
+      'Point and press the trigger or pinch to use the tool. Squeeze the other controller and move it to turn or raise the chair. A or X cycles tools. B or Y summons or hides the tablet. Use the left stick to move and the right stick to turn. See Settings for seated calibration and assistance.',
+    ) +
+    btn('close', 'Back to the chair', 'check', 'btn gold wide')
+  )
+}
+
+export function preferences(g) {
+  const p = g.prefs
+  const toggle = (key, name, caption) => switcher('pref ' + key, name, p[key], caption)
+  const range = (key, name) => slider('pref-' + key, name, Math.round(p[key] * 100), 0, 100, 1, '%')
+  const pick = (key, caption, list) =>
+    title(caption) + tabs(caption, list, p[key], (i) => 'set ' + key + ' ' + i)
+  return (
+    toggle('guide', 'Guided styling', 'Prepare the first tool in each appointment.') +
+    toggle('precision', 'Precision assistance', 'Wider contact and remote tools in a headset.') +
+    toggle('mirror', 'Live reflection', 'Show the client’s back in the studio mirror.') +
+    pick('quality', 'Hair detail', ['Light', 'Balanced', 'High']) +
+    title('Sound & touch') +
+    range('volume', 'Tool volume') +
+    range('room', 'Room ambience') +
+    range('haptics', 'Haptic strength') +
+    title('Comfort') +
+    toggle('lowMotion', 'Reduce motion', 'Instant chair changes and fewer particles.') +
+    toggle('largeText', 'Larger text', 'Increase the size of labels and instructions.') +
+    toggle('contrast', 'High contrast', 'Use opaque backgrounds behind controls.') +
+    title('Headset') +
+    toggle('seated', 'Seated mode', 'Keep the chair and tablet within easy reach.') +
+    pick('hand', 'Tool hand', ['Right', 'Left']) +
+    pick('movement', 'Movement', ['Both', 'Smooth', 'Teleport', 'Stationary']) +
+    pick('turn', 'Turning', ['Snap 30°', 'Snap 45°', 'Smooth']) +
+    slider('reach', 'Reach extension', Math.round(p.reach * 100), 0, 40, 1, ' cm') +
+    slider('panelSize', 'Tablet size', Math.round(p.panelSize * 100), 70, 150, 5, '%') +
+    title('Data') +
+    text(
+      'Appointments and portfolio photos stay in this browser. Download a backup to take your salon to another device.',
+    ) +
+    '<div class="foot-actions">' +
+    btn('export', 'Export save', 'download') +
+    btn('import', 'Import save', 'album') +
+    '</div>' +
+    btn('guide', 'How to play', 'guide', 'btn wide') +
+    '<a class="btn wide" href="./">Return to the website</a>'
+  )
+}
+
+export function chair(g) {
+  const c = g.e.controls
+  const rotate = (label, angle) => btn('angle ' + angle, label, '', 'chip')
+  return (
+    text('Turn the chair to reach the sides and back, or drag the empty space beside your client.') +
+    title('View') +
+    '<div class="pills wrap">' +
+    rotate('Front', 0) +
+    rotate('Left', 90) +
+    rotate('Back', 180) +
+    rotate('Right', -90) +
+    '</div>' +
+    slider('yaw', 'Rotation', Math.round((((c[0] * 180) / Math.PI + 540) % 360) - 180), -180, 180, 1, '°') +
+    slider('height', 'Chair height', Math.round(c[1] * 100), 109, 158, 1, ' cm') +
+    slider('tilt', 'Recline', -Math.round((c[2] * 180) / Math.PI), -42, 40, 1, '°') +
+    slider('zoom', 'Zoom', Math.round(g.magnify * 100), 58, 184, 1, '%') +
+    switcher('mirror', 'Side mirror', g.mirrorView, 'View both sides of the style at once.', 'mirror') +
+    '<div class="foot-actions">' +
+    btn('resetChair', 'Reset', 'rotate') +
+    btn('close', 'Done', 'check', 'btn gold') +
+    '</div>'
+  )
+}
+
+export function comparison({ before, after }) {
+  return (
+    '<figure class="compare"><img alt="After styling" src="' +
+    after +
+    '"><img class="original" alt="Before styling" src="' +
+    before +
+    '"><span>Before</span><span>After</span><i>' +
+    icon('left', 15) +
+    icon('right', 15) +
+    '</i><input type="range" min="0" max="100" value="45" aria-label="Compare before and after" data-range="compare"></figure>'
+  )
+}
+
+export function receipt(app) {
+  const g = app.game,
+    s = g.studio,
+    r = s.receipt,
+    v = g.visit
+  if (!r) return ''
+  const figures = g.career
+    ? '<div class="payout">' +
+      [
+        ['Service', r.service],
+        ['Tip', r.tip],
+        ['Team', r.team],
+        ['Retail', r.retail],
+      ]
+        .filter(([, v]) => v > 0)
+        .map(([k, x]) => '<span>' + k + ' ' + money(x) + '</span>')
+        .join('') +
+      '<b>' +
+      money(r.total) +
+      ' · +' +
+      r.xp +
+      ' XP</b></div>'
+    : ''
+  const scores = g.relaxed
+    ? ''
+    : '<div class="score-blurb"><strong>' +
+      r.score +
+      '<small>/100</small></strong><div class="two"><b>' +
+      (r.passed ? 'Brief met' : 'Keep practicing') +
+      '</b><small>Target ' +
+      v.target +
+      ' · Best ' +
+      s.data.best[v.mode] +
+      '</small></div></div>'
+  const detail = g.relaxed
+    ? ''
+    : '<div class="scores">' +
+      [
+        ['Precision', s.grade.precision],
+        ['Care', s.grade.care],
+        ['Creativity', s.grade.creativity],
+      ]
+        .map(([k, v]) => '<div><span>' + k + '</span>' + bar(v) + '<b>' + pct(v) + '</b></div>')
+        .join('') +
+      '</div>'
+  return (
+    '<div class="reveal">' +
+    comparison(app.reveal) +
+    '<div class="receipt-detail">' +
+    scores +
+    '<p class="request">“' +
+    esc(response(g)) +
+    '”</p>' +
+    detail +
+    figures +
+    '</div></div>' +
+    '<div class="foot-actions">' +
+    btn('photo', 'Save look', 'camera') +
+    btn('next', v.mode === 7 ? 'Try again' : 'Next client', 'next', 'btn gold') +
+    '</div>'
+  )
+}
+export function portfolioSheet(app) {
+  if (app.error)
+    return text('Photos are unavailable in this browser. You can still play and use the backup controls.')
+  if (!app.photos) return text('Opening your portfolio…')
+  if (!app.photos.length)
+    return (
+      '<div class="empty">' +
+      icon('camera', 38) +
+      '<h3>Your first look</h3><p>Save a photo from the chair to create a before-and-after pair. You can reopen the style in Creative mode.</p>' +
+      btn('photo', 'Save current look', 'camera', 'btn gold') +
+      '</div>'
+    )
+  return (
+    '<div class="gallery">' +
+    app.photos
+      .map((p, i) =>
+        btn(
+          'look ' + i,
+          '<img alt="" loading="lazy" src="' +
+            p.after +
+            '"><strong>' +
+            esc(p.name) +
+            '</strong><span>' +
+            new Date(p.when).toLocaleDateString() +
+            '</span>',
+          '',
+          'look',
+        ),
+      )
+      .join('') +
+    '</div>'
+  )
+}
+export function lookSheet(p) {
+  return (
+    comparison(p) +
+    '<div class="foot-actions">' +
+    btn('signature', 'Edit in Creative', 'brush', 'btn gold') +
+    '<a class="btn" href="' +
+    p.after +
+    '" download="velour-look.jpg">' +
+    icon('download', 17) +
+    ' Download</a></div>' +
+    '<div class="foot-actions">' +
+    btn('renameLook', 'Rename', 'tint', 'text-btn') +
+    btn('deleteLook', 'Remove', 'trash', 'text-btn') +
+    '</div>'
+  )
+}

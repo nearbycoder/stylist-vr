@@ -1,0 +1,63 @@
+# Behind the chair
+
+[Open Velour](https://nearbycoder.github.io/stylist-vr/play.html) · [Play without limits](https://nearbycoder.github.io/stylist-vr/play.html?mode=1)
+
+## Sofia's first booking
+
+1. Open the reference portrait on the appointment card. On a narrow screen, open the brief first. Sofia wants copper, soft waves and a detangled finish.
+2. Pick **Brush out tangles**. Pull the brush down through one side, turn the chair and work on the back. The match meter responds to the locks you reach. Use **Apply to all** for a full pass if you prefer.
+3. Pick the copper request. It loads the tint brush and pigment. Apply to dry hair once. A missed stroke costs nothing. A successful application reserves one color cream for this whole visit.
+4. Pick soft waves. Use the curling iron at medium heat. Repeat a short pass over any straight locks, or use the section action. A heavy hand with a hot iron can cost care points.
+5. **Finish appointment** shows the score and a before-and-after slider. A perfect visit earns $80 in service and a $27 tip. Save the look to your portfolio, then take a new booking.
+
+Tapping an objective selects the tool and target values. It leaves the styling to you. **Undo** goes back one gesture. A visit keeps products already opened. In timed work, undo also preserves elapsed time.
+
+## Desktop and phone
+
+| Action | Control |
+| --- | --- |
+| Use a tool | Press and drag on a lock. Hold to wash, dry or style with heat |
+| Turn or tilt | Drag outside the hair. Right drag or Shift-drag also works |
+| Zoom | Pinch with two fingers, mouse wheel or + and − |
+| Raise, lower or rotate | Chair controls or arrow keys |
+| Reset the chair | 0 |
+| Tool categories | 1 through 5 |
+| Previous or next tool | [ and ] |
+| Use current section | Space, where available |
+| Undo or redo | Ctrl or Command + Z, with Shift to redo |
+| Mirror, photograph, guide | M, P, ? |
+| Return from the clean view | Escape or the show controls button |
+
+For detailed work select **Fringe**, **Crown**, **Left side**, **Right side**, **Back**, **Nape** or **Beard**. The whole scalp action leaves a beard intact. Adjust the tool footprint to stay clear of adjacent locks. Drag a portrait comparison handle to see either side. Photos include the style data so a portfolio entry can become an editable Creative session.
+
+## WebXR
+
+Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR permission if prompted, and face your working position. If VR is unavailable, the flat studio remains playable. Everything needed for a booking is on the in-world tablet.
+
+- Point the tool hand at a lock and squeeze the trigger. With tracked hands, aim and pinch. Twist while using the curling iron to vary the curl. Holding the second controller's grip and moving it sideways or vertically turns or raises the chair.
+- Use **Tools** on the tablet to select an instrument. A or X cycles tools. B or Y hides or summons the tablet. **Brief** shows the reference and requested steps. Use **Chair** to work from another side.
+- In **Comfort**, set the tool hand, seated mode, precision assistance, reach and tablet size. Choose **Calibrate** while facing forward. You can work from a stationary seat. Switch to **Light** detail if the device needs more headroom.
+- By default, aim a teleport with a forward stick push and release to land. Use the right stick sideways to turn. Choose both movement types to use the left stick for continuous movement. Turn options include 30°, 45° and smooth.
+- Reduce motion removes chair easing, secondary hair movement and loose particles. It keeps temperature, length, shape and color changes. Adjust room tone separately from overall sound. Haptics depend on the input device.
+
+## Service techniques
+
+**Cutting.** With freehand scissors, the contact point determines how much stays. With a measured cut, the setting is the target length. Sweep over each lock. Layers remove more at the crown. Graduated cuts reverse the slope. Blunt bob compensates for the distance around the skull. A new cut keeps the part of the existing color gradient above the blades. Add extensions or undo to restore length.
+
+**Barbering.** Set a short guard and use a taper or fade to retain extra length higher on the head. Use the precision razor over a cropped area to draw a narrow design. Select the beard section or use the beard trimmer to separate chin work from the rest.
+
+**Wet services.** Lather with shampoo, work in conditioner or a mask, then rinse before drying. Water weighs down curls. A dryer removes water and raises the roots. The diffuser adds curl. Heat transfers poorly through wet hair. A repair brief requires a mask and a rinse.
+
+**Color.** Use the mixing bowl to choose two pigments and their ratio. Solid color reaches all three parts of a lock. Highlights leave neighboring locks untouched. Balayage varies the blend through the mid-lengths. Ombré leaves the roots and shades the ends. Root melt works in the opposite direction. Foils isolate a painted section. Release foils or rinse before finishing.
+
+**Shape and finish.** Lift at the roots, sweep a part sideways and detangle. Sectioning clips protect the selected hair until released. Work a single or twin braid, pin a chignon, or add a finishing piece. Comb to undo a braid. Remove clips before the final photograph.
+
+## Career and challenges
+
+Start with $160 and one station. My salon lists the cost and prerequisites of every upgrade. Training unlocks tools and more demanding work. A second workstation makes room for the first employee. Staff training, new branches and a product line contribute to income at checkout. Each location remembers its own chair, flooring, lighting and wall choices. Practice modes keep a separate design and leave the career account alone.
+
+Barbershop emphasizes guarded cuts and facial hair. Makeover changes shape and color. Bridal Studio concentrates on pinned work. Fashion Week rewards a strong creative direction. Hair Emergency begins with damage. Daily Challenge uses the date in UTC and keeps your best score. ASMR hides the target. Competition starts timing on the first effective stroke and disables the section shortcut.
+
+## Save and recover
+
+Each mode has an active chair. Switching modes saves the current style. A new client replaces the active visit within that mode. Save a photograph first if you want a reusable copy. The browser stores the account and appointments in localStorage, and photographs in IndexedDB. Neither follows you automatically to a new browser, device or site origin. From Settings use **Export save** for a JSON backup and **Import save** to restore it. A restore replaces the salon and merges the portfolio. Private browsing or a full storage quota can prevent saving.

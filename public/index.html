@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#230a12" />
+    <title>Velour Hair Studio — A Blood XR salon simulator</title>
+    <meta
+      name="description"
+      content="Run your own salon in Velour Hair Studio. Cut, curl, color and transform real-time 3D hair. Play free in WebXR or on your desktop and phone."
+    />
+    <meta property="og:title" content="Velour Hair Studio" />
+    <meta
+      property="og:description"
+      content="An open-source salon simulator built in Blood XR. Your chair, your clients, your signature style."
+    />
+    <meta property="og:image" content="https://nearbycoder.github.io/stylist-vr/art/wave.webp" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="icon.svg" />
+    <link rel="preload" as="image" href="art/wave.webp" fetchpriority="high" />
+    <link
+      rel="preload"
+      as="font"
+      crossorigin
+      href="fonts/cormorant-garamond-latin-wght-normal.woff2"
+      type="font/woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      crossorigin
+      href="fonts/cormorant-garamond-latin-wght-italic.woff2"
+      type="font/woff2"
+    />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <a href="#content" class="skip">Skip to content</a>
+    <header id="navigation">
+      <div class="nav-shell">
+        <a class="brand" href="./" data-brand>Velour</a>
+        <nav id="links" aria-label="Main navigation">
+          <a class="current" href="#overview">Overview</a>
+          <a href="#studio">The Studio</a>
+          <a href="#modes">Game Modes</a>
+          <a href="#gallery">Gallery</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="nav-end">
+          <a class="source" href="https://github.com/nearbycoder/stylist-vr" target="_blank" rel="noopener"
+            ><span data-icon="github" data-size="19"></span><span>GitHub</span
+            ><span data-icon="arrow" data-size="13"></span
+          ></a>
+          <a class="btn gold small-play" href="play.html"
+            >Play Now <span data-icon="arrow" data-size="17"></span
+          ></a>
+          <button id="menu" aria-controls="links" aria-expanded="false" aria-label="Open navigation">
+            <span data-icon="menu" data-size="25"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="content">
+      <section class="hero" id="overview" aria-label="Velour Hair Studio">
+        <div class="editorial">
+          <img
+            class="cover active"
+            alt="Copper waves cascading over a black salon cape"
+            width="1794"
+            height="876"
+            src="art/wave.webp"
+            fetchpriority="high"
+          />
+          <img
+            class="cover"
+            alt="Natural coils gathered into a high updo with a gold barrette"
+            width="1796"
+            height="876"
+            src="art/coil.webp"
+            decoding="async"
+            fetchpriority="low"
+          />
+          <img
+            class="cover"
+            alt="A sleek chin-length champagne bob"
+            width="1794"
+            height="876"
+            src="art/bob.webp"
+            decoding="async"
+            fetchpriority="low"
+          />
+        </div>
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="flourish"></span> A Blood XR Experience</div>
+          <h1>Velour <em>Hair Studio</em></h1>
+          <p>
+            Cut, color, and style in an immersive XR salon. Build your business, master your craft, and
+            transform every client who takes a seat.
+          </p>
+          <div class="hero-actions">
+            <a class="btn gold" href="play.html"><span data-icon="play" data-size="18"></span>Play Now</a>
+            <button class="btn trailer" data-trailer>
+              <span data-icon="play" data-size="13"></span>Watch Trailer
+            </button>
+          </div>
+        </div>
+        <div class="hero-base">
+          <div class="platforms" aria-label="Play on">
+            <div>
+              <svg width="31" height="24" viewBox="0 0 40 26" fill="none" aria-hidden="true">
+                <path
+                  d="M3 17 C3 9 7 3 12 3 C18 3 24 23 30 23 C41 23 35 3 29 3 C21 3 17 23 9 23 Q3 23 3 17Z"
+                  stroke="currentColor"
+                  stroke-width="3.8"
+                  stroke-linecap="round"
+                /></svg
+              ><span>Meta Quest 3 / 3S</span>
+            </div>
+            <div>
+              <svg width="26" height="23" viewBox="0 0 34 26" aria-hidden="true" fill="currentColor">
+                <path d="M1 22C1 14 8 7 17 7s16 7 16 15Z" />
+                <path
+                  d="m6 2 5 8m17-8-5 8"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+                <g fill="#351620">
+                  <circle cx="10" cy="16" r="1.6" />
+                  <circle cx="24" cy="16" r="1.6" />
+                </g></svg
+              >Android XR
+            </div>
+            <div><span data-icon="vr" data-size="25"></span>WebXR</div>
+            <div><span data-icon="laptop" data-size="24"></span>Desktop &amp; Mobile</div>
+          </div>
+          <div class="looks-nav" aria-label="Featured hairstyles" role="group">
+            <div class="look-name" aria-live="polite">
+              <span id="look-label">Copper Waves</span>
+              <div class="look-count">
+                <span id="look-no">01</span><i><b></b></i><span>03</span>
+              </div>
+            </div>
+            <button class="round" id="previous" aria-label="Previous featured hairstyle">
+              <span data-icon="prev"></span>
+            </button>
+            <button class="round" id="forward" aria-label="Next featured hairstyle">
+              <span data-icon="next"></span>
+            </button>
+          </div>
+        </div>
+        <a class="scroll-down" aria-label="Explore the studio" href="#studio"
+          ><span data-icon="down" data-size="19"></span
+        ></a>
+      </section>
+      <section id="studio" class="chapter">
+        <div class="heading">
+          <span class="eyebrow"><span class="flourish"></span>The Studio</span>
+          <h2>Take the <em>stylist’s chair.</em></h2>
+          <p>
+            Choose a look, turn the chair, and see how each tool changes the hair. This is the same simulation
+            you’ll use in the salon.
+          </p>
+        </div>
+        <div class="showroom">
+          <div class="stage" id="stage">
+            <canvas
+              id="preview"
+              aria-label="3D hairstyle preview. Drag left or right to rotate, or use the arrow keys."
+              tabindex="0"
+            ></canvas>
+            <div class="stage-status">Preparing the salon…</div>
+            <div class="live-label"><i></i> In game · 3D</div>
+            <div class="stage-hint"><span data-icon="orbit"></span> Drag to rotate</div>
+            <button class="round reset" aria-label="Reset preview" data-demo="reset">
+              <span data-icon="rotate" data-size="18"></span>
+            </button>
+          </div>
+          <div class="picker">
+            <div class="mini-tabs" id="show-tabs">
+              <button class="chosen" data-page="looks">Hairstyles</button>
+              <button data-page="tools">Tools</button>
+              <button data-page="salon">Interiors</button>
+            </div>
+            <div id="show-options"></div>
+            <a class="btn gold" href="play.html?mode=1"
+              >Open Creative Mode <span data-icon="arrow" data-size="17"></span
+            ></a>
+          </div>
+        </div>
+      </section>
+      <section id="modes" class="chapter">
+        <div class="heading">
+          <span class="eyebrow"><span class="flourish"></span>Game Modes</span>
+          <h2>Find your <em>signature.</em></h2>
+        </div>
+        <div class="mode-show">
+          <div class="mode-tabs" aria-label="Choose a game mode"></div>
+          <article class="mode-detail"></article>
+        </div>
+      </section>
+      <section id="gallery" class="chapter">
+        <div class="heading">
+          <span class="eyebrow"><span class="flourish"></span>The Gallery</span>
+          <h2>Before <em>&amp; after.</em></h2>
+          <p>Slide across each client’s portrait to reveal the finished look. Captured in the game.</p>
+        </div>
+        <div id="photos"></div>
+        <button class="btn trailer" data-trailer="ritual">
+          <span data-icon="play" data-size="13"></span>Watch the ASMR film
+        </button>
+      </section>
+      <section id="faq" class="chapter">
+        <div class="heading">
+          <span class="eyebrow"><span class="flourish"></span>FAQ</span>
+          <h2>Before your <em>first visit.</em></h2>
+        </div>
+        <div class="questions">
+          <details>
+            <summary>Do I need a headset?</summary>
+            <p>
+              You can play in a desktop or mobile browser with WebGL 2. Drag tools through the hair and drag
+              the background to turn the chair. In a supported WebXR browser, select Enter VR to use tracked
+              controllers or hands.
+            </p>
+          </details>
+          <details>
+            <summary>Can I play sitting down?</summary>
+            <p>
+              Yes. The chair turns, rises, and reclines. Move the client closer or use precision assistance to
+              reach the back. Every appointment can be completed while seated.
+            </p>
+          </details>
+          <details>
+            <summary>Where does my progress go?</summary>
+            <p>
+              Your browser stores bookings, tools, funds, décor, and portfolio on this device. Export a backup
+              under Settings before clearing site data or moving devices. Import it on your next device to
+              continue.
+            </p>
+          </details>
+          <details>
+            <summary>How do I recreate a reference style?</summary>
+            <p>
+              Open your appointment and select a request to prepare its tool. Use the guide to see the order
+              of steps. Check the mirror for missed sections, then photograph your work and compare it with
+              the original look.
+            </p>
+          </details>
+          <details>
+            <summary>Is Velour free and open source?</summary>
+            <p>
+              Yes. The full simulator runs in your browser without a download or account. Visit
+              <a href="https://github.com/nearbycoder/stylist-vr">the source repository</a> to build it
+              locally or contribute new equipment, styles, clients, and environments.
+            </p>
+          </details>
+        </div>
+      </section>
+      <section class="invitation">
+        <div class="eyebrow"><span class="flourish"></span>Velour Hair Studio</div>
+        <h2>Your next client <em>awaits.</em></h2>
+        <a class="btn gold" href="play.html"><span data-icon="play" data-size="18"></span>Play Now</a>
+      </section>
+    </main>
+    <footer>
+      <a data-brand href="./">Velour</a>
+      <p>
+        Free &amp; open source · Built with <a href="https://github.com/nearbycoder/blood-xr">Blood XR</a>
+      </p>
+      <a class="source" href="https://github.com/nearbycoder/stylist-vr"
+        ><span data-icon="github"></span>GitHub <span data-icon="arrow" data-size="13"></span
+      ></a>
+    </footer>
+    <dialog id="cinema" aria-labelledby="trailer-title">
+      <div>
+        <h2 id="trailer-title">Velour <em>Hair Studio</em></h2>
+        <button class="round" id="close-cinema" aria-label="Close trailer">
+          <span data-icon="close"></span>
+        </button>
+      </div>
+      <video controls playsinline preload="none" aria-label="Velour Hair Studio gameplay trailer"></video>
+      <div class="film-actions">
+        <div role="group" class="film-choice" aria-label="Choose a film">
+          <button data-film="velour" aria-pressed="true">Gameplay trailer</button>
+          <button data-film="ritual" aria-pressed="false">ASMR film</button>
+        </div>
+        <a class="btn gold" href="play.html"><span data-icon="play" data-size="17"></span>Play Now</a>
+      </div>
+    </dialog>
+    <script type="module" src="site.js"></script>
+  </body>
+</html>

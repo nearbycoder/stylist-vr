@@ -1,0 +1,338 @@
+/// Blood XR 5dfcc10 host ABI, with the Velour control and style ports.
+namespace velour
+
+struct State {
+    world: bxr.World
+    game: Game
+}
+
+/// Names the type inside the handle. As a constant, it saves every call a hash.
+const KEY: std.hot.BoxKey<State> = std.hot.box_key<State>()
+
+/// Takes the state out for one call; `close` puts it back. A handle that is made up, freed or
+/// already in use traps.
+priv fn open(h: u64) -> (std.hot.BoxLease<State>, State) {
+    match std.hot.try_box_ticket<State>(h, KEY) {
+        .Claimed(ticket) => std.hot.box_open<State>(move ticket)
+        .Invalid | .Busy => {
+            assert false
+            open(h)
+        }
+    }
+}
+
+priv fn close(move lease: std.hot.BoxLease<State>, move s: State) {
+    std.hot.box_restore<State>(move lease, move s)
+}
+
+@export("bxr_boot")
+pub fn bxr_boot(mut cfg: [u32]) -> u64 {
+    cfg[bxr.abi.CFG_VERSION] = bxr.abi.VERSION
+    cfg[bxr.abi.CFG_MAX_INSTANCES] = bxr.MAX_INSTANCES.to_u32()
+    cfg[bxr.abi.CFG_MAX_DRAWS] = bxr.MAX_DRAWS.to_u32()
+    cfg[bxr.abi.CFG_MAX_EVENTS] = bxr.MAX_EVENTS.to_u32()
+    cfg[bxr.abi.CFG_WANTS] = bxr.abi.WANT_VR | bxr.abi.WANT_HANDS
+    cfg[bxr.abi.CFG_TARGET_HZ] = 90
+    let world = bxr.World.new()
+    let game = setup(mut world)
+    std.hot.box_new<State>(State {
+        world
+        game
+    })
+}
+
+@export("bxr_frame")
+pub fn bxr_frame(
+    h: u64, mut input: [f32],
+    mut out: [u32], mut inst: [f32], mut draws: [u32], mut events: [u32], mut env: [f32],
+) {
+    let (lease, s) = open(h)
+    let f = bxr.input.Frame.decode(input)
+    // The host draws and listens from the poses this puts back.
+    s.world.rig.apply(mut f)
+    bxr.input.write_views(f, mut input)
+    s.world.begin()
+    update(mut s.game, mut s.world, f)
+    s.world.finish(f, mut out, mut inst, mut draws, mut events, mut env)
+    close(move lease, move s)
+}
+
+@export("bxr_mesh_info")
+pub fn bxr_mesh_info(h: u64, id: u32, mut out: [u32]) {
+    let (lease, s) = open(h)
+    s.world.mesh_info(id, mut out)
+    close(move lease, move s)
+}
+
+@export("bxr_copy_mesh")
+pub fn bxr_copy_mesh(h: u64, id: u32, mut verts: [f32], mut indices: [u32]) {
+    let (lease, s) = open(h)
+    s.world.copy_mesh(id, mut verts, mut indices)
+    close(move lease, move s)
+}
+
+@export("bxr_copy_materials")
+pub fn bxr_copy_materials(h: u64, mut out: [f32]) {
+    let (lease, s) = open(h)
+    s.world.copy_materials(mut out)
+    close(move lease, move s)
+}
+
+@export("bxr_copy_text")
+pub fn bxr_copy_text(h: u64, id: u32, mut out: [u8]) -> u32 {
+    let (lease, s) = open(h)
+    let n = s.world.copy_text(id, mut out)
+    close(move lease, move s)
+    n
+}
+
+@export("bxr_loaded")
+pub fn bxr_loaded(h: u64, kind: u32, id: u32, radius: f32, triangles: u32) {
+    let (lease, s) = open(h)
+    s.world.loaded(kind, id, radius, triangles)
+    close(move lease, move s)
+}
+
+@export("bxr_restore")
+pub fn bxr_restore(h: u64, key: [u8], value: [u8]) {
+    let (lease, s) = open(h)
+    s.world.restore(key, value)
+    close(move lease, move s)
+}
+
+@export("bxr_free")
+pub fn bxr_free(h: u64) { let _ = std.hot.box_take<State>(h) }
+
+
+/// Reserve exactly one reusable renderer mesh per art slot.
+@export("salon_mesh")
+pub fn salon_mesh(h: u64, slot: u32, radius: f32, triangles: u32) -> u32 {
+    let (lease, s) = open(h)
+    let id = s.world.mesh_of(s.game.items[slot.to_u64()]).raw
+    s.world.loaded(bxr.abi.LOAD_MESH,id,radius,triangles)
+    close(move lease,move s)
+    id
+}
+
+@export("salon_client")
+pub fn salon_client(h: u64, seed: u32, length: f32, curl: f32, color: u32, beard: f32, flaws: f32) {
+    let (lease, s) = open(h)
+    s.game.hair.reset(seed,length,curl,rgb(color),beard,flaws)
+    close(move lease,move s)
+}
+
+@export("salon_controls")
+pub fn salon_controls(h: u64, input: [f32]) {
+    let (lease, s) = open(h)
+    for i in 0..64u64 { s.game.config[i] = input[i] }
+    close(move lease,move s)
+}
+
+@export("salon_report")
+pub fn salon_report(h: u64, mut data: [f32], mut results: [f32]) {
+    let (lease, s) = open(h)
+    s.game.hair.strands(mut data)
+    for i in 0..64u64 { results[i] = s.game.feedback[i] }
+    close(move lease,move s)
+}
+
+@export("salon_pack")
+pub fn salon_pack(h: u64, mut data: [f32]) {
+    let (lease, s) = open(h)
+    s.game.hair.pack(mut data)
+    close(move lease,move s)
+}
+
+@export("salon_unpack")
+pub fn salon_unpack(h: u64, data: [f32]) -> u32 {
+    let (lease, s) = open(h)
+    let ok = s.game.hair.unpack(data)
+    close(move lease,move s)
+    if ok { 1 } else { 0 }
+}
+
+@export("salon_touch")
+pub fn salon_touch(h: u64, input: [f32]) -> i32 {
+    let (lease, s) = open(h)
+    let stroke = Stroke {
+        tool: input[0].to_u32(), zone: input[1].to_i32(), whole: input[2] > 0.0
+        center: take3(input,3), radius: input[6], length: input[7]
+        color: rgb(input[8].to_u32()), variant: input[9].to_u32()
+        drag: take3(input,10), serial: input[13].to_u32(), force: input[14]
+    }
+    let n = s.game.visit.use_tool(mut s.game.hair,mut s.game.book,stroke)
+    if n > 0 {
+        s.game.action = 1.0
+        s.game.finger = stroke.center
+    }
+    close(move lease,move s)
+    n
+}
+
+@export("salon_summary")
+pub fn salon_summary(h: u64, mut data: [f32]) {
+    let (lease,s) = open(h)
+    for i in 0..8u64 {
+        let at = i * 16
+        let r = s.game.hair.summary(i.to_i32() - 1)
+        data[at] = r.count.to_f32()
+        data[at + 1] = r.length
+        data[at + 2] = r.wet
+        data[at + 3] = r.foam
+        data[at + 4] = r.clean
+        data[at + 5] = r.health
+        data[at + 6] = r.knots
+        data[at + 7] = r.heat
+        data[at + 8] = r.curl
+        data[at + 9] = r.braid
+        data[at + 10] = r.clips
+        data[at + 11] = hex_color(r.color).to_f32()
+        data[at + 12] = r.density
+        data[at + 13] = r.lift
+        data[at + 14] = r.foil
+        data[at + 15] = r.mask
+    }
+    close(move lease,move s)
+}
+
+@export("salon_fit")
+pub fn salon_fit(h: u64, p: [f32]) {
+    let (lease, s) = open(h)
+    if p.len() == (COUNT - SCALP) * 3 {
+        for i in SCALP..COUNT {
+            let point = take3(p,(i - SCALP) * 3)
+            s.game.hair.locks[i].root = point
+            s.game.hair.locks[i].shape(i,true)
+        }
+    }
+    close(move lease,move s)
+}
+
+@export("salon_book")
+pub fn salon_book(h: u64, read: u32, mut data: [u32]) -> u32 {
+    let (lease,s) = open(h)
+    let valid = true
+    if read == 1 { valid = s.game.book.read(data) }
+    else { s.game.book.pack(mut data) }
+    close(move lease,move s)
+    if valid { 1 } else { 0 }
+}
+
+@export("salon_buy")
+pub fn salon_buy(h: u64, kind: u32, id: u32, buy: u32) -> i32 {
+    let (lease,s) = open(h)
+    let result = if buy == 1 { s.game.book.buy(kind,id) } else { s.game.book.price(kind,id) }
+    close(move lease,move s)
+    result
+}
+
+fn report_visit(vs: Visit, mut d: [f32]) {
+    d[0] = vs.mode.to_f32()
+    d[1] = vs.seed.to_f32()
+    d[2] = vs.client.to_f32()
+    d[3] = vs.recipe.to_f32()
+    d[4] = vs.length
+    d[5] = vs.curl
+    d[6] = vs.color.to_f32()
+    d[7] = vs.beard
+    d[8] = vs.flaws
+    d[9] = vs.fee.to_f32()
+    d[10] = vs.target.to_f32()
+    d[11] = vs.limit()
+    d[12] = vs.brief.count.to_f32()
+    d[13] = vs.brief.tier.to_f32()
+    for i in 0..vs.brief.count {
+        let k = 16 + i * 4
+        let task = vs.brief.tasks[i]
+        d[k] = task.kind.to_f32()
+        d[k + 1] = task.zone.to_f32()
+        d[k + 2] = task.value.to_f32()
+        d[k + 3] = task.variant.to_f32()
+    }
+}
+
+@export("salon_offer")
+pub fn salon_offer(h: u64, mode: u32, seed: u32, request: i32, person: i32, seat: u32, mut data: [f32]) {
+    let (lease,s) = open(h)
+    let new = offer(std.num.min(mode,MODE_COUNT - 1),seed & 0xffffff,s.game.book.tier,s.game.book.completed,request,person)
+    if seat != 0 {
+        s.game.visit = new
+        new.seat(mut s.game.hair)
+        s.game.active = false
+        s.game.action = 0.0
+    }
+    report_visit(new,mut data)
+    close(move lease,move s)
+}
+
+@export("salon_grade")
+pub fn salon_grade(h: u64, mut d: [f32]) {
+    let (lease,s) = open(h)
+    let vs = s.game.visit
+    let g = vs.grade(s.game.hair)
+    d[0] = vs.work.to_f32()
+    d[1] = vs.used.to_f32()
+    d[2] = vs.supplies.to_f32()
+    d[3] = vs.seconds
+    d[4] = if vs.paid { 1.0 } else { 0.0 }
+    d[5] = if vs.expired { 1.0 } else { 0.0 }
+    d[6] = g.score.to_f32()
+    d[7] = g.precision
+    d[8] = g.care
+    d[9] = g.creativity
+    for i in 0..4u64 { d[i + 10] = g.tasks[i] }
+    close(move lease,move s)
+}
+
+/// Resume the parameters of an existing booking even after new qualifications
+/// change the pool of eligible styles. Store target variations alongside the seed.
+@export("salon_resume")
+pub fn salon_resume(h: u64, d: [f32]) -> u32 {
+    let (lease,s) = open(h)
+    let vs = s.game.visit
+    let valid = d.len() >= 24
+    if valid {
+        for i in 0..24u64 {
+            if !std.f32.is_finite(d[i]) || d[i] < 0.0 || d[i] > 16777215.0 { valid = false }
+        }
+        if d[2] > 15.0 || d[3] > vs.limit() || d[16] > 0.64 || d[17] > 1.0 { valid = false }
+    }
+    if valid {
+        vs.work = d[0].to_u32()
+        vs.used = d[1].to_u32()
+        vs.supplies = d[2].to_u32()
+        vs.seconds = d[3]
+        vs.paid = d[4] > 0.5
+        vs.expired = d[5] > 0.5
+        vs.length = d[16]
+        vs.curl = d[17]
+        for i in 0..vs.brief.count { vs.brief.tasks[i].value = d[20 + i].to_u32() }
+        s.game.visit = vs
+    }
+    close(move lease,move s)
+    if valid { 1 } else { 0 }
+}
+
+@export("salon_clock")
+pub fn salon_clock(h: u64, seconds: f32) -> f32 {
+    let (lease,s) = open(h)
+    s.game.visit.tick(seconds)
+    let elapsed = s.game.visit.seconds
+    close(move lease,move s)
+    elapsed
+}
+
+@export("salon_settle")
+pub fn salon_settle(h: u64, mut d: [f32]) {
+    let (lease,s) = open(h)
+    let r = s.game.book.settle(mut s.game.visit,s.game.hair)
+    d[0] = r.score.to_f32()
+    d[1] = r.service.to_f32()
+    d[2] = r.tip.to_f32()
+    d[3] = r.team.to_f32()
+    d[4] = r.retail.to_f32()
+    d[5] = r.xp.to_f32()
+    d[6] = r.total.to_f32()
+    d[7] = if r.passed { 1.0 } else { 0.0 }
+    close(move lease,move s)
+}

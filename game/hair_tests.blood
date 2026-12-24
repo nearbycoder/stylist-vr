@@ -1,0 +1,144 @@
+namespace velour
+
+test "a cut is local and remains after the client turns and the hair settles" {
+    let h = Hair.new()
+    h.reset(17, 0.32, 0.18, rgb(0x732c19), 0.0, 0.0)
+    let before = h.locks[95].style.length
+    let contact = h.locks[95].pos[10]
+    let n = h.touch(Stroke { tool: SHEARS, center: contact, radius: 0.012, length: 0.19 })
+    assert n > 0 && n < SCALP / 3
+    assert h.locks[95].style.length < before
+    for i in 0..120u64 {
+        h.advance(1.0 / 90.0, if i < 25 { 0.016 } else { 0.0 }, 0.0, 2)
+    }
+    assert h.locks[95].style.length == 0.19
+    assert h.locks[95].pos[0] == h.locks[95].root
+    assert h.locks[95].pos[STEPS].distance(h.locks[95].root) < 0.215
+}
+
+test "the back can be shampooed, conditioned, rinsed and dried independently" {
+    let h = Hair.new()
+    h.reset(1,0.33,0.8,rgb(0x301d16),0.0,0.0)
+    let a = Stroke { tool: SHAMPOO, zone: 4, whole: true }
+    assert h.touch(a) > 0
+    assert h.summary(4).wet > 0.9 && h.summary(4).foam > 0.95
+    assert h.summary(3).foam == 0.0
+    a.tool = CONDITION
+    let _ = h.touch(a)
+    a.tool = RINSE
+    let _ = h.touch(a)
+    assert h.summary(4).knots < 0.05 && h.summary(4).foam == 0.0
+    assert h.summary(4).clean > 0.99
+    a.tool = DRYER
+    let _ = h.touch(a)
+    assert h.summary(4).wet < 0.05
+}
+
+test "ombré, a dry curl and a held clip survive switching clients" {
+    let h = Hair.new()
+    h.reset(9,0.42,0.1,rgb(0x291814),0.03,0.0)
+    let color = rgb(0x964dcb)
+    let a = Stroke { tool: TINT, color, zone: 1, whole: true, variant: 3 }
+    assert h.touch(a) > 0
+    a.tool = CURLER
+    a.length = 0.72
+    a.variant = 1
+    assert h.touch(a) > 0
+    a.tool = CLIP
+    assert h.touch(a) > 0
+    let data = Vec.with_capacity<f32>(STYLE_WORDS)
+    for _ in 0..STYLE_WORDS { data.push(0.0) }
+    h.pack(mut data)
+    let second = Hair.new()
+    second.reset(9,0.42,0.1,rgb(0x291814),0.03,0.0)
+    assert second.unpack(data)
+    assert second.summary(1).curl > 0.71
+    assert second.summary(1).clips == 1.0
+    for l in second.locks {
+        if l.zone == 1 {
+            assert l.style.roots == rgb(0x291814)
+            assert l.style.ends.distance(color) < 0.0001
+            assert l.style.mid != color && l.style.mid != l.style.roots
+        }
+    }
+    data[0] = std.f32.NAN
+    assert !second.unpack(data)
+}
+
+test "a cropped crown stands above the temples and leaves the lower cheeks clear" {
+    let h = Hair.new()
+    h.reset(400,0.12,0.21,rgb(0x6b3423),0.03,0.0)
+    let clear: u32 = 0
+    let front: u32 = 0
+    for i in 0..SCALP {
+        let l = h.locks[i]
+        if l.zone != 0 { continue }
+        front += 1
+        if l.pos[STEPS].y > 0.0 { clear += 1 }
+    }
+    assert front > 10 && clear * 10 > front * 8
+}
+
+test "a perimeter cut evens out a straight bob while retaining longer crown strands" {
+    let h = Hair.new()
+    h.reset(393,0.46,0.0,rgb(0xb56142),0.0,0.0)
+    let count = h.touch(Stroke { tool: SHEARS, length: 0.2, variant: 3, whole: true })
+    assert count == SCALP
+    assert h.summary(1).length > h.summary(5).length + 0.09
+    for _ in 0..54u64 { h.advance(1.0 / 90.0,0.0,0.0,1) }
+    let squared: f32 = 0.0
+    for i in 0..SCALP {
+        let delta = h.locks[i].pos[STEPS].y + 0.132
+        squared += delta * delta
+    }
+    assert std.f32.sqrt(squared / SCALP.to_f32()) < 0.014
+}
+
+test "a chignon leaves a raised coil behind the head and a braid crosses the centreline" {
+    let h = Hair.new()
+    h.reset(5,0.43,0.46,rgb(0x533623),0.0,0.0)
+    assert h.touch(Stroke { tool: PIN,whole: true }) == SCALP
+    for _ in 0..45u64 { h.advance(1.0 / 90.0,0.0,0.0,1) }
+    let coil: u32 = 0
+    for i in 0..SCALP {
+        let l = h.locks[i]
+        for p in l.pos { if p.z < -0.14 && p.y > 0.017 { coil += 1 } }
+    }
+    assert coil > 320
+    assert h.touch(Stroke { tool: BRAID,whole: true }) == SCALP
+    for _ in 0..45u64 { h.advance(1.0 / 90.0,0.0,0.0,1) }
+    let woven: u32 = 0
+    for i in 0..SCALP {
+        let l = h.locks[i]
+        let left = false
+        let right = false
+        for p in l.pos {
+            if p.y < -0.074 {
+                if p.x < -0.014 { left = true }
+                if p.x > 0.014 { right = true }
+            }
+        }
+        if left && right { woven += 1 }
+    }
+    assert woven > 150
+}
+
+test "a precision line on a short crop is narrower than one guide and survives a copy" {
+    let h = Hair.new()
+    h.reset(38,0.18,0.18,rgb(0x321e1d),0.0,0.0)
+    let _ = h.touch(Stroke { tool: CLIPPERS,length: 0.009,whole:true })
+    let point = h.locks[171].root
+    let before = h.locks[171].style.length
+    let stroke = Stroke { tool: RAZOR,radius: 0.004,center:point }
+    assert h.touch(stroke) > 0
+    assert h.locks[171].style.length == before
+    assert h.touch(stroke) == 0
+    let data = Vec.with_capacity<f32>(STYLE_WORDS)
+    for _ in 0..STYLE_WORDS { data.push(0.0) }
+    h.pack(mut data)
+    let clone = Hair.new()
+    clone.reset(38,0.18,0.18,rgb(0x321e1d),0.0,0.0)
+    assert clone.unpack(data)
+    assert clone.touch(stroke) == 0
+    assert clone.touch(Stroke { tool: RAZOR,radius: 0.004,center: h.locks[174].root }) > 0
+}

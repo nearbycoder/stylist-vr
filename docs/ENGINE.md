@@ -1,0 +1,41 @@
+# How Velour works
+
+## Boundary between the game and the host
+
+The [Blood package](../game/package.blood) links the vendored Blood XR world, geometry, input, ABI and interaction packages. [exports.blood](../game/exports.blood) owns the handle for a world, hair simulation, chair, appointment, rig and ledger. The same entry points compile for the browser and native harness.
+
+The browser supplies the assets and presents the game. [Salon](../src/host/engine.js) adapts the Blood XR host to the game exports. [Runtime](../src/host/runtime.js) coordinates the animation loop, headset session, sounds, save timing and screens. [Studio](../src/host/studio.js) manages booking slots and undo history. [StylistInput](../src/host/input.js) turns gestures into strokes. The flat UI and [in-world tablet](../src/ui/tablet.js) both call Runtime. The website preview loads the same Salon, models, shaders and rules on demand.
+
+## Frame data
+
+1. The host fills Blood XR's view and input words. Flat mode unprojects an off-center pointer ray through the camera. WebXR uses the runtime's eye, aim, grip and hand poses. The game control block includes chair targets, comfort settings, tool, section and brush radius.
+2. Blood updates the tracking rig, locomotion, chair and hair. The chair and reflected client each use explicit transforms. A mirrored mesh changes handedness around a common plane. Both sides sample the same hair. The mirrored room behind the opening is modeled scenery. This avoids rendering a second full scene into a texture.
+3. [interaction.blood](../game/interaction.blood) intersects the input ray with the angled tablet and the visible hair polyline segments in head space. The nearest candidate respects head, neck and cape occlusion. Blood reports the lock position, local motion, active hand, twist, section and tablet coordinates. The JS input layer applies the tool only when the gesture is active and the contact is valid.
+4. [strands.blood](../game/strands.blood) exports one row per guide, 21 RGBA texels per row. `salon_report` writes directly into a reserved buffer. One nearest-filtered RGBA32F update supplies both eyes. The renderer draws the Blood XR instance list with the same poses in both presentations.
+5. On release, the host commits one undo operation for the whole gesture. Motion between sparse pointer samples is subdivided. Blood deduplicates single-pass tools by a stroke serial. A repeated brush can move the same lock without multiplying its work credit.
+
+## Hair model
+
+Lengths and poses use meters. [hair.blood](../game/hair.blood) creates twelve staggered rows of 32 roots over a curved scalp. Facial hair uses 120 jaw anchors and 16 upper-lip anchors fitted to the client. A guide contains 17 particles, a rest curve, previous positions, chord lengths and its own material state.
+
+The rest builder follows scalp curvature with substeps, curl phase, direction, sweep, lift and gravitational fall. It recalculates affected locks after a structural edit. Measured perimeter cuts account for roots higher on the scalp. A cut interpolates the surviving mid and end pigments. Clipping, a braid or a chignon gives a guide a different rest path. [updo.blood](../game/updo.blood) routes bundles over the head and winds the plait or pinned coil.
+
+The dynamic step applies a damped Verlet update with gravity, rotation inertia and local tool impulses. It projects length constraints and collisions through one to three passes per substep. Chord lengths follow the rest curve so a tight curl does not extend into a straight chain. Water lowers volume, dampens curl and increases weight. Heat decays over simulation time. Reduced motion places guides at their new rest positions while advancing the thermal state.
+
+[tools.blood](../game/tools.blood) defines physical changes, product interaction, heat, damage and pigment blending. [design.blood](../game/design.blood) adds narrow etched lines to cropped hair using a 256 × 144 scalp map with two bits per sample. This permits a razor mark smaller than the guide spacing. The state is independent of tessellation quality.
+
+This is a real-time guide model. Strands within a guide share a centerline and material history. The body collisions are analytic approximations, with no quadratic hair-to-hair collision pass. The dye and temperature rules are game mechanics. They are unsuitable for predicting salon chemistry or real treatment times.
+
+## Rendering and Blood XR extensions
+
+The upstream snapshot is identified in [THIRD_PARTY.md](../THIRD_PARTY.md). The Blood packages retain their original APIs. The host adds reserved buffers in [core.js](../vendor/blood-xr/host/core.js), a float field in [textures.js](../vendor/blood-xr/host/gl/textures.js) and material branches in [shaders.js](../vendor/blood-xr/host/gl/shaders.js). [salon.js](../vendor/blood-xr/host/gl/salon.js) supplies the material programs for the studio, facial expression and spline ribbons.
+
+The simulation writes 174,720 bytes per field update. Each ribbon expands near a cubic spline through the guides with varying width, strand direction, color, shine and flyaways. Light, Balanced and High use increasing geometry detail. The simulation and persistent cut lengths stay shared. Blood XR can adapt the viewport and fixed foveation when the session exposes them. The optional timer queries in a desktop profile are disabled on multiview paths.
+
+## Content, scoring and storage
+
+The numeric part of [catalog.js](../content/catalog.js) is compiled into [catalog.blood](../game/catalog.blood). The host uses the descriptive text and icons. [appointments.blood](../game/appointments.blood) draws from compatible profiles and rules, varies the starting challenge and evaluates visits. [evaluation.blood](../game/evaluation.blood) scores individual locks against each task, including the unpainted neighbors in a highlighted look. Client personality adjusts the weighting. Competition and Fashion Week also weight creative change.
+
+[business.blood](../game/business.blood) quotes and commits purchases through the same conditions. It reserves supplies only after an effective stroke, settles an appointment at most once and tracks income, training, staff, branch decor and reputation. Practice slots are distinct from the career wallet.
+
+Each style stores 25 float words per guide plus 3,072 packed detail words. [style.blood](../game/style.blood) validates state and reconstructs rest positions. Instantaneous particle velocities are deliberately transient. The browser stores active visits and ledger under `velour/studio-v2`. [portfolio.js](../src/host/portfolio.js) creates a second isolated Blood world sharing the renderer and assets to capture the before, reference and current pose. Its IndexedDB entries include both images and an editable style.

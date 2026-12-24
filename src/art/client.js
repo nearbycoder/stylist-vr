@@ -1,0 +1,382 @@
+import {
+  Mesh,
+  M,
+  TAU,
+  PI,
+  rgb,
+  pack,
+  blend,
+  dark,
+  random,
+  clamp,
+  sin,
+  cos,
+  mul,
+  sub,
+  add,
+  unit,
+  cross,
+  mix,
+  curve,
+} from './mesh.js'
+
+let source
+export async function loadHeads(base = './') {
+  source ??= Promise.all([
+    fetch(base + 'models/faces.json').then((r) => r.json()),
+    fetch(base + 'models/faces.bin')
+      .then((r) => r.arrayBuffer())
+      .then((x) => new Int16Array(x)),
+  ])
+  return source
+}
+const mean = (rows) => rows[0].map((_, i) => rows.reduce((s, p) => s + p[i], 0) / rows.length)
+
+// One subdivision pass softens the silhouette without changing the expression topology.
+function subdivide(points, faces) {
+  const vertices = points.slice(),
+    edges = new Map(),
+    around = points.map(() => []),
+    result = []
+  function edge(a, b, f) {
+    const id = Math.min(a, b) * 65536 + Math.max(a, b)
+    const known = edges.get(id)
+    if (known) {
+      vertices[known[0]] = mean([points[a], points[b], known[1], f])
+      return known[0]
+    }
+    const mid = mean([points[a], points[b]])
+    edges.set(id, [vertices.length, f])
+    return vertices.push(mid) - 1
+  }
+  for (const face of faces) {
+    const center = mean(face.map((id) => points[id])),
+      idx = vertices.push(center) - 1
+    const row = face.map((j, i) => edge(j, face[(i + 1) % 4], center))
+    face.forEach((j, i) => {
+      around[j].push(center, points[face[(i + 1) % 4]])
+      result.push([j, row[i], idx, row[(i + 3) % 4]])
+    })
+  }
+  for (let i = 0; i < points.length; i++) {
+    const n = around[i].length * 0.5
+    if (n > 2) vertices[i] = mix(points[i], mean(around[i]), 2 / n)
+  }
+  return [vertices, result]
+}
+
+// Upper eyelid rings on the retained CC0 topology. Preserve the per-vertex
+// morph deltas on each hair so the lashes follow a closing lid.
+function lashes(mesh, points, side, scale, rng) {
+  const ids =
+    side > 0
+      ? [2314, 2311, 2307, 2301, 2249, 2250, 3308, 3306, 3304, 3302, 3301]
+      : [67, 64, 60, 54, 2, 1, 1160, 1158, 1156, 1152, 1153]
+  const line = ids.map((i) => points[i])
+  const delta = (a, b, t, extra = 0) => {
+    const d = (k) => a[k] * (1 - t) + b[k] * t
+    const portion = (x) => clamp(Math.round(x / 45) + 32, 0, 63)
+    return portion(d(6) - extra) | (portion(d(7)) << 6) | (32 << 12) | (32 << 18)
+  }
+  const base = line.map(([x, y, z]) => [x, y + 0.00012, z + 0.0004])
+  const width = line.map((_, i) => (0.00023 + 0.00038 * sin(i * 0.32)) * scale)
+  mesh.tube(base, width, 0x2b1919, (i) => delta(line[i], line[i], 0), 6)
+  for (let i = 0; i < 65; i++) {
+    const a = 1 + (i / 65) * 8,
+      j = Math.floor(a),
+      t = a - j
+    const p = mix(base[j], base[j + 1], t)
+    const l = scale * (0.0021 + 0.0027 * sin((i / 65) * PI)) * (0.68 + 0.47 * rng())
+    const dx = (a - 4) * 0.125 * side + (rng() - 0.5) * 0.24
+    const mid = add(p, [dx * l * 0.46, 0.04 * l, 0.62 * l])
+    const end = add(p, [dx * l, 0.48 * l, l])
+    mesh.tube(
+      [p, mid, end],
+      [0.00017 * scale, 0.000115 * scale, 0.000012],
+      0x392421,
+      (k) => delta(line[j], line[j + 1], t, l * k * 64000),
+      3,
+    )
+  }
+}
+
+export function portrait([header, data], client = {}, quality = 1) {
+  const { face = 0, skin = 0, seed = 1, iris = 0x73402a, darkness = 1, adult = true } = client
+  const rnd = random(seed)
+  const n = header.vertices,
+    head = header.quads * 4,
+    stride = n * 3,
+    shapes = head + stride * header.faces.length
+  const alb = shapes + stride * header.shapes.length
+  const mixFace = Math.floor(face / 3) * 3 + ((face + 1) % 3)
+  const proportion = rnd() * 0.33
+  const morph = [0, 0, rnd() * 0.36, rnd() * 0.18, rnd() * 0.42, rnd() * 0.39, rnd() * 0.13, rnd() * 0.3]
+  const points = [],
+    faces = []
+  const warm = 0.96 + 0.08 * rnd()
+  for (let i = 0; i < n; i++) {
+    const p = [],
+      color = [],
+      delta = []
+    for (let k = 0; k < 3; k++) {
+      const q = i * 3 + k
+      let value =
+        data[head + face * stride + q] * (1 - proportion) + data[head + mixFace * stride + q] * proportion
+      for (let j = 2; j < morph.length; j++) value += data[shapes + j * stride + q] * morph[j]
+      p.push(value / 1e5)
+      color.push(data[alb + skin * stride + q] * darkness * (k === 0 ? warm : 1))
+    }
+    // Fit the upper cranium under the scalp shared by all the dynamic guides.
+    // Blend above the brows so the silhouettes and eyes stay individual.
+    if (p[1] > 0.021) {
+      const radius = Math.hypot(p[0] / 0.086, (p[1] - 0.001) / 0.115, (p[2] + 0.009) / 0.098)
+      const k = 1 + clamp((p[1] - 0.021) * 32) * (Math.min(1, 0.987 / radius) - 1)
+      p[0] *= k
+      p[1] = 0.001 + (p[1] - 0.001) * k
+      p[2] = -0.009 + (p[2] + 0.009) * k
+    }
+    // Blend every morph to the same neck opening below the jaw. Where the
+    // mesh ends at a different height on a child or senior, keep the seam
+    // tucked under the cape even as the chair reclines.
+    if (p[1] < -0.078) {
+      const front = clamp((p[2] - 0.023) * 24)
+      const f = clamp((-0.08 - p[1] - 0.032 * front) * 25)
+      const k = 1 - Math.min(1, 0.044 / Math.hypot(p[0], p[2] + 0.017))
+      p[0] *= 1 - f * k
+      p[2] = (p[2] + 0.017) * (1 - f * k) - 0.017
+      p[1] -= f * 0.013
+    }
+    delta.push(
+      data[shapes + i * 3 + 1],
+      data[shapes + i * 3 + 2],
+      data[shapes + stride + i * 3],
+      data[shapes + stride + i * 3 + 1],
+    )
+    points.push([...p, ...color, ...delta])
+  }
+  for (let i = 0; i < head; i += 4) faces.push([data[i], data[i + 1], data[i + 2], data[i + 3]])
+  const [smooth, quads] = quality ? subdivide(points, faces) : [points, faces]
+  const normals = smooth.map(() => [0, 0, 0])
+  for (const ids of quads) {
+    const [a, b, c, d] = ids.map((i) => smooth[i])
+    const normal = unit(cross(sub(c, a), sub(d, b)))
+    for (const j of ids) normals[j] = add(normals[j], normal)
+  }
+  const skinMesh = new Mesh()
+  const forehead = mean(
+    smooth.filter((p) => p[1] > 0.026 && p[1] < 0.047 && p[2] > 0.065).map((p) => p.slice(3, 6)),
+  )
+  for (let i = 0; i < smooth.length; i++) {
+    const p = smooth[i]
+    let d = 0
+    for (let k = 0; k < 4; k++) d |= clamp(Math.round(p[6 + k] / 45) + 32, 0, 63) << (k * 6)
+    // Blend out painted scalp shadows. In this game it is possible to shave
+    // away the last lock, so hair must not be baked into the skin albedo.
+    const edge = clamp((p[2] + 0.006) * 13)
+    const scalp = clamp((p[1] + 0.008 - 0.052 * edge) * 37)
+    skinMesh.vertex(p.slice(0, 3), unit(normals[i]), pack(mix(p.slice(3, 6), forehead, scalp)), d)
+  }
+  for (const [a, b, c, d] of quads) skinMesh.quad(a, b, c, d)
+  const accessories = new Mesh()
+  const brow = blend(client.brow ?? 0x39211f, 0x84543d, face >= 9 ? 0.13 : 0.26)
+  const silver = face % 9 >= 3 && face % 9 < 6
+  const masculine = face >= 9
+  for (const side of [-1, 1]) {
+    const sx = side * 0.0315
+    const eye = [sx, 0, 0.055]
+    const radius = 0.01615
+    accessories.oval(eye, [radius, radius, radius], iris, M.sclera, 32, 22)
+    lashes(skinMesh, smooth, side, masculine ? 0.68 : adult ? 1 : 0.62, rnd)
+    // Map each end of the brow to the local forehead rather than a fixed plane.
+    function forehead(x, y) {
+      let z = -1
+      for (const ids of quads) {
+        const a = smooth[ids[0]]
+        if (a[2] < 0.038 || Math.abs(a[1] - y) > 0.025 || Math.abs(a[0] - x) > 0.025) continue
+        for (let j = 1; j < 3; j++) {
+          const b = smooth[ids[j]],
+            c = smooth[ids[j + 1]]
+          const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+          const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / det
+          const v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / det
+          if (u >= 0 && v >= 0 && u + v <= 1) z = Math.max(z, a[2] * u + b[2] * v + (1 - u - v) * c[2])
+        }
+      }
+      return z < 0 ? 0.077 : z + 0.00072
+    }
+    const line = curve(
+      [side * 0.013, 0.0155, 0],
+      [side * 0.031, 0.021, 0],
+      [side * 0.042, 0.0245, 0],
+      [side * 0.054, 0.012, 0],
+      20,
+    )
+    for (const p of line) p[2] = forehead(p[0], p[1])
+    const width = line.map(
+      (_, i) => (masculine ? 0.00245 : 0.00186) * (0.64 + 0.4 * sin(i * 0.23)) * (i > 12 ? (21 - i) / 9 : 1),
+    )
+    accessories.tube(line, width, brow, 8, 7)
+    for (let j = 0; j < 62; j++) {
+      const i = j % 19,
+        s = rnd(),
+        p = mix(line[i], line[i + 1], s)
+      const b = line[Math.min(20, i + 2)]
+      accessories.tube(
+        [add(p, [0, -width[i] * (0.83 + rnd() * 0.45), 0.00094]), add(b, [0, width[i] * rnd(), 0.00162])],
+        [0.00026, 0.000035],
+        dark(brow, 0.67 + rnd() * 0.61),
+        0,
+        3,
+      )
+    }
+    if (!masculine && adult) {
+      const at = [side * 0.079, -0.041, 0.0003]
+      accessories.oval(at, [0.004, 0.004, 0.004], 0xf2cc8f, M.gold, 12, 8)
+      accessories.loop(
+        add(at, [side * 0.001, -0.012, 0]),
+        0.009,
+        0.012,
+        0.0016,
+        silver ? 0xeae2d7 : 0xe4b467,
+        M.gold,
+        [0, 0.83 * side, 0],
+        20,
+      )
+    }
+  }
+  return [skinMesh.finish(), accessories.finish(), fitBeard(smooth, quads)]
+}
+
+// Intersect horizontal rays with the jaw once, when its topology changes.
+// Projecting an ellipse without this step leaves a floating beard on narrow faces.
+function fitBeard(points, quads) {
+  const dst = new Float32Array(136 * 3)
+  const profile = quads.filter((q) => points[q[0]][1] < -0.002 && points[q[0]][2] > 0.001)
+  const rnd = random(42)
+  const chin = Math.min(...points.filter((p) => p[2] > 0.061).map((p) => p[1]))
+  for (let i = 0; i < 136; i++) {
+    const lip = i >= 120
+    const x = lip ? ((i - 120) / 15) * 0.052 - 0.026 : 0
+    const a = lip ? 0 : ((i % 24) / 23 - 0.5) * 2.4 + (rnd() - 0.5) * 0.054
+    const y = lip
+      ? -0.0455 - Math.abs(x) * 0.23 + (rnd() - 0.5) * 0.0011
+      : chin + 0.009 + 0.025 * a * a + Math.floor(i / 24) * (0.005 + 0.0028 * a * a) + (rnd() - 0.5) * 0.003
+    const dx = sin(a),
+      dz = cos(a)
+    let best = 0
+    for (const q of profile) {
+      const p = points[q[0]]
+      if (Math.abs(p[1] - y) > 0.027) continue
+      const u = (p[0] - x) * dz - p[2] * dx
+      for (let j = 1; j < 3; j++) {
+        const b = points[q[j]],
+          c = points[q[j + 1]]
+        const v = (b[0] - x) * dz - b[2] * dx,
+          w = (c[0] - x) * dz - c[2] * dx
+        const det = (b[1] - c[1]) * (u - w) + (w - v) * (p[1] - c[1])
+        const f = ((b[1] - c[1]) * -w + (w - v) * (y - c[1])) / det
+        const g = ((c[1] - p[1]) * -w + (u - w) * (y - c[1])) / det
+        if (f >= 0 && g >= 0 && f + g <= 1) {
+          const z = p[2] * f + b[2] * g + c[2] * (1 - f - g)
+          best = Math.max(best, z / dz)
+        }
+      }
+    }
+    const radius = best ? best + 0.00085 : 0.066
+    dst.set([x + dx * radius, y, dz * radius], i * 3)
+  }
+  return dst
+}
+
+export function fiberMesh(quality = 1) {
+  const g = new Mesh()
+  const lanes = quality === 2 ? 5 : quality === 1 ? 3 : 1
+  const rng = random(140)
+  // The x offset is packed to a signed normal, then expanded in the vertex
+  // shader. Separate the flyaways from the core ribbon at high detail.
+  const strips = [
+    [0, 0, 1],
+    [-0.44, 0.34, 0.31],
+    [0.46, 0.38, 0.28],
+    [0.71, 0.53, 0.079],
+    [-0.81, 0.54, 0.059],
+  ]
+  for (let i = 0; i < 520; i++) {
+    const jaw = i >= 384
+    const tufts = [4, 8, 12][quality]
+    for (let r = 0; r < (jaw ? tufts : strips.length); r++) {
+      const seed = rng()
+      if (!jaw && r >= lanes) continue
+      const side = jaw
+        ? [((r + 0.5) / tufts) * 2 - 1, 0.04 + rng() * 0.19, (1.35 + seed * 0.43) / tufts]
+        : strips[r]
+      // Beard guides cover at most a few centimetres.
+      const steps = jaw ? (quality ? 7 : 4) : quality === 2 && r < 3 ? 48 : quality ? 32 : 16
+      for (let j = 0; j <= steps; j++) {
+        const t = (16 * j) / steps
+        const idx = g.vertex([i, t, -1], side, seed, 0)
+        g.vertex([i, t, 1], side, seed, 0)
+        if (j) g.quad(idx - 2, idx - 1, idx + 1, idx)
+      }
+    }
+  }
+  // A close-cropped foundation closes the spaces between follicles.
+  for (let row = 0; row < 12; row++)
+    for (let j = 0; j < 32; j++) {
+      const i = row * 32 + j,
+        next = row * 32 + ((j + 1) % 32)
+      const a = g.vertex([i, -1, 0], [0, 0, 0], 0, 0)
+      g.vertex([next, -1, 0], [0, 0, 0], 0, 0)
+      if (row) {
+        g.vertex([next - 32, -1, 0], [0, 0, 0], 0, 0)
+        g.vertex([i - 32, -1, 0], [0, 0, 0], 0, 0)
+        g.quad(a, a + 1, a + 2, a + 3)
+      } else {
+        g.vertex([0, -1, 0], [0, 0, 0], 0, 0)
+        g.index.push(a, a + 1, a + 2)
+      }
+    }
+  const result = g.finish()
+  result.radius = 0.74
+  return result
+}
+
+export function cape(color = 0x241a24, trim = 0xc69c67) {
+  const g = new Mesh()
+  const rings = [
+    [0.29, -0.87, 0.27, 0.077],
+    [0.283, -0.62, 0.254, 0.053],
+    [0.267, -0.42, 0.197, 0.007],
+    [0.252, -0.27, 0.142, -0.015],
+    [0.223, -0.209, 0.115, -0.021],
+    [0.19, -0.176, 0.098, -0.023],
+    [0.126, -0.156, 0.082, -0.026],
+    [0.069, -0.142, 0.067, -0.021],
+    [0.052, -0.13, 0.055, -0.017],
+    [0.047, -0.123, 0.048, -0.017],
+    [0.021, -0.138, 0.02, -0.019],
+  ]
+  const N = 84
+  for (let j = 0; j < rings.length; j++) {
+    const [rx, y, rz, center] = rings[j]
+    for (let i = 0; i < N; i++) {
+      const t = (TAU * i) / N,
+        folds = sin(13 * t + j * 0.21) + 0.7 * sin(9 * t - j * 0.18) + 0.4 * sin(26 * t)
+      const taper = clamp((9 - j) / 6)
+      const h = y + sin(t * 5 + 0.72) * taper * 0.005
+      const x = sin(t) * (rx + 0.008 * folds * taper),
+        z = center + cos(t) * (rz + 0.007 * folds * taper)
+      const b = t + 0.22 * cos(t * 13 + j * 0.21) * taper
+      const normal = unit([sin(b), j > 3 && j < 8 ? 1.77 : 0.25, cos(b) * 1.2])
+      g.vertex([x, h, z], normal, dark(color, 1 + folds * 0.158 * taper), M.velvet)
+      if (j) {
+        const k = N * (j - 1),
+          u = (i + 1) % N
+        g.quad(k + i, k + u, k + N + u, k + N + i)
+      }
+    }
+  }
+  g.loop([0, -0.141, -0.021], 0.07, 0.069, 0.0018, trim, M.gold, [PI / 2, 0, 0], 36)
+  g.loop([0, -0.13, -0.017], 0.053, 0.057, 0.001, trim, M.gold, [PI / 2, 0, 0], 36)
+  return g.finish()
+}

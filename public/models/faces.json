@@ -1,0 +1,44 @@
+{
+  "vertices": 4378,
+  "quads": 4352,
+  "faces": [
+    "caucasian-female-young",
+    "african-female-young",
+    "asian-female-young",
+    "caucasian-female-old",
+    "african-female-old",
+    "asian-female-old",
+    "caucasian-female-child",
+    "african-female-child",
+    "asian-female-child",
+    "caucasian-male-young",
+    "african-male-young",
+    "asian-male-young",
+    "caucasian-male-old",
+    "african-male-old",
+    "asian-male-old",
+    "caucasian-male-child",
+    "african-male-child",
+    "asian-male-child"
+  ],
+  "pigments": [
+    "young_caucasian_female",
+    "young_african_female",
+    "young_asian_female",
+    "young_caucasian_male",
+    "young_african_male",
+    "young_asian_male",
+    "old_caucasian_female",
+    "old_african_male"
+  ],
+  "shapes": [
+    "blink",
+    "smile",
+    "oval",
+    "square",
+    "full",
+    "chin",
+    "wide",
+    "dimples"
+  ]
+}

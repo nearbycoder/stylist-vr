@@ -1,0 +1,259 @@
+namespace velour
+
+pub const THIN: u32 = 1
+pub const CLIPPERS: u32 = 2
+pub const RAZOR: u32 = 3
+pub const COMB: u32 = 4
+pub const BRUSH: u32 = 5
+pub const DRYER: u32 = 6
+pub const DIFFUSER: u32 = 7
+pub const CURLER: u32 = 8
+pub const IRON: u32 = 9
+pub const BRAID: u32 = 10
+pub const CLIP: u32 = 11
+pub const MIST: u32 = 12
+pub const SHAMPOO: u32 = 13
+pub const CONDITION: u32 = 14
+pub const RINSE: u32 = 15
+pub const MASK: u32 = 16
+pub const TINT: u32 = 17
+pub const FOIL: u32 = 18
+pub const EXTEND: u32 = 19
+pub const GATHER: u32 = 20
+pub const DETAIL: u32 = 21
+pub const PIN: u32 = 22
+pub const UNPIN: u32 = 23
+
+@derive(Copy)
+pub struct Summary {
+    pub count: u32 = 0
+    pub length: f32 = 0.0
+    pub wet: f32 = 0.0
+    pub foam: f32 = 0.0
+    pub clean: f32 = 0.0
+    pub health: f32 = 0.0
+    pub knots: f32 = 0.0
+    pub heat: f32 = 0.0
+    pub curl: f32 = 0.0
+    pub braid: f32 = 0.0
+    pub clips: f32 = 0.0
+    pub color: math.Vec3 = math.Vec3.ZERO
+    pub density: f32 = 0.0
+    pub lift: f32 = 0.0
+    pub foil: f32 = 0.0
+    pub mask: f32 = 0.0
+}
+
+pub fn Hair.summary(h: Hair, zone: i32) -> Summary {
+    let r = Summary {}
+    for l in h.locks {
+        if (zone < 0 && l.zone == 6) || (zone >= 0 && l.zone.to_i32() != zone) { continue }
+        let s = l.style
+        if s.length == 0.0 { continue }
+        r.count += 1
+        r.length += s.length
+        r.wet += s.wet
+        r.foam += s.foam
+        r.clean += s.clean
+        r.health += s.health
+        r.knots += s.knots
+        r.heat += s.heat
+        r.curl += s.curl
+        r.color = r.color.add(s.ends)
+        r.density += s.density
+        r.lift += s.lift
+        r.mask += s.mask
+        if s.braid > 0 { r.braid += 1.0 }
+        if s.clipped { r.clips += 1.0 }
+        if s.foil { r.foil += 1.0 }
+    }
+    let inv = 1.0 / std.num.max(1u32,r.count).to_f32()
+    r.length *= inv
+    r.wet *= inv
+    r.foam *= inv
+    r.clean *= inv
+    r.health *= inv
+    r.knots *= inv
+    r.heat *= inv
+    r.curl *= inv
+    r.braid *= inv
+    r.clips *= inv
+    r.color = r.color.scale(inv)
+    r.density *= inv
+    r.lift *= inv
+    r.mask *= inv
+    r.foil *= inv
+    r
+}
+
+fn applies(l: Lock, a: Stroke) -> bool {
+    if l.style.length <= 0.0 { return false }
+    if a.zone >= 0 && l.zone.to_i32() != a.zone { return false }
+    if l.zone == 6 && a.whole && a.zone != 6 { return false }
+    if a.tool == DETAIL && l.zone != 6 { return false }
+    if l.style.clipped && a.tool != CLIP && a.tool != UNPIN { return false }
+    if l.style.foil && a.tool != FOIL && a.tool != RINSE && a.tool != UNPIN { return false }
+    !(a.serial != 0 && l.last == a.serial && once(a.tool))
+}
+
+/// The tools that take one pass per press, even when the player holds still.
+pub fn once(tool: u32) -> bool {
+    tool == TINT || tool == THIN || tool == CLIP || tool == FOIL || tool == EXTEND || tool == SHEARS
+        || tool == PIN || tool == BRAID || tool == RAZOR || tool == UNPIN
+}
+
+/// The closest point on a polyline, as a fraction from root to end. A brush can
+/// pass between two simulation nodes without leaving a gap in a cut.
+fn contact(l: Lock, a: Stroke) -> f32 {
+    if a.whole { return 1.0 }
+    let best = a.radius * a.radius
+    let hit: f32 = -1.0
+    for j in 0..STEPS {
+        let p = l.pos[j]
+        let delta = l.pos[j + 1].sub(p)
+        let d = a.center.sub(p)
+        let t = sat(d.dot(delta) / std.f32.max(0.00000001,delta.length_sq()))
+        let dist = d.sub(delta.scale(t)).length_sq()
+        if dist < best {
+            best = dist
+            hit = (j.to_f32() + t) / STEPS.to_f32()
+        }
+    }
+    hit
+}
+
+/// Tools change the material before reshaping it. A rinse carries the product
+/// away. A dryer removes water but leaves unwashed foam in place.
+fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
+    let tool = a.tool
+    let s = l.style
+    let f = sat(a.force)
+    let layers = sat((l.root.y + 0.07) * 5.7)
+    let pushed = false
+    if tool == SHEARS || tool == CLIPPERS || tool == RAZOR || tool == DETAIL {
+        let cut = if a.length > 0.0 { a.length } else { s.length * t }
+        if tool == RAZOR { cut = 0.0008 }
+        if tool == SHEARS && a.variant == 1 { cut *= 1.15 - 0.38 * layers }
+        if tool == SHEARS && a.variant == 2 { cut *= 0.78 + 0.36 * layers }
+        if tool == SHEARS && a.variant == 3 && l.zone != 6 { cut = l.perimeter(cut) }
+        if tool == CLIPPERS && a.variant == 1 { cut += 0.043 * layers * layers }
+        if tool == CLIPPERS && a.variant == 2 { cut += 0.082 * layers * layers * layers }
+        if cut >= s.length { return false }
+        let kept = cut / s.length
+        s.ends = if kept > 0.5 { s.mid.lerp(s.ends, kept * 2.0 - 1.0) } else { s.roots.lerp(s.mid,kept * 2.0) }
+        s.mid = s.roots.lerp(s.mid,kept)
+        s.length = std.f32.max(cut,0.0008)
+        s.trim = if tool != SHEARS { 3u32 } else if a.variant == 3 { 2 } else { 1 }
+        s.braid = 0
+        s.health = sat(s.health + 0.055)
+    } else if tool == THIN {
+        s.density = std.f32.max(0.31,s.density * 0.79)
+        if i % 3 == 0 { s.length *= 0.975 }
+    } else if tool == COMB || tool == BRUSH || tool == GATHER {
+        s.knots = sat(s.knots - f * (if tool == BRUSH { 1.6 } else { 1.15 }))
+        s.sweep = std.f32.clamp(s.sweep + a.drag.x * 4.2,-1.0,1.0)
+        s.lift = sat(s.lift + a.drag.y * 4.2)
+        if tool == COMB { s.braid = 0 }
+        l.kick = a.drag.scale(if tool == GATHER { 0.22 } else { 0.083 })
+        pushed = a.drag.length_sq() > 0.0000000001
+    } else if tool == MIST {
+        s.wet = sat(s.wet + f)
+        s.heat = sat(s.heat - f)
+    } else if tool == SHAMPOO {
+        s.wet = sat(s.wet + f * 1.3)
+        s.foam = sat(s.foam + f * 1.1)
+        s.heat = 0.0
+    } else if tool == CONDITION || tool == MASK {
+        s.knots = sat(s.knots - f * (0.48 + s.wet))
+        s.health = sat(s.health + f * (if tool == MASK { 0.65 } else { 0.18 }))
+        s.mask = sat(s.mask + f)
+        s.heat = 0.0
+    } else if tool == RINSE {
+        s.clean = sat(s.clean + std.f32.min(f * 1.6, s.foam) * 0.7)
+        s.wet = sat(s.wet + f * 2.0)
+        s.foam = sat(s.foam - f * 1.6)
+        s.mask = sat(s.mask - f * 1.6)
+        s.foil = false
+        s.heat = 0.0
+    } else if tool == DRYER || tool == DIFFUSER {
+        s.wet = sat(s.wet - f * 1.1)
+        s.heat = sat(s.heat + f * 0.22)
+        s.lift = sat(s.lift + f * 0.19)
+        if tool == DIFFUSER { s.curl = sat(s.curl + 0.17 * f) }
+        l.kick = v(std.f32.sin(l.phase + t) * 0.00094,0.0014,-0.0017).add(a.drag.scale(0.03))
+        pushed = true
+    } else if tool == CURLER || tool == IRON {
+        let goal = if tool == IRON { 0.0f32 } else { std.f32.clamp(a.length,0.24,1.0) }
+        let power: f32 = if a.variant == 0 { 0.66 } else if a.variant == 1 { 1.0 } else { 1.5 }
+        let gain = sat(f * power) * (1.0 - 0.84 * s.wet)
+        s.curl += (goal - s.curl) * gain
+        s.braid = 0
+        s.heat = sat(s.heat + f * power * 0.36)
+        s.health = sat(s.health - f * (sat(s.heat - 0.72) * 0.21 + s.wet * 0.08))
+        s.wet = sat(s.wet - 0.35 * gain)
+    } else if tool == CLIP {
+        s.clipped = !s.clipped
+    } else if tool == BRAID || tool == PIN {
+        s.braid = if tool == PIN { 3 } else { 1 + std.num.min(a.variant,1) }
+        s.knots = 0.0
+    } else if tool == UNPIN {
+        s.braid = 0
+        s.foil = false
+        s.clipped = false
+    } else if tool == EXTEND {
+        s.trim = 0
+        s.length = std.f32.clamp(std.f32.max(s.length,a.length),0.015,0.64)
+        s.density = std.f32.min(s.density + 0.22,1.14)
+    } else if tool == TINT || tool == FOIL {
+        l.paint(mut s, i, a, f)
+    }
+    if s == l.style && !pushed { return false }
+    let old = l.style
+    l.style = s
+    l.last = a.serial
+    if old.length != s.length || old.curl != s.curl || old.braid != s.braid || old.clipped != s.clipped
+        || old.wet != s.wet || old.sweep != s.sweep || old.lift != s.lift {
+        l.shape(i, old.length != s.length)
+    }
+    true
+}
+
+fn Lock.paint(l: Lock, mut s: Style, i: u64, a: Stroke, f: f32) {
+    let strength = f * (1.0 - s.wet * 0.24)
+    let pattern = a.variant
+    if a.tool == FOIL { s.foil = true }
+    let streak = i % 4 == 1 || i % 11 == 0
+    if pattern == 1 && !streak { return }
+    if pattern == 0 || pattern == 1 || pattern == 4 {
+        s.roots = s.roots.lerp(a.color,strength)
+    }
+    let blend: f32 = if pattern == 2 { 0.16 + l.gloss * 0.24 + (if streak { 0.38 } else { 0.0 }) }
+        else if pattern == 3 { 0.35 } else if pattern == 4 { 0.15 } else { 1.0 }
+    s.mid = s.mid.lerp(a.color,strength * blend)
+    if pattern != 4 { s.ends = s.ends.lerp(a.color,strength) }
+}
+
+pub fn Hair.touch(mut h: Hair, a: Stroke) -> u64 {
+    let count: u64 = 0
+    let detail = a.tool == RAZOR && !a.whole && a.radius > 0.0 && a.radius < 0.027
+    if detail && a.zone != 6 && h.line(a) { count += 1 }
+    if h.etched && a.tool == EXTEND && a.whole && a.zone < 0 {
+        for i in 0..DETAIL_WORDS { h.pattern[i] = 0 }
+        h.etched = false
+        count += 1
+    }
+    h.credit = count.to_u32()
+    for i in 0..h.locks.len() {
+        if detail && i < SCALP && h.locks[i].style.length < 0.033 { continue }
+        if !applies(h.locks[i],a) { continue }
+        let t = contact(h.locks[i],a)
+        let first = a.serial == 0 || a.serial != h.locks[i].last
+        if t >= 0.0 && h.locks[i].apply(i,a,t) {
+            count += 1
+            // Multiple samples move the hair, but a fast display must not
+            // receive more work credit for the same single gesture.
+            if first { h.credit += 1 }
+        }
+    }
+    count
+}

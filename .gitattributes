@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.wasm binary
+*.bin binary
+*.mp3 binary
+*.webp binary
+*.mp4 binary
+*.webm binary
+*.blood linguist-language=Blood
+game/catalog.blood linguist-generated=true
+vendor/** linguist-vendored=true

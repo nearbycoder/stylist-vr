@@ -1,0 +1,71 @@
+namespace velour
+
+/// Close-guard detail is stored with the style. Twelve two-bit sub-follicle
+/// samples fit in one exactly representable f32 integer. The GPU can read the
+/// 256 x 144 field from unused position w channels without a second upload.
+pub const DETAIL_WORDS: u64 = 3072
+
+fn field_position(p: math.Vec3) -> math.Vec3 {
+    p.sub(v(0.0,0.001,-0.009)).mul(v(11.627907,8.695653,10.204082))
+}
+
+fn Hair.line(mut h: Hair, a: Stroke) -> bool {
+    let point = field_position(a.center)
+    if point.length_sq() < 0.75 || point.length_sq() > 1.94 { return false }
+    // The fine layer is only cut over an exposed short section. Long guides
+    // and facial hair continue to use the regular blade contact.
+    let exposed = false
+    for i in 0..SCALP {
+        let l = h.locks[i]
+        if a.zone >= 0 && l.zone.to_i32() != a.zone { continue }
+        if l.style.length < 0.033 && !l.style.clipped && !l.style.foil && l.root.sub(a.center).length_sq() < 0.00105 {
+            exposed = true
+            break
+        }
+    }
+    if !exposed { return false }
+    let n = point.normalize_or_zero()
+    let u = (std.f32.atan2(n.x,n.z) / std.f32.TAU + 0.5) * 256.0 - 0.5
+    let v0 = std.f32.acos(std.f32.clamp(n.y,-1.0,1.0)) * (144.0 / std.f32.PI) - 0.5
+    let scale = std.f32.sqrt(std.f32.max(0.016,1.0 - n.y * n.y))
+    let ru = a.radius * 256.0 / (0.094 * std.f32.TAU * scale)
+    let rv = a.radius * 144.0 / (0.107 * std.f32.PI)
+    let half = std.f32.ceil(ru + 1.0).to_i32()
+    let high = std.f32.ceil(rv + 1.0).to_i32()
+    let changed = false
+    for dy in 0..=high * 2 {
+        let y = std.f32.floor(v0).to_i32() + dy - high
+        if y < 0 || y >= 144 { continue }
+        let py = (y.to_f32() - v0) / rv
+        for dx in 0..=half * 2 {
+            let x = std.f32.floor(u).to_i32() + dx - half
+            let px = (x.to_f32() - u) / ru
+            let weight = sat(2.1 - 1.6 * (py * py + px * px))
+            if weight < 0.17 { continue }
+            let at = (y * 256 + (x & 255)).to_u64()
+            let index = at / 12
+            let shift = (at % 12).to_u32() * 2
+            let value = (weight * 3.0 + 0.5).to_u32()
+            let word = h.pattern[index]
+            if value > ((word >> shift) & 3) {
+                h.pattern[index] = (word & (0xffffff ^ (3u32 << shift))) | (value << shift)
+                changed = true
+            }
+        }
+    }
+    if changed { h.etched = true }
+    changed
+}
+
+/// A short guard is almost flush with the head. The analytic intersection
+/// avoids sticking to a row of guide roots while drawing a continuous line.
+fn razor_point(from: math.Vec3, ray: math.Vec3, pick: Pick) -> math.Vec3 {
+    let p = field_position(from)
+    let dir = ray.mul(v(11.627907,8.695653,10.204082))
+    let d = p.dot(dir)
+    let disc = d * d - dir.length_sq() * (p.length_sq() - 1.086)
+    if disc <= 0.0 { return pick.point }
+    let depth = (-d - std.f32.sqrt(disc)) / dir.length_sq()
+    let projected = from.add(ray.scale(depth))
+    if projected.distance(pick.point) < 0.023 { projected } else { pick.point }
+}

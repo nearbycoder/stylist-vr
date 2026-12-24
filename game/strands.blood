@@ -1,0 +1,111 @@
+namespace velour
+
+/// The GPU sees each lock as 17 positions (with the cut length at the root and radius
+/// on the other points) followed by four
+/// material samples. Neither stereo nor the mirror repeats the simulation.
+pub const ROW: u64 = 21
+pub const STRAND_WORDS: u64 = COUNT * ROW * 4
+
+pub fn Hair.strands(h: Hair, mut data: [f32]) {
+    if data.len() < STRAND_WORDS { return }
+    for i in 0..h.locks.len() {
+        let base = i * ROW * 4
+        let l = h.locks[i]
+        let s = l.style
+        let thick = if s.length == 0.0 { 0.0f32 } else if l.zone == 6 { if i >= 504 { 0.00285 } else { 0.0042 } } else {
+            (0.0071 + std.f32.min(0.003,0.003 * s.curl)) * h.density
+        }
+        thick *= s.density * (1.0 - s.wet * 0.25)
+        thick *= 0.38 + 0.62 * sat(s.length * 70.0)
+        if s.braid > 0 { thick *= 0.73 }
+        for j in 0..=STEPS {
+            let p = l.pos[j]
+            let at = base + j * 4
+            put3(mut data, at,p)
+            data[at + 3] = if j == 0 { s.length } else { thick }
+        }
+        if i < SCALP && h.etched {
+            for j in 0..8u64 { data[base + 11 + j * 4] = h.pattern[i * 8 + j].to_f32() }
+        }
+        data[base + 67] = if h.etched { 1.0 } else { 0.0 }
+        put3(mut data,base + 68,s.roots)
+        data[base + 71] = s.wet
+        put3(mut data,base + 72,s.mid)
+        data[base + 75] = s.health
+        put3(mut data,base + 76,s.ends)
+        data[base + 79] = l.gloss
+        data[base + 80] = s.foam
+        data[base + 81] = s.knots
+        data[base + 82] = if s.foil { 1.0 } else { 0.0 }
+        // Encode finish with the curl sample. Curl is always in [0,1].
+        data[base + 83] = s.curl + s.trim.to_f32() * 2.0
+    }
+}
+
+@derive(Copy)
+struct Pick {
+    distance: f32 = 1000.0
+    zone: i32 = -1
+    point: math.Vec3 = math.Vec3.ZERO
+    /// Arc length from the root of the closest lock.
+    length: f32 = 0.0
+}
+
+@inline
+fn occlusion(from: math.Vec3, ray: math.Vec3, center: math.Vec3, inverse: math.Vec3) -> f32 {
+    let p = from.sub(center).mul(inverse)
+    let d = ray.mul(inverse)
+    let along = p.dot(d)
+    let scale = d.length_sq()
+    let disc = along * along - scale * (p.length_sq() - 1.0)
+    if disc < 0.0 || along > 0.0 || scale < 0.001 { return 1000.0 }
+    std.f32.max(0.0,(-along - std.f32.sqrt(disc)) / scale) + 0.005
+}
+
+/// Shorten the ray at the face, neck and cape. A stroke across a gap between
+/// long sections cannot reach through the client and remove hair at the back.
+fn Hair.hit(h: Hair, from: math.Vec3, ray: math.Vec3, tolerance: f32, zone: i32) -> Pick {
+    let best = Pick {}
+    let limit = occlusion(from,ray,v(0.0,0.001,-0.01),v(13.4,9.3,11.8))
+    limit = std.f32.min(limit,occlusion(from,ray,v(0.0,-0.126,-0.017),v(22.6,13.5,22.6)))
+    limit = std.f32.min(limit,occlusion(from,ray,v(0.0,-0.268,-0.017),v(4.33,9.22,8.7)))
+    limit = std.f32.min(limit,occlusion(from,ray,v(0.0,-0.525,0.023),v(3.93,3.15,5.56)))
+    best.distance = limit
+    let width = tolerance * tolerance
+    let rank: f32 = 1000.0
+    for l in h.locks {
+        if l.style.length <= 0.0 || (zone >= 0 && l.zone.to_i32() != zone) { continue }
+        let step = l.style.length / STEPS.to_f32()
+        let p = l.pos[0].sub(from)
+        let dist = p.dot(ray)
+        let previous = p.sub(ray.scale(dist))
+        for j in 0..STEPS {
+            // Minimize distance in the plane perpendicular to the pointer.
+            // Interpolate depth and arc with the same fraction. The special
+            // case for an end-on segment chooses its near end.
+            p = l.pos[j + 1].sub(from)
+            let next_dist = p.dot(ray)
+            let next = p.sub(ray.scale(next_dist))
+            let edge = next.sub(previous)
+            let len2 = edge.length_sq()
+            let u = if len2 < 0.0000000001 {
+                if next_dist < dist { 1.0f32 } else { 0.0 }
+            } else { sat(-previous.dot(edge) / len2) }
+            let d = dist + (next_dist - dist) * u
+            let r = previous.add(edge.scale(u)).length_sq()
+            previous = next
+            dist = next_dist
+            if d < -0.015 || d > limit || d > best.distance + 0.012 { continue }
+            if r > width { continue }
+            let cost = d + r * 38.0
+            if cost < rank {
+                rank = cost
+                best.distance = d
+                best.point = l.pos[j].lerp(l.pos[j + 1],u)
+                best.zone = l.zone.to_i32()
+                best.length = (j.to_f32() + u) * step
+            }
+        }
+    }
+    best
+}

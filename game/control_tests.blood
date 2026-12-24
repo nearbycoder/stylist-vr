@@ -1,0 +1,49 @@
+namespace velour
+
+test "rays select the near lock and respect the head silhouette" {
+    let hair = Hair.new()
+    hair.reset(37,0.41,0.22,rgb(0x211822),0.0,0.0)
+    let root = hair.locks[19].pos[5]
+    let ray = root.normalize_or_zero().neg()
+    let pick = hair.hit(root.sub(ray.scale(0.25)),ray,0.017,-1)
+    assert pick.zone >= 0 && pick.distance <= 0.274
+    assert hair.hit(v(0.0,0.0,0.5),math.Vec3.NEG_Z,0.012,4).zone == -1
+    assert hair.hit(v(0.8,0.0,0.5),math.Vec3.NEG_Z,0.012,-1).zone == -1
+}
+
+test "the tablet resolves ray taps and rejects backside and out-of-bounds taps" {
+    let tablet = bxr.input.Pose { pos: v(-0.422,1.23,-0.52), rot: math.Quat.from_euler(.Yxz,0.55,-0.13,0.0) }
+    let ray = tablet.compose(bxr.input.Pose { pos: v(-0.09,0.12,0.45),rot: math.Quat.IDENTITY })
+    let result = panel_point(tablet,ray,1.0)
+    assert (result.x - 0.25).abs() < 0.0001 && (result.y - 0.25).abs() < 0.0001
+    ray.pos = tablet.point(v(-0.24,0.0,0.39))
+    assert panel_point(tablet,ray,1.0).x < 0.0
+    ray.pos = tablet.point(v(0.0,0.0,-0.1))
+    assert panel_point(tablet,ray,1.0).x < 0.0
+}
+
+test "a precision ray between two long guide samples returns the true cut length" {
+    let hair = Hair.new()
+    hair.reset(45,0.64,0.2,rgb(0x291313),0.0,0.0)
+    // Separate one lock from its neighbours to test a 1 mm razor stroke.
+    let l = hair.locks[0]
+    l.style.length = 0.64
+    for j in 0..=STEPS { l.pos[j] = v(0.5,0.0 - 0.04 * j.to_f32(),0.0) }
+    hair.locks[0] = move l
+    let pick = hair.hit(v(0.5,-0.34,0.8),math.Vec3.NEG_Z,0.001,-1)
+    assert pick.zone >= 0
+    assert (pick.length - 0.34).abs() < 0.0001
+    assert pick.point.distance(v(0.5,-0.34,0.0)) < 0.0001
+}
+
+test "a frontal gesture cannot grab a lock through the neck or the cape" {
+    let h = Hair.new()
+    h.reset(32,0.43,0.13,rgb(0x411732),0.0,0.0)
+    for i in 0..SCALP {
+        h.locks[i].pos = [v(0.0,-0.134,-0.133);17]
+        h.locks[i].pos[16] = v(0.0,-0.221,-0.165)
+    }
+    assert h.hit(v(0.0,-0.133,0.82),math.Vec3.NEG_Z,0.018,-1).zone == -1
+    assert h.hit(v(0.0,-0.213,0.82),math.Vec3.NEG_Z,0.018,-1).zone == -1
+    assert h.hit(v(0.0,-0.212,-0.82),math.Vec3.Z,0.018,-1).zone >= 0
+}

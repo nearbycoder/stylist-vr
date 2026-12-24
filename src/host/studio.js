@@ -1,0 +1,352 @@
+import { clients, recipes, modes } from '../../content/catalog.js'
+import { instructions } from '../../content/techniques.js'
+import { defaultDesign } from '../../content/interiors.js'
+import { STYLE_WORDS } from './engine.js'
+
+const VERSION = 2
+export const SAVE_KEY = 'velour/studio-v' + VERSION
+export const utcDay = () => new Date().toISOString().slice(0, 10)
+export const daySeed = (day) => Math.floor(Date.parse(day + 'T00:00:00Z') / 86400000) & 0xffffff
+const randomSeed = () => Math.floor(Math.random() * 0xfffffe) + 2
+const initial = () => ({
+  version: VERSION,
+  mode: 0,
+  ledger: null,
+  slots: {},
+  pending: [],
+  clients: {},
+  daily: {},
+  best: {},
+  records: [],
+  prefs: {
+    guide: true,
+    volume: 0.72,
+    room: 0.31,
+    haptics: 0.7,
+    mirror: true,
+    hand: 0,
+    precision: true,
+    reach: 0.075,
+    movement: 2,
+    turn: 0,
+    quality: 1,
+    seated: true,
+    lowMotion: false,
+    panelSize: 1,
+    eyeHeight: 0,
+    largeText: false,
+    contrast: false,
+  },
+  practice: { ...defaultDesign },
+  brand: 'Velour',
+  line: 'Atelier',
+  history: [],
+  signatures: 0,
+})
+
+export function encodeStyle(data) {
+  const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+  let str = ''
+  for (let i = 0; i < bytes.length; i += 8192) str += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(str)
+}
+export function decodeStyle(str) {
+  if (typeof str !== 'string' || str.length > STYLE_WORDS * 6) throw new Error('Invalid style')
+  const bytes = atob(str)
+  if (bytes.length !== STYLE_WORDS * 4) throw new Error('Invalid length')
+  return new Float32Array(Uint8Array.from(bytes, (c) => c.charCodeAt(0)).buffer)
+}
+
+export function validVisit(v) {
+  return (
+    v &&
+    modes[v.mode] &&
+    clients[v.client] &&
+    recipes[v.recipe] &&
+    Number.isInteger(v.seed) &&
+    v.seed >= 0 &&
+    v.seed <= 0xffffff &&
+    Array.isArray(v.tasks) &&
+    v.tasks.length === recipes[v.recipe].tasks.length &&
+    v.tasks.every(
+      (t, i) =>
+        t.kind === recipes[v.recipe].tasks[i][0] &&
+        t.zone === recipes[v.recipe].tasks[i][1] &&
+        Number.isInteger(t.value),
+    )
+  )
+}
+
+// Persistence, input gestures and screen transitions live here. All styling,
+// settlement, purchasing and grading call the same Blood instance.
+export class Studio {
+  constructor(engine) {
+    this.engine = engine
+    this.data = initial()
+    this.serial = 0
+    this.undo = []
+    this.redo = []
+    this.pending = null
+    this.changed = false
+    this.dirty = false
+    this.receipt = null
+    this.today = null
+  }
+  get visit() {
+    return this.engine.visit
+  }
+  get prefs() {
+    return this.data.prefs
+  }
+  get design() {
+    return this.visit.mode === 0 ? this.account : this.data.practice
+  }
+  get day() {
+    return this.today ?? utcDay()
+  }
+  open(record = null, mode = null) {
+    const { engine: e } = this
+    if (record && record.version === VERSION && record.slots && e.ledger(record.ledger)) {
+      const fallback = initial()
+      this.data = {
+        ...fallback,
+        ...record,
+        prefs: { ...fallback.prefs, ...record.prefs },
+        practice: { ...fallback.practice, ...record.practice },
+      }
+    }
+    this.account = e.account()
+    this.change(modes[mode] ? mode : modes[this.data.mode] ? this.data.mode : 0)
+  }
+  checkpoint() {
+    if (!this.visit) return
+    const mode = this.visit.mode
+    this.data.slots[mode] = {
+      visit: this.visit,
+      grade: this.engine.grade(),
+      hair: encodeStyle(this.engine.save()),
+      receipt: this.receipt,
+      accessory: this.accessory,
+    }
+    this.data.ledger = this.engine.ledger()
+  }
+  record() {
+    this.checkpoint()
+    return this.data
+  }
+  change(mode) {
+    if (!modes[mode]) return false
+    this.end()
+    this.checkpoint()
+    this.data.mode = mode
+    const slot = this.data.slots[mode]
+    if (
+      slot &&
+      validVisit(slot.visit) &&
+      slot.visit.mode === mode &&
+      (mode !== 7 || slot.visit.seed === daySeed(this.day))
+    ) {
+      try {
+        this.seat(slot.visit, slot)
+        return true
+      } catch {
+        delete this.data.slots[mode]
+      }
+    }
+    this.next()
+    return true
+  }
+  offer(mode = this.data.mode, seed = null, client = -1, recipe = -1) {
+    if (mode === 7) seed = daySeed(this.day)
+    if (seed === null) seed = mode === 0 && this.account.completed === 0 ? 1 : randomSeed()
+    return this.engine.offer({ mode, seed, client, recipe })
+  }
+  queue(refresh = false) {
+    const mode = this.data.mode
+    if (mode === 7) return [this.offer(7)]
+    if (
+      refresh ||
+      !Array.isArray(this.data.pending) ||
+      this.data.pending.some((v) => !validVisit(v) || v.mode !== mode)
+    )
+      this.data.pending = []
+    const pending = this.data.pending
+    for (let i = 0; pending.length < 3 && i < 90; i++) {
+      const job = this.offer(mode, randomSeed())
+      if (
+        i < 35 &&
+        [...pending, this.visit].some((x) => x?.client === job.client || x?.recipe === job.recipe)
+      )
+        continue
+      pending.push(job)
+    }
+    return pending
+  }
+  next(which = null) {
+    const mode = this.data.mode
+    let visit = which
+    if (!which) {
+      if (mode === 7 || !this.visit || this.visit.mode !== mode) visit = this.offer(mode)
+      else visit = this.queue()[0]
+    }
+    this.seat(visit)
+    this.data.pending = this.data.pending.filter((x) => x?.seed !== visit.seed && x?.mode === mode)
+    this.queue()
+    return visit
+  }
+  seat(visit, slot = null) {
+    const e = this.engine
+    this.pending = null
+    this.changed = false
+    this.undo = []
+    this.redo = []
+    this.accessory = slot?.accessory ?? 0
+    this.receipt = slot?.receipt ?? null
+    // The booking stores its procedural targets and its original starting values.
+    // Reseating by ID alone would silently discard the randomized fringe length.
+    e.offer(visit, true)
+    if (!e.resume(visit, slot?.grade)) throw Error('Unreadable appointment')
+    e.clientStyle(visit)
+    this.before = e.save()
+    if (slot && !e.restore(decodeStyle(slot.hair))) throw Error('Unreadable style')
+    this.data.mode = visit.mode
+    this.sync()
+    this.dirty = true
+  }
+  sync() {
+    const e = this.engine
+    this.grade = e.grade()
+    this.account = e.account()
+    this.stats = e.measure()
+  }
+  snapshot() {
+    return { hair: this.engine.save(), grade: this.engine.grade(), accessory: this.accessory }
+  }
+  begin() {
+    if (this.pending) this.end()
+    this.changed = false
+    this.pending = this.snapshot()
+    this.serial = (this.serial % 0xfffefe) + 1
+  }
+  apply(settings) {
+    if (!this.pending) this.begin()
+    const result = this.engine.stroke({ ...settings, serial: this.serial })
+    if (result > 0) {
+      this.changed = true
+      this.dirty = true
+    }
+    return result
+  }
+  end() {
+    const changed = this.changed
+    if (this.pending && changed) {
+      this.undo.push(this.pending)
+      if (this.undo.length > 32) this.undo.shift()
+      this.redo = []
+      this.sync()
+    }
+    this.changed = false
+    this.pending = null
+    return changed
+  }
+  whole(settings) {
+    this.begin()
+    const result = this.apply({ ...settings, whole: true })
+    this.end()
+    return result
+  }
+  travel(dir) {
+    this.end()
+    const current = this.snapshot()
+    if (current.grade.expired || current.grade.paid) return false
+    const [from, to] = dir < 0 ? [this.undo, this.redo] : [this.redo, this.undo]
+    if (!from.length) return false
+    const state = from.pop()
+    to.push(current)
+    this.engine.resume(this.visit, {
+      ...state.grade,
+      supplies: current.grade.supplies,
+      seconds: current.grade.seconds,
+    })
+    this.engine.restore(state.hair)
+    this.accessory = state.accessory
+    this.dirty = true
+    this.sync()
+    return true
+  }
+  wear(id) {
+    if (this.receipt || this.engine.grade().expired || id === this.accessory) return false
+    this.begin()
+    this.accessory = id
+    this.changed = true
+    this.dirty = true
+    return this.end()
+  }
+  restart() {
+    if (this.receipt || this.visit.mode === 9) return false
+    const used = this.grade.supplies
+    this.seat(this.visit)
+    if (this.visit.mode === 0 && !this.receipt) this.engine.resume(this.visit, { supplies: used })
+    this.sync()
+  }
+  purchase(kind, id = 0) {
+    const cost = this.engine.buy(kind, id)
+    if (cost < 0) return cost
+    this.sync()
+    this.dirty = true
+    if (kind === 1) this.queue(true)
+    if (cost > 0) this.history({ cost, kind, id })
+    return cost
+  }
+  history(entry) {
+    this.data.history.unshift({ day: this.day, balance: this.account.cash, ...entry })
+    this.data.history.length = Math.min(this.data.history.length, 100)
+  }
+  finish() {
+    this.end()
+    const v = this.visit,
+      g = this.engine.grade()
+    if (g.paid || (!g.work && !g.expired)) return null
+    const r = this.engine.settle()
+    this.receipt = r
+    this.sync()
+    this.dirty = true
+    this.data.best[v.mode] = Math.max(this.data.best[v.mode] || 0, r.score)
+    if (v.mode === 7) {
+      const key = new Date(v.seed * 86400000).toISOString().slice(0, 10)
+      this.data.daily[key] = Math.max(this.data.daily[key] || 0, r.score)
+    }
+    if (v.mode === 0) {
+      const log = this.data.clients[v.client] || { visits: 0, best: 0 }
+      log.visits++
+      log.best = Math.max(log.best, r.score)
+      this.data.clients[v.client] = log
+      this.history({ client: v.client, recipe: v.recipe, ...r })
+    }
+    this.undo = []
+    this.redo = []
+    return r
+  }
+  // This isolated simulation has no access to stock or work credit in the main
+  // salon. It only supplies the target hair geometry for a reference photo.
+  reference(other) {
+    const v = this.visit
+    other.offer({ ...v, mode: 1 }, true)
+    other.clientStyle(v)
+    for (const step of instructions(v)) other.stroke({ ...step, whole: true })
+    return other.save()
+  }
+  loadSignature(photo) {
+    const v = photo.visit
+    if (!validVisit(v)) return false
+    const visit = this.offer(1, v.seed, v.client, 6)
+    this.end()
+    this.checkpoint()
+    this.seat(visit)
+    if (!this.engine.restore(decodeStyle(photo.hair))) return false
+    this.accessory = photo.accessory ?? 0
+    this.sync()
+    this.dirty = true
+    return true
+  }
+}

@@ -1,0 +1,93 @@
+namespace velour
+
+/// Content uses integral millimetres, sRGB hex values or whole percentages.
+@derive(Copy)
+pub struct Task {
+    pub kind: u32 = 0
+    pub zone: i32 = -1
+    pub value: u32 = 0
+    pub variant: u32 = 0
+    omit: u32 = 0
+    skip_roots: bool = false
+}
+
+fn accuracy(error: f32, tolerance: f32, falloff: f32) -> f32 {
+    sat(1.0 - std.f32.max(0.0,error.abs() - tolerance) / falloff)
+}
+
+fn color_match(a: math.Vec3, b: math.Vec3) -> f32 {
+    accuracy(a.distance(b),0.036,0.39)
+}
+
+/// The anchor pigment matters as much as the applied shade. A global tint
+/// cannot pass for highlights, and an ombré must leave the roots alone.
+fn tint_score(l: Lock, i: u64, task: Task, base: math.Vec3) -> f32 {
+    let c = rgb(task.value)
+    let s = l.style
+    let streak = i % 4 == 1 || i % 11 == 0
+    if task.variant == 1 && !streak {
+        return color_match(s.roots,base) * 0.5 + color_match(s.ends,base) * 0.5
+    }
+    if task.variant == 4 { return color_match(s.roots,c) }
+    if task.variant == 0 || task.variant == 1 {
+        if task.skip_roots { return color_match(s.ends,c) }
+        return 0.3 * color_match(s.roots,c) + 0.3 * color_match(s.mid,c) + 0.4 * color_match(s.ends,c)
+    }
+    let target = if task.variant == 2 { 0.16 + l.gloss * 0.24 + (if streak { 0.38 } else { 0.0 }) } else { 0.35 }
+    0.22 * color_match(s.roots,base) + 0.27 * color_match(s.mid,base.lerp(c,target)) + 0.51 * color_match(s.ends,c)
+}
+
+fn goal_length(task: Task, root: math.Vec3) -> f32 {
+    let cut = task.value.to_f32() * 0.001
+    let level = sat((root.y + 0.07) * 5.7)
+    if task.kind == 9 {
+        if task.variant == 1 { return cut + 0.043 * level * level }
+        if task.variant == 2 { return cut + 0.082 * level * level * level }
+    }
+    if task.kind == 0 && task.variant == 1 { return cut * (1.15 - 0.38 * level) }
+    if task.kind == 0 && task.variant == 2 { return cut * (0.78 + 0.36 * level) }
+    cut
+}
+
+pub fn Hair.match_task(h: Hair, task: Task, base: math.Vec3, freedom: f32) -> f32 {
+    if task.kind == 11 { return sat(freedom) }
+    let total: f32 = 0.0
+    let count: f32 = 0.0
+    let second: f32 = 0.0
+    let other: f32 = 0.0
+    for i in 0..h.locks.len() {
+        let l = h.locks[i]
+        if task.zone >= 0 && l.zone.to_i32() != task.zone { continue }
+        if task.zone < 0 && (l.zone == 6 || (task.omit & (1u32 << l.zone)) != 0) { continue }
+        let s = l.style
+        if s.length == 0.0 { continue }
+        let value = task.value.to_f32()
+        let result = match task.kind {
+            0 | 9 => {
+                let precise = value < 70.0
+                let goal = if task.kind == 0 && task.variant == 3 { l.perimeter(value * 0.001) } else { goal_length(task,l.root) }
+                accuracy(s.length - goal, if precise { 0.0014 } else { 0.012 }, if precise { 0.011 } else { 0.069 })
+            }
+            1 => accuracy(s.curl - value * 0.01,0.04,0.31)
+            2 => tint_score(l,i,task,base)
+            3 => sat((s.clean - 0.65) / 0.35) * (1.0 - s.foam)
+            4 => sat(1.0 - s.knots * 3.5)
+            5 => sat(1.0 - s.wet * 1.4)
+            6 => sat((s.health - 0.4) / 0.58) * (1.0 - s.mask)
+            7 => if s.braid == task.value { 1.0 } else { 0.0 }
+            8 => accuracy(s.density - value * 0.01,0.07,0.22)
+            10 => sat(s.lift * 100.0 / std.f32.max(1.0,value))
+            12 => sat(1.0 - std.f32.max(0.0, value * 0.001 - s.length) * 6.0)
+            _ => 0.0
+        }
+        if task.kind == 2 && task.variant == 1 && !(i % 4 == 1 || i % 11 == 0) {
+            second += result
+            other += 1.0
+        } else {
+            count += 1.0
+            total += result
+        }
+    }
+    let score = total / std.f32.max(count,1.0)
+    if other > 0.0 { score * (0.25 + second / other * 0.75) } else { score }
+}

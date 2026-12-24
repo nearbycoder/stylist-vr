@@ -1,0 +1,172 @@
+namespace velour
+
+@derive(Copy)
+pub struct Profile {
+    length: f32, curl: f32, color: u32, beard: f32, adult: bool, vip: bool, personality: u32
+}
+
+@derive(Copy)
+pub struct Rule {
+    modes: u32, tier: u32, count: u64, tasks: [Task; 4]
+}
+
+@derive(Copy)
+pub struct Visit {
+    pub mode: u32
+    pub seed: u32
+    pub client: u32
+    pub recipe: u32
+    pub brief: Rule
+    pub length: f32
+    pub curl: f32
+    pub color: u32
+    pub beard: f32
+    pub flaws: f32
+    pub fee: u32
+    pub target: u32
+    pub paid: bool = false
+    pub seconds: f32 = 0.0
+    pub work: u32 = 0
+    pub used: u32 = 0
+    pub supplies: u32 = 0
+    pub expired: bool = false
+}
+
+pub fn Visit.seat(visit: Visit, mut h: Hair) {
+    h.reset(visit.seed,visit.length,visit.curl,rgb(visit.color),visit.beard,visit.flaws)
+}
+
+fn needs_beard(r: Rule) -> bool {
+    for t in r.tasks { if t.zone == 6 { return true } }
+    false
+}
+
+fn suitable(p: Profile, rule: Rule, mode: u32, completed: u32) -> bool {
+    if p.vip && mode == 0 && completed < 9 { return false }
+    if mode == 5 && !p.vip { return false }
+    if mode == 4 && !p.adult { return false }
+    if mode == 1 || mode == 8 { return true }
+    if needs_beard(rule) { return p.beard > 0.0 }
+    p.beard == 0.0 && p.length >= 0.28
+}
+
+/// Reservoir selection leaves added community entries as likely as built-ins.
+/// Daily and competition seeds do not depend on the career save.
+pub fn offer(mode: u32, seed: u32, tier: u32, completed: u32, requested: i32, person: i32) -> Visit {
+    let first = mode == 0 && completed == 0 && seed == 1 && requested < 0
+    let recipe: u32 = 0
+    let seen: u32 = 0
+    for i in 0..RULE_COUNT {
+        let r = rule(i)
+        if (r.modes & (1u32 << mode)) == 0 || (mode == 0 && r.tier > tier) { continue }
+        seen += 1
+        if mix_seed(seed ^ (i * 991)) % seen == 0 { recipe = i }
+    }
+    if first { recipe = 0 }
+    if requested >= 0 && requested < RULE_COUNT.to_i32() {
+        let r = rule(requested.to_u32())
+        if mode != 0 || (tier >= r.tier && (r.modes & 1) != 0) { recipe = requested.to_u32() }
+    }
+    let brief = rule(recipe)
+    let client: u32 = 0
+    seen = 0
+    for i in 0..PROFILE_COUNT {
+        let p = profile(i)
+        if !suitable(p,brief,mode,completed) { continue }
+        seen += 1
+        if mix_seed(seed ^ (i * 1557 + 387)) % seen == 0 { client = i }
+    }
+    if first { client = 0 }
+    if person >= 0 && person < PROFILE_COUNT.to_i32() { client = person.to_u32() }
+    let p = profile(client)
+    let length = p.length
+    let curl = p.curl
+    let flaws: f32 = if mode == 6 { 1.0 } else { 0.0 }
+    let colored = false
+    for i in 0..brief.count {
+        let task = brief.tasks[i]
+        let delta = mix_seed(seed ^ (i.to_u32() * 135 + 723))
+        if task.kind == 0 && task.zone != 6 {
+            if task.value > 100 && requested < 0 { brief.tasks[i].value = task.value + delta % 5 * 5 }
+            length = std.f32.max(length,brief.tasks[i].value.to_f32() * 0.001 + 0.148)
+        }
+        if task.kind == 1 {
+            if task.value > 0 && !first && requested < 0 { brief.tasks[i].value = task.value + delta % 4 * 4 }
+            if (curl * 100.0 - brief.tasks[i].value.to_f32()).abs() < 13.0 {
+                curl = if curl > 0.44 { 0.13 } else { 0.61 }
+            }
+        }
+        if task.kind == 2 && task.value == p.color { colored = true }
+        if task.kind == 6 { flaws = 1.0 }
+        if task.kind == 9 { length = std.f32.max(length,0.16) }
+        if task.kind == 12 { length = std.f32.min(length,0.295) }
+    }
+    let base = if colored { if p.color == 0x21191d { 0x814425u32 } else { 0x21191du32 } } else { p.color }
+    let fee = 32 + brief.count.to_u32() * 16 + brief.tier * 37 + (if p.vip { 85u32 } else { 0 })
+    Visit {
+        mode,seed,recipe,client,brief,length,curl,color: base,beard: p.beard,flaws,fee
+        target: if mode == 9 { 82 + seed % 12 } else if mode == 7 { 88 } else { 80 }
+    }
+}
+
+pub fn Visit.limit(vs: Visit) -> f32 {
+    if vs.mode == 9 { 45.0 + vs.brief.count.to_f32() * 22.0 } else { 0.0 }
+}
+
+pub fn Visit.use_tool(mut vs: Visit, mut h: Hair, mut book: Ledger, stroke: Stroke) -> i32 {
+    if vs.paid || vs.expired || stroke.tool >= TOOL_INFO_COUNT { return -1 }
+    let (tier,product) = tool_info(stroke.tool)
+    if vs.mode == 0 && book.tier < tier { return -2 }
+    let cost = vs.mode == 0 && product >= 0 && (vs.supplies & (1u32 << product.to_u32())) == 0
+    if cost && book.stock[product.to_u64()] == 0 { return -3 }
+    let n = h.touch(stroke)
+    if n == 0 { return 0 }
+    if cost {
+        book.stock[product.to_u64()] -= 1
+        vs.supplies |= 1u32 << product.to_u32()
+    }
+    vs.work = std.num.min(16000000,vs.work + h.credit)
+    vs.used |= 1u32 << stroke.tool
+    n.to_i32()
+}
+
+@derive(Copy)
+pub struct Grade {
+    pub tasks: [f32; 4] = [0.0f32;4]
+    pub precision: f32 = 0.0
+    pub care: f32 = 0.0
+    pub creativity: f32 = 0.0
+    pub score: u32 = 0
+}
+
+pub fn Visit.grade(vs: Visit, h: Hair) -> Grade {
+    let variety: u32 = 0
+    for i in 0..TOOL_INFO_COUNT { if (vs.used & (1u32 << i)) != 0 { variety += 1 } }
+    let g = Grade {}
+    let r = h.summary(-1)
+    let diversity = sat(variety.to_f32() / 4.0)
+    let coverage = sat(vs.work.to_f32() / SCALP.to_f32())
+    g.creativity = 0.54 * diversity + 0.26 * coverage + 0.2 * sat(r.color.distance(rgb(vs.color)) * 2.6 + (r.curl - vs.curl).abs() * 2.8 + r.braid * 2.0)
+    g.care = sat(r.health * 1.08 - r.wet * 0.28 - r.foam * 0.56 - r.clips * 0.45 - r.foil * 0.38 - r.knots * 0.18 - sat(r.heat - 0.65) * 0.36)
+    for i in 0..vs.brief.count {
+        let task = vs.brief.tasks[i]
+        g.tasks[i] = h.match_task(task,rgb(vs.color),g.creativity)
+        if task.kind == 5 && (vs.used & (1u32 << DRYER | 1u32 << DIFFUSER)) == 0 { g.tasks[i] = 0.0 }
+        if task.kind == 6 && (vs.used & (1u32 << MASK)) == 0 { g.tasks[i] = 0.0 }
+        g.precision += g.tasks[i]
+    }
+    g.precision /= vs.brief.count.to_f32()
+    let strict = if profile(vs.client).personality == 2 { 0.91f32 } else { 0.85 }
+    let score = g.precision * strict + g.care * (1.0 - strict)
+    if vs.mode == 9 { score = 0.67 * g.precision + 0.15 * g.care + 0.18 * g.creativity }
+    if vs.mode == 5 { score = 0.73 * g.precision + 0.12 * g.care + 0.15 * g.creativity }
+    if vs.work == 0 { score = 0.0 }
+    g.score = (sat(score) * 100.0 + 0.5).to_u32()
+    g
+}
+
+pub fn Visit.tick(mut vs: Visit, dt: f32) {
+    if vs.work == 0 || vs.expired || vs.paid || dt <= 0.0 || vs.mode != 9 { return }
+    vs.seconds = std.f32.min(vs.limit(),vs.seconds + dt)
+    vs.expired = vs.seconds >= vs.limit()
+}

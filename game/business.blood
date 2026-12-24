@@ -1,0 +1,223 @@
+namespace velour
+
+/// Shop funds and reputation are shared by all career appointments. Product
+/// stock is charged on the first successful application, never on a missed stroke.
+@derive(Copy, Eq)
+pub struct Ledger {
+    pub cash: u32 = 160
+    pub xp: u32 = 0
+    pub completed: u32 = 0
+    pub rep: u32 = 0
+    pub regulars: u32 = 0
+    pub tier: u32 = 0
+    pub stations: u32 = 1
+    pub staff: u32 = 0
+    pub training: u32 = 0
+    pub branches: u32 = 1
+    pub products: u32 = 0
+    pub decor: u32 = 1
+    pub theme: u32 = 0
+    pub stock: [u32;4] = [4u32,2,2,2]
+    pub sales: u32 = 0
+    pub expenses: u32 = 0
+    pub tips: u32 = 0
+    pub chair: u32 = 0
+    pub floor: u32 = 0
+    pub light: u32 = 0
+    pub active: u32 = 0
+    pub awards: u32 = 0
+    pub customers: u32 = 0
+    pub branch_decor: [u32;3] = [0u32;3]
+}
+
+@derive(Copy)
+pub struct Receipt {
+    pub score: u32 = 0
+    pub service: u32 = 0
+    pub tip: u32 = 0
+    pub team: u32 = 0
+    pub retail: u32 = 0
+    pub xp: u32 = 0
+    pub total: u32 = 0
+    pub passed: bool = false
+}
+
+pub fn Ledger.settle(mut b: Ledger, mut vs: Visit, hair: Hair) -> Receipt {
+    if vs.paid || (vs.work == 0 && !vs.expired) { return Receipt {} }
+    let score = vs.grade(hair).score
+    let won = score >= vs.target
+    vs.paid = true
+    if vs.mode != 0 {
+        if won && vs.mode != 8 && vs.mode != 1 { b.awards |= 1u32 << vs.mode }
+        return Receipt { score,passed: won }
+    }
+    let service = vs.fee * (25 + score * 3 / 4) / 100
+    let extra: u32 = if score > 70 { score - 70 } else { 0 }
+    let tip = (service * extra / 100) + (if won { 3 * b.branches + b.theme + b.products } else { 0 })
+    let team = b.staff * (12 + b.training * 7) + (b.branches - 1) * 45
+    let retail = b.products * (b.regulars / 4 + 7)
+    let total = service + tip + team + retail
+    let xp = 5 + score / 5
+    b.xp += xp
+    b.completed += 1
+    b.rep = (b.rep * std.num.min(b.completed - 1,9u32) + score) / std.num.min(b.completed,10u32)
+    if won { b.regulars += 1 }
+    b.customers |= 1u32 << (vs.client % 32)
+    b.tips += tip
+    b.sales += total
+    b.cash += total
+    Receipt { score,service,tip,team,retail,xp,total,passed: won }
+}
+
+/// Nonnegative is the price. Otherwise -1 means unavailable, -2 needs training
+/// or experience and -3 needs another station. Buying and quoting use one path.
+pub fn Ledger.price(b: Ledger, kind: u32, id: u32) -> i32 {
+    if kind == 0 && id < 4 {
+        if b.stock[id.to_u64()] >= 99 { return -1 }
+        return [12i32,16,8,24][id.to_u64()]
+    }
+    if kind == 1 {
+        if b.tier >= 2 { return -1 }
+        if b.xp < (if b.tier == 0 { 20 } else { 90 }) { return -2 }
+        return if b.tier == 0 { 95 } else { 235 }
+    }
+    if kind == 2 {
+        if b.stations >= 5 { return -1 }
+        return b.stations.to_i32() * 145
+    }
+    if kind == 3 {
+        if b.staff >= 4 { return -1 }
+        if b.staff + 1 >= b.stations { return -3 }
+        return 115 + b.staff.to_i32() * 140
+    }
+    if kind == 4 {
+        if b.staff == 0 || b.training >= 5 { return -1 }
+        return 125 + b.training.to_i32() * 90
+    }
+    if kind == 5 {
+        if b.branches >= 3 { return -1 }
+        if b.staff < b.branches || b.xp < b.branches * 230 { return -2 }
+        return if b.branches == 1 { 925 } else { 2750 }
+    }
+    if kind == 6 {
+        if b.products >= 4 { return -1 }
+        if b.regulars < 4 + b.products * 4 { return -2 }
+        return 435 + b.products.to_i32() * 215
+    }
+    if kind >= 7 && kind <= 10 && id < 4 {
+        if id == 0 || (b.decor & (1u32 << ((kind - 7) * 4 + id))) != 0 { return 0 }
+        return if kind == 7 { 155 + 65 * id.to_i32() } else { 32 + 21 * id.to_i32() }
+    }
+    if kind == 11 && id < b.branches { return 0 }
+    -1
+}
+
+pub fn Ledger.buy(mut b: Ledger, kind: u32, id: u32) -> i32 {
+    let price = b.price(kind,id)
+    if price < 0 { return price }
+    if price.to_u32() > b.cash { return -4 }
+    b.cash -= price.to_u32()
+    b.expenses += price.to_u32()
+    if kind == 0 { b.stock[id.to_u64()] += 1 }
+    if kind == 1 { b.tier += 1 }
+    if kind == 2 { b.stations += 1 }
+    if kind == 3 { b.staff += 1 }
+    if kind == 4 { b.training += 1 }
+    if kind == 5 { b.branches += 1 }
+    if kind == 6 { b.products += 1 }
+    if kind >= 7 && kind <= 10 {
+        b.decor |= 1u32 << ((kind - 7) * 4 + id)
+        if kind == 7 { b.theme = id }
+        if kind == 8 { b.chair = id }
+        if kind == 9 { b.floor = id }
+        if kind == 10 { b.light = id }
+        b.branch_decor[b.active.to_u64()] = b.theme + b.chair * 4 + b.floor * 16 + b.light * 64
+    }
+    if kind == 11 {
+        b.active = id
+        let design = b.branch_decor[id.to_u64()]
+        b.theme = design % 4
+        b.chair = design / 4 % 4
+        b.floor = design / 16 % 4
+        b.light = design / 64 % 4
+    }
+    price
+}
+
+/// The host stores an unsigned word record. A malformed save is rejected as a
+/// unit before indexing any arrays. The first word identifies the schema.
+pub fn Ledger.pack(b: Ledger, mut d: [u32]) {
+    if d.len() != 32 { return }
+    d[0] = 0x564c0001
+    d[1] = b.cash
+    d[2] = b.xp
+    d[3] = b.completed
+    d[4] = b.rep
+    d[5] = b.regulars
+    d[6] = b.tier
+    d[7] = b.stations
+    d[8] = b.staff
+    d[9] = b.training
+    d[10] = b.branches
+    d[11] = b.products
+    d[12] = b.decor
+    d[13] = b.theme
+    d[14] = b.sales
+    d[15] = b.expenses
+    d[16] = b.tips
+    d[17] = b.chair
+    d[18] = b.floor
+    d[19] = b.light
+    d[20] = b.active
+    d[21] = b.awards
+    d[22] = b.customers
+    d[23] = b.stock[0]
+    d[24] = b.stock[1]
+    d[25] = b.stock[2]
+    d[26] = b.stock[3]
+    d[27] = b.branch_decor[0]
+    d[28] = b.branch_decor[1]
+    d[29] = b.branch_decor[2]
+}
+
+pub fn Ledger.read(mut b: Ledger, d: [u32]) -> bool {
+    if d.len() != 32 || d[0] != 0x564c0001 { return false }
+    for i in 1..30u64 { if i != 22 && d[i] > 1000000000 { return false } }
+    let n = Ledger {}
+    n.cash = d[1]
+    n.xp = d[2]
+    n.completed = d[3]
+    n.rep = d[4]
+    n.regulars = d[5]
+    n.tier = d[6]
+    n.stations = d[7]
+    n.staff = d[8]
+    n.training = d[9]
+    n.branches = d[10]
+    n.products = d[11]
+    n.decor = d[12]
+    n.theme = d[13]
+    n.sales = d[14]
+    n.expenses = d[15]
+    n.tips = d[16]
+    n.chair = d[17]
+    n.floor = d[18]
+    n.light = d[19]
+    n.active = d[20]
+    n.awards = d[21]
+    n.customers = d[22]
+    n.stock[0] = d[23]
+    n.stock[1] = d[24]
+    n.stock[2] = d[25]
+    n.stock[3] = d[26]
+    n.branch_decor[0] = d[27]
+    n.branch_decor[1] = d[28]
+    n.branch_decor[2] = d[29]
+    if n.branches == 0 || n.branches > 3 || n.active >= n.branches || n.tier > 2 || n.rep > 100
+        || n.staff >= n.stations || n.stations > 5 || n.products > 4 || n.training > 5
+        || n.theme > 3 || n.chair > 3 || n.floor > 3 || n.light > 3 || n.regulars > 1000000 { return false }
+    for left in n.stock { if left > 99 { return false } }
+    for design in n.branch_decor { if design > 255 { return false } }
+    b = n
+    true
+}

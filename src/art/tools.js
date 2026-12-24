@@ -1,0 +1,612 @@
+import { Mesh, M, PI, TAU, cos, sin, random, add, mix, curve, dark, blend, rot, clamp } from './mesh.js'
+
+const gold = 0xe6b372,
+  rose = 0xb9795d,
+  chrome = 0xd4d1cb,
+  wine = 0x67243b,
+  charcoal = 0x261924,
+  black = 0x17141b,
+  pale = 0xe6c7a7,
+  ceramic = 0xe7d8c9
+const horizontal = [0, 0, -PI / 2],
+  up = [PI / 2, 0, 0]
+
+function shears(body, joint, thin) {
+  for (const [m, side] of [
+    [body, 1],
+    [joint, -1],
+  ]) {
+    const height = side * 0.008
+    const z = side * 0.0013
+    const start = [-0.062, 0, z],
+      base = [0.006, 0.0001, z],
+      tip = [-0.059, height * 0.18, z + 0.0005],
+      edge = [0.01, height, z + 0.001]
+    if (thin && side < 0) {
+      m.box([-0.024, -0.006, z], [0.056, 0.003, 0.0025], chrome, M.silver)
+      for (let i = 0; i < 22; i++) {
+        m.box([-0.052 + i * 0.00255, -0.0032, z], [0.00136, 0.0065, 0.0021], chrome, M.silver)
+      }
+    } else {
+      m.face([start, base, edge, tip], chrome, M.silver, [0, 0, 1])
+      m.face([tip, edge, add(base, [0, 0, 0.0028]), add(start, [0, 0, 0.0003])], 0x9ea0a8, M.silver, [
+        0,
+        side * 0.46,
+        0.888,
+      ])
+      m.tube([start, base], 0.00053, 0xf2dfcb, M.silver, 5)
+    }
+    m.tube(
+      curve(
+        [0, 0.003 * side, z],
+        [0.014, 0.001 * side, z],
+        [0.03, -0.003 * side, z],
+        [0.041, -0.011 * side, z],
+        7,
+      ),
+      [0.005, 0.005, 0.0046, 0.004, 0.0037, 0.0036, 0.0032, 0.0025],
+      gold,
+      M.gold,
+    )
+    const at = [side === 1 ? 0.051 : 0.055, -0.013 * side, z]
+    m.loop(at, 0.014, 0.0104, 0.00222, gold, M.gold, [0, 0, -side * 0.31], 24)
+    m.loop(at, 0.0119, 0.0086, 0.00138, wine, M.rubber, [0, 0, -side * 0.31], 24)
+    if (side === -1)
+      m.tube(
+        curve([0.065, 0.018, z], [0.075, 0.019, z], [0.072, 0.023, z], [0.08, 0.023, z], 6),
+        0.00192,
+        gold,
+        M.gold,
+        6,
+      )
+  }
+  body.cylinder([0, 0.001, 0.001], 0.00575, 0.01, gold, M.gold, 15, up)
+  body.cylinder([0, 0.001, 0.0062], 0.0037, 0.001, black, M.gold, 13, up)
+  body.box([0, 0.001, 0.007], [0.004, 0.0006, 0.0009], gold, M.gold)
+}
+
+function handle(m, from, to, r, color = wine) {
+  m.cylinder([(from + to) / 2, 0, 0], r, to - from, color, M.leather, 16, horizontal, 0.22)
+  for (const x of [from + 0.004, to - 0.006])
+    m.cylinder([x, 0, 0], r * 1.022, 0.0026, gold, M.gold, 16, horizontal)
+  m.box([to - 0.03, 0, r], [0.013, 0.0014, 0.0008], gold, M.gold)
+}
+
+function trimmer(m, j, slim, length) {
+  const w = slim ? 0.014 : 0.022
+  m.turn(
+    [0, 0, 0],
+    [
+      [w * 0.84, -0.042, 0.01],
+      [w, -0.032, 0.016],
+      [w * 0.91, -0.002, 0.015],
+      [w * 0.69, 0.039, 0.014],
+      [w * 0.74, 0.091, 0.013],
+      [w * 0.62, 0.1, 0.012],
+      [0.002, 0.103, 0.002],
+    ],
+    slim ? charcoal : wine,
+    M.leather,
+    18,
+    horizontal,
+  )
+  m.box([-0.039, 0.002, 0], [0.02, w * 2.04, 0.015], gold, M.gold)
+  for (let i = 0; i < 21; i++) {
+    m.box([-0.051, -w + i * w * 0.1, -0.004], [0.013, w * 0.059, 0.004], chrome, M.silver)
+    j.box([-0.052, -w + i * w * 0.1, 0], [0.008, w * 0.049, 0.003], chrome, M.silver)
+  }
+  m.box([0.034, 0, 0.014], [0.103, 0.009, 0.002], gold, M.gold)
+  m.box([-0.001, 0, 0.016], [0.023, 0.014, 0.005], black, M.rubber)
+  m.box([0.005, 0, 0.019], [0.01, 0.007, 0.003], gold, M.gold)
+  m.box([0.021, 0, 0.016], [0.005, 0.003, 0.003], 0x75a795, M.lit)
+  for (let i = 0; i < 5; i++) m.box([0.053 + i * 0.006, 0, 0.015], [0.001, 0.014, 0.002], black, M.rubber)
+  if (!slim && length > 0.001) {
+    const len = Math.min(0.023, 0.004 + length * 0.61)
+    for (let i = 0; i < 8; i++)
+      m.box(
+        [-0.045 - len * 0.12, -w + i * w * 0.282, -0.0085],
+        [0.016 + len, 0.0035, 0.0031],
+        charcoal,
+        M.rubber,
+        [0, 0.21, 0],
+      )
+    m.box([-0.035, 0, -0.01], [0.005, w * 2.1, 0.006], charcoal, M.rubber)
+  }
+}
+
+function bristles(m, kind, color) {
+  const brush = kind === 5 || kind === 20
+  const tint = kind === 17 || kind === 18
+  if (tint) {
+    handle(m, -0.027, 0.107, 0.006, kind === 18 ? pale : wine)
+    m.box([-0.023, 0, 0], [0.015, 0.043, 0.005], gold, M.gold)
+    for (let i = 0; i < 30; i++) {
+      const width = (i - 15) * 0.00136
+      m.tube(
+        [
+          [-0.028, width, 0],
+          [-0.044, width * 1.02, 0],
+          [-0.054 - 0.0012 * sin(i), width * 1.05, 0.0015],
+        ],
+        0.00132,
+        (n) => (n < 1 ? charcoal : color),
+        M.rubber,
+        5,
+      )
+    }
+    if (kind === 18)
+      m.box([-0.045, 0.012, -0.006], [0.032, 0.062, 0.0003], chrome, M.silver, [0.1, 0, -0.091])
+  } else if (brush) {
+    handle(m, -0.01, 0.108, 0.011, charcoal)
+    m.oval([-0.031, 0, 0], [0.053, 0.026, 0.008], gold, M.gold, 16, 9)
+    m.oval([-0.031, 0, -0.0026], [0.051, 0.025, 0.009], wine, M.leather, 20, 9)
+    m.oval([-0.031, 0, 0.006], [0.036, 0.017, 0.004], wine, M.leather, 16, 8)
+    for (let y = -3; y <= 3; y++)
+      for (let i = -6; i <= 6; i++) {
+        if ((i * i) / 45 + (y * y) / 12 > 1) continue
+        const x = -0.031 + i * 0.0068
+        m.tube(
+          [
+            [x, 0.0055 * y, -0.006],
+            [x + i * 0.00074, 0.0063 * y, -0.024],
+          ],
+          [0.0011, 0.00065],
+          black,
+          M.rubber,
+          4,
+        )
+        m.oval([x + i * 0.00074, 0.0063 * y, -0.024], [0.00126, 0.00135, 0.00146], rose, M.gold, 5, 3)
+      }
+  } else {
+    const braid = kind === 10
+    handle(m, 0.006, 0.094, 0.0065, braid ? rose : charcoal)
+    m.box([-0.037, -0.006, 0], [0.101, 0.0071, 0.005], braid ? rose : gold, M.gold, [0, 0, 0.11])
+    for (let i = 0; i < 33; i++) {
+      const x = -0.086 + i * 0.003
+      const height = i < 16 ? 0.028 : 0.023
+      m.tube(
+        [
+          [x, -0.007 + x * 0.11, 0],
+          [x - 0.002, height + x * 0.11, 0],
+        ],
+        [0.00126, 0.00046],
+        braid ? rose : charcoal,
+        M.rubber,
+        5,
+      )
+    }
+    if (braid)
+      for (let j = 0; j < 3; j++)
+        m.loop([0.051 + j * 0.003, 0, 0], 0.01, 0.01, 0.0013, 0xebad9c, M.velvet, [0, PI / 2, 0], 14)
+  }
+}
+
+function dryer(m, j, diffuse) {
+  m.turn(
+    [0, 0, 0],
+    [
+      [0.022, -0.046],
+      [0.024, -0.038],
+      [0.026, -0.014],
+      [0.044, 0.007],
+      [0.044, 0.089],
+      [0.04, 0.107],
+      [0.033, 0.116],
+      [0.017, 0.118],
+      [0.017, 0.004],
+    ],
+    wine,
+    M.ceramic,
+    27,
+    horizontal,
+  )
+  m.cylinder([0.111, 0, 0], 0.038, 0.01, black, M.rubber, 24, horizontal)
+  for (let k = 0; k < 5; k++)
+    m.loop([0.117, 0, 0], 0.01 + k * 0.006, 0.01 + k * 0.006, 0.0011, gold, M.gold, [0, PI / 2, 0], 16)
+  m.cylinder([0.064, -0.084, 0], 0.017, 0.13, charcoal, M.leather, 15, [0, 0, 0.19])
+  m.cylinder([0.074, -0.145, 0], 0.0172, 0.008, gold, M.gold, 14, [0, 0, 0.19])
+  for (const x of [0.019, 0.092]) m.cylinder([x, 0, 0], 0.0448, 0.004, gold, M.gold, 24, horizontal)
+  j.box([0.042, -0.069, 0], [0.013, 0.022, 0.017], rose, M.gold, [0, 0, 0.19])
+  if (diffuse) {
+    m.turn(
+      [0, 0, 0],
+      [
+        [0.055, -0.06],
+        [0.058, -0.054],
+        [0.046, -0.036],
+        [0.022, -0.02],
+      ],
+      charcoal,
+      M.rubber,
+      20,
+      horizontal,
+    )
+    for (let k = 0; k < 16; k++)
+      m.cylinder(
+        [-0.061, 0.041 * sin((TAU * k) / 16), 0.041 * cos((TAU * k) / 16)],
+        0.003,
+        0.024,
+        black,
+        M.rubber,
+        7,
+        horizontal,
+      )
+  } else
+    m.turn(
+      [0, 0, 0],
+      [
+        [0.037, -0.066, 0.009],
+        [0.037, -0.057, 0.012],
+        [0.024, -0.043, 0.024],
+      ],
+      black,
+      M.rubber,
+      14,
+      horizontal,
+    )
+}
+
+function iron(m, j, curl) {
+  handle(m, 0.004, 0.113, 0.013)
+  m.box([0.028, 0, 0.012], [0.029, 0.013, 0.004], black, M.rubber)
+  for (let i = 0; i < 3; i++)
+    m.oval([0.022 + i * 0.006, 0, 0.015], [0.001, 0.001, 0.001], 0xc9745a, M.lit, 7, 4)
+  if (curl) {
+    m.cylinder([-0.046, 0, 0], 0.013, 0.107, gold, M.gold, 20, horizontal)
+    m.cylinder([-0.104, 0, 0], 0.011, 0.013, charcoal, M.rubber, 14, horizontal)
+    j.box([-0.044, -0.013, 0], [0.088, 0.003, 0.018], rose, M.gold)
+    j.tube(
+      [
+        [0.034, -0.024, 0],
+        [0, -0.008, 0],
+        [-0.012, -0.013, 0],
+      ],
+      0.004,
+      black,
+      M.rubber,
+      6,
+    )
+  } else
+    for (const d of [1, -1]) {
+      const a = d === 1 ? m : j
+      a.box([-0.034, d * 0.01, 0], [0.114, 0.013, 0.027], wine, M.leather)
+      a.box([-0.049, d * 0.0037, 0], [0.075, 0.006, 0.024], gold, M.gold)
+      a.box([-0.029, d * 0.0168, 0], [0.095, 0.001, 0.016], charcoal, M.ceramic)
+    }
+  m.cylinder([0, 0, 0], 0.009, 0.033, gold, M.gold, 14, up)
+}
+
+function wash(m, j, id) {
+  if (id === 15) {
+    m.cylinder([-0.044, 0, 0], 0.034, 0.026, chrome, M.silver, 24, up)
+    m.cylinder([-0.044, 0, -0.014], 0.031, 0.004, black, M.rubber, 24, up)
+    for (let i = 0; i < 16; i++)
+      m.oval(
+        [-0.044 + 0.022 * sin((TAU * i) / 16), 0.022 * cos((TAU * i) / 16), -0.017],
+        [0.0016, 0.0016, 0.0016],
+        chrome,
+        M.silver,
+        5,
+        4,
+      )
+    handle(m, -0.018, 0.101, 0.013, charcoal)
+    m.tube(
+      curve([0.101, 0, 0], [0.151, 0, 0], [0.16, -0.07, 0], [0.19, -0.136, -0.056]),
+      0.0045,
+      black,
+      M.rubber,
+    )
+    j.box([0.041, 0, 0.014], [0.023, 0.01, 0.01], gold, M.gold)
+    return
+  }
+  const spray = id === 12
+  const c = { 12: 0x995447, 13: 0x6e2c44, 14: 0xe7cb9d, 16: 0x3d4237 }[id]
+  const at = [0.014, -0.016, 0]
+  m.turn(
+    at,
+    [
+      [0, -0.126],
+      [0.03, -0.126],
+      [0.034, -0.119],
+      [0.034, -0.031],
+      [0.025, -0.018],
+      [0.012, -0.015],
+      [0.012, 0],
+    ],
+    c,
+    M.ceramic,
+    16,
+  )
+  m.cylinder([0.014, -0.083, 0], 0.0345, 0.048, dark(c, 0.85), M.leather, 16)
+  for (const y of [-0.103, -0.064]) m.cylinder([0.014, y, 0], 0.0346, 0.0025, gold, M.gold, 16)
+  m.box([0.014, -0.077, 0.035], [0.024, 0.002, 0.0012], gold, M.gold)
+  m.box([0.014, -0.085, 0.035], [0.014, 0.001, 0.0012], gold, M.gold)
+  m.cylinder([0.014, -0.019, 0], 0.015, 0.016, gold, M.gold, 16)
+  m.cylinder([0.014, -0.006, 0], 0.006, 0.019, black, M.rubber, 12)
+  if (spray) {
+    m.box([-0.006, 0.004, 0], [0.076, 0.021, 0.023], charcoal, M.leather)
+    m.cylinder([-0.048, 0.004, 0], 0.01, 0.014, gold, M.gold, 14, horizontal)
+    j.tube(
+      [
+        [-0.011, 0.003, 0],
+        [-0.016, -0.019, 0],
+        [-0.029, -0.035, 0],
+      ],
+      0.004,
+      gold,
+      M.gold,
+    )
+  } else {
+    j.box([-0.006, 0.005, 0], [0.065, 0.009, 0.014], gold, M.gold)
+    j.box([-0.036, 0, 0], [0.011, 0.014, 0.014], gold, M.gold)
+  }
+}
+
+export function equipment({ tool: id, color = 0xb35b32, length = 0 }) {
+  const m = new Mesh(),
+    j = new Mesh()
+  if (id <= 1) shears(m, j, id === 1)
+  else if (id === 2 || id === 21) trimmer(m, j, id === 21, length)
+  else if (id === 3) {
+    m.box([0.041, -0.016, 0], [0.112, 0.015, 0.009], wine, M.leather, [0, 0, -0.39])
+    m.box([-0.019, 0.004, 0], [0.079, 0.009, 0.004], gold, M.gold, [0, 0, 0.09])
+    m.box([-0.038, 0.012, 0], [0.064, 0.016, 0.002], chrome, M.silver, [0, 0, 0.09])
+    m.cylinder([0.002, 0.002, 0], 0.005, 0.012, gold, M.gold, 14, up)
+  } else if ([4, 5, 10, 17, 18, 20].includes(id)) bristles(m, id, color)
+  else if (id === 6 || id === 7) dryer(m, j, id === 7)
+  else if (id === 8 || id === 9) iron(m, j, id === 8)
+  else if ([12, 13, 14, 15, 16].includes(id)) wash(m, j, id)
+  else if (id === 19) {
+    m.box([-0.015, 0, 0], [0.031, 0.064, 0.005], gold, M.gold)
+    for (let i = 0; i < 17; i++) {
+      const y = 0.0036 * (i - 8)
+      m.tube(
+        curve([0, y, 0], [0.03, y * 0.91, 0.01], [0.071, y * 0.74, -0.014], [0.128, y * 0.85, 0.013], 7),
+        [0.003, 0.003, 0.003, 0.003, 0.002, 0.002, 0.001, 0.0002],
+        dark(color, 0.72 + i * 0.032),
+        M.leather,
+        5,
+      )
+    }
+  } else {
+    for (const d of [1, -1]) {
+      const a = d === 1 ? m : j
+      a.tube(
+        curve(
+          [-0.064, 0.001 * d, 0],
+          [-0.039, 0.001 * d, 0],
+          [-0.008, 0.012 * d, 0],
+          [0.037, 0.016 * d, 0],
+          9,
+        ),
+        0.004,
+        id === 22 ? gold : wine,
+        M.gold,
+        7,
+      )
+      for (let i = 0; i < 6; i++)
+        a.box([-0.013 - i * 0.007, 0.003 * d, 0], [0.0016, 0.007, 0.006], gold, M.gold)
+    }
+    m.cylinder([0, 0, 0], 0.007, 0.015, gold, M.gold, 16, up)
+  }
+  return { body: m.finish(), joint: j.index.length ? j.finish() : null }
+}
+
+export function particles(tool, tint, hair) {
+  const m = new Mesh(),
+    rnd = random(30493)
+  for (let j = 0; j < 19; j++) {
+    const x = (rnd() - 0.5) * 0.112,
+      y = (rnd() - 0.58) * 0.095,
+      z = rnd() * 0.042
+    if ([0, 1, 2, 3, 21].includes(tool)) {
+      m.tube(
+        [
+          [x, y, z],
+          [x + 0.004, y - 0.005, z + 0.002],
+          [x + 0.01 * rnd(), y - 0.018, z],
+        ],
+        0.00061,
+        dark(hair, 0.7 + rnd() * 0.66),
+        M.leather,
+        4,
+      )
+    } else if ([6, 7, 8, 9].includes(tool)) {
+      m.tube(
+        [
+          [x, y, z],
+          [x + 0.004, y + 0.007, z],
+          [x - 0.003, y + 0.013, z],
+        ],
+        [0.00016, 0.00037, 0.00003],
+        0xb7a594,
+        M.glass,
+        4,
+      )
+    } else if ([12, 13, 14, 15, 16, 17, 18].includes(tool)) {
+      const r = rnd() * (tool === 13 ? 0.006 : 0.0028) + 0.00061
+      const c = tool >= 17 ? tint : tool === 15 || tool === 12 ? 0x9dc3d8 : ceramic
+      m.oval([x, y, z], [r, r * (tool === 15 ? 2 : 1), r], c, M.water, 6, 4)
+    } else if (j < 6) m.oval([x, y, z], [0.0011, 0.0011, 0.0011], gold, M.gold, 6, 4)
+  }
+  return m.finish()
+}
+
+export const accessories = ['None', 'Pearl band', 'Gold barrette', 'Flowers', 'Bridal veil', 'Ribbon']
+export function ornament(id, clip = false) {
+  const m = new Mesh()
+  if (id === 1 || id === 4) {
+    m.loop([0, 0.013, -0.004], 0.11, 0.137, 0.0026, gold, M.gold, [-0.31, 0, 0], 36, 0, PI)
+    for (let i = 0; i < 23; i++) {
+      const a = ((i + 0.5) / 23) * PI
+      const p = add([0, 0.013, -0.004], rot([0.11 * cos(a), 0.137 * sin(a), 0], [-0.31, 0, 0]))
+      const r = (i % 2 ? 0.0036 : 0.0052) + 0.0015 * sin(a)
+      m.oval(p, [r, r, r], ceramic, M.ceramic, 9, 7)
+    }
+    if (id === 4) {
+      for (let i = 0; i <= 14; i++) {
+        const x = (i - 7) / 7
+        m.tube(
+          [
+            [x * 0.086, 0.109, -0.084],
+            [x * 0.116, 0.073, -0.112],
+            [x * 0.123, -0.072, -0.138],
+            [x * 0.179, -0.247, -0.185],
+            [x * 0.232, -0.427 - 0.049 * cos(x * 5), -0.234],
+          ],
+          [0.008, 0.009, 0.011, 0.014, 0.016],
+          i % 2 ? 0xd2c6b5 : 0xe8e1d8,
+          M.velvet,
+          7,
+        )
+      }
+    }
+  }
+  if (id === 2 || clip) {
+    const at = clip ? [0.066, 0.118, -0.046] : [0.115, 0.057, 0.021]
+    const angles = clip ? [0.45, 0.14, 0.67] : [0.11, 1.13, 0.12]
+    m.box(at, [0.078, 0.009, 0.004], gold, M.gold, angles)
+    m.loop(at, 0.038, 0.0056, 0.0014, gold, M.gold, angles, 20)
+    for (let i = -2; i <= 2; i++)
+      m.oval(add(at, rot([i * 0.012, 0, 0.003], angles)), [0.0027, 0.0027, 0.0027], 0xf1e6d3, M.ceramic, 8, 6)
+  }
+  if (id === 3) {
+    for (let i = 0; i < 5; i++) {
+      const at = [-0.11 + i * 0.009, 0.057 + i * 0.019, -0.017 + 0.017 * i]
+      for (let j = 0; j < 6; j++) {
+        const a = (TAU * j) / 6 + i
+        m.oval(
+          add(at, [0.011 * cos(a), 0.011 * sin(a), 0.005]),
+          [0.009, 0.015, 0.008],
+          i % 2 ? 0xe9b0ab : 0xe7cb9d,
+          M.velvet,
+          9,
+          6,
+          [0, 0.35, a - PI * 0.5],
+        )
+      }
+      m.oval(add(at, [-0.003, 0, 0.013]), [0.0059, 0.0059, 0.006], gold, M.gold, 10, 6)
+    }
+  }
+  if (id === 5) {
+    for (const d of [-1, 1]) {
+      m.loop([0.031 * d, 0.012, -0.144], 0.034, 0.015, 0.006, wine, M.velvet, [0, 0, d * 0.32], 18)
+      m.box([0.029 * d, -0.029, -0.149], [0.014, 0.119, 0.004], wine, M.velvet, [0.076, 0, d * 0.48])
+    }
+    m.oval([0, 0, -0.145], [0.014, 0.014, 0.014], rose, M.gold, 12, 7)
+  }
+  return m.finish()
+}
+
+export function stationKit(engine) {
+  const marker = new Mesh(),
+    beam = new Mesh(),
+    tablet = new Mesh(),
+    frame = new Mesh(),
+    base = new Mesh(),
+    basin = new Mesh()
+  marker.loop([0, 0, 0], 1, 1, 0.018, gold, M.gold, null, 44)
+  marker.oval([0, 0, 0], [0.042, 0.042, 0.042], gold, M.gold, 8, 5)
+  beam.box([0, 0, -0.5], [0.00072, 0.00072, 1], gold, M.lit)
+  // Canvas textures use a top-left origin in Blood XR.
+  for (const [u, v] of [
+    [0, 1],
+    [1, 1],
+    [1, 0],
+    [0, 0],
+  ])
+    tablet.vertex([(u - 0.5) * 0.36, (0.5 - v) * 0.48, 0], [0, 0, 1], u, v)
+  tablet.quad(0, 1, 2, 3)
+  frame.box([0, 0, -0.014], [0.381, 0.502, 0.022], gold, M.gold)
+  frame.box([0, 0, -0.007], [0.377, 0.497, 0.012], charcoal, M.leather)
+  frame.cylinder([0, -0.318, -0.015], 0.012, 0.14, gold, M.gold, 12)
+  base.turn(
+    [0, 0, 0],
+    [
+      [0.347, 0.001],
+      [0.35, 0.037],
+      [0.3, 0.063],
+      [0.091, 0.084],
+      [0.068, 0.093],
+      [0.064, 0.37],
+      [0.059, 1.005],
+    ],
+    chrome,
+    M.silver,
+    26,
+  )
+  base.turn(
+    [0, 0, 0],
+    [
+      [0.09, 0.111],
+      [0.09, 0.4],
+      [0.076, 0.407],
+    ],
+    gold,
+    M.gold,
+    24,
+  )
+  const center = [0, -0.139, -0.209]
+  basin.turn(
+    center,
+    [
+      [0.091, -0.126, 0.117],
+      [0.233, -0.069, 0.139],
+      [0.253, -0.001, 0.145],
+      [0.241, 0.027, 0.137],
+      [0.223, 0.027, 0.132],
+      [0.195, -0.037, 0.128],
+      [0.081, -0.091, 0.082],
+      [0.001, -0.094],
+    ],
+    ceramic,
+    M.ceramic,
+    26,
+  )
+  basin.cylinder([0, -0.23, -0.209], 0.026, 0.009, gold, M.gold, 13)
+  basin.tube(
+    [
+      [-0.064, -0.109, -0.076],
+      [0, -0.116, -0.067],
+      [0.064, -0.109, -0.076],
+    ],
+    0.012,
+    charcoal,
+    M.rubber,
+  )
+  basin.tube(
+    [
+      [0, -0.109, -0.339],
+      [0, 0.043, -0.339],
+      [0, 0.062, -0.321],
+      [0, 0.061, -0.253],
+      [0, 0.048, -0.253],
+    ],
+    0.009,
+    gold,
+    M.gold,
+    9,
+  )
+  for (const [index, model] of [
+    [14, marker],
+    [24, beam],
+    [15, tablet],
+    [16, frame],
+    [23, base],
+    [28, basin],
+  ])
+    engine.mesh(index, model.finish())
+}
+
+export function equip(engine, settings, hair = 0x4a281d) {
+  const { body, joint } = equipment(settings)
+  engine.mesh(12, body)
+  if (joint) engine.mesh(13, joint)
+  engine.mesh(22, particles(settings.tool, settings.color, hair))
+  engine.controls[35] = 1
+  engine.controls[41] = Number(Boolean(joint))
+}
+export function decorate(engine, id, clip = false) {
+  if (id || clip) engine.mesh(26, ornament(id, clip))
+  engine.controls[37] = Number(Boolean(id || clip))
+}

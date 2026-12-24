@@ -1,0 +1,61 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { clients, studios, tools } from '../content/catalog.js'
+import { portrait, cape, fiberMesh } from '../src/art/client.js'
+import { installStudio } from '../src/art/studio.js'
+import { stationKit, equip, decorate, accessories } from '../src/art/tools.js'
+import { toolDefault } from '../content/techniques.js'
+
+function validate(name, { vertices, indices, radius }) {
+  const count = vertices.length / 8
+  assert.ok(count > 0 && Number.isInteger(count), name + ' has complete vertices')
+  assert.ok(Number.isFinite(radius) && radius > 0, name + ' has finite bounds')
+  assert.ok(vertices.every(Number.isFinite), name + ' has a non-finite vertex or morph')
+  assert.ok(indices.length > 0 && indices.length % 3 === 0, name + ' triangulation')
+  assert.ok(
+    indices.every((i) => i < count),
+    name + ' index out of bounds',
+  )
+}
+test('every client has finite motion channels, facial hair anchors and complete triangles', async () => {
+  const header = JSON.parse(await readFile('public/models/faces.json'))
+  const b = await readFile('public/models/faces.bin')
+  const data = new Int16Array(b.buffer, b.byteOffset, b.length / 2)
+  assert.equal(
+    data.length,
+    header.quads * 4 +
+      header.vertices * 3 * (header.faces.length + header.shapes.length + header.pigments.length),
+  )
+  for (const client of clients) {
+    const [head, eyes, anchors] = portrait([header, data], { ...client, seed: client.id }, client.id % 2)
+    validate(client.name, head)
+    validate(client.name, eyes)
+    assert.equal(anchors.length, 136 * 3)
+    assert.ok(anchors.every((x) => Number.isFinite(x) && Math.abs(x) < 0.16))
+  }
+})
+test('all procedural equipment, studio themes and guide meshes are valid at build time', () => {
+  const probe = {
+    controls: new Float32Array(64),
+    mesh(slot, model) {
+      validate(this.asset + ' slot ' + slot, model)
+    },
+  }
+  for (const tool of tools) {
+    probe.asset = tool.name
+    equip(probe, toolDefault(tool.id))
+  }
+  for (const [id, label] of accessories.entries()) {
+    probe.asset = label
+    decorate(probe, id, true)
+  }
+  probe.asset = 'Equipment'
+  stationKit(probe)
+  for (const [id, [label]] of studios.entries()) {
+    probe.asset = label
+    installStudio(probe, { theme: id, floor: id, light: id, chair: id, stations: 4 })
+  }
+  validate('Cape', cape())
+  for (const quality of [0, 1, 2]) validate('Guides ' + quality, fiberMesh(quality))
+})

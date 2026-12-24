@@ -1,0 +1,48 @@
+{
+  "name": "velour-hair-studio",
+  "description": "A Blood XR hair salon for hands, controllers, mouse and touch.",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:blood": "node scripts/blood.mjs build",
+    "check": "node scripts/blood.mjs check",
+    "dev": "node scripts/build.mjs --watch",
+    "test": "node scripts/blood.mjs test && node --test tests/*.test.mjs",
+    "test:ui": "node tests/play.mjs",
+    "test:xr": "node tests/headset.mjs",
+    "check:binary": "node scripts/release.mjs",
+    "test:core": "node --test tests/*.test.mjs",
+    "test:native": "node native/check.mjs",
+    "test:android": "node native/check.mjs --android",
+    "test:site": "node tests/site.mjs",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:browser": "npm run test:ui && npm run test:site && npm run test:xr",
+    "test:profile": "node tests/profile.mjs",
+    "verify": "npm run check:binary && npm run check && npm run build:blood && npm test && npm run build && npm run test:smoke",
+    "format": "prettier --write \"src/**/*.{js,css}\" \"scripts/*.{js,mjs,html}\" \"tests/*.mjs\" \"content/*.js\" \"public/*.html\" native/check.mjs",
+    "gallery": "node scripts/capture.mjs gallery",
+    "films": "node scripts/record.mjs velour && node scripts/record.mjs ritual",
+    "test:engine": "node scripts/blood.mjs engine && node --test vendor/blood-xr/host/xr/*.test.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/cormorant-garamond": "5.3.1",
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/newsreader": "5.3.1",
+    "esbuild": "0.28.2",
+    "iwer": "2.10.0",
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0",
+    "prettier": "3.10.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nearbycoder/stylist-vr.git"
+  },
+  "homepage": "https://nearbycoder.github.io/stylist-vr/"
+}

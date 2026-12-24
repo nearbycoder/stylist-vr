@@ -1,0 +1,174 @@
+/// Scene placement, chair movement, seated interaction and the optical mirror.
+/// The host supplies art into numbered meshes. Blood owns every entity.
+namespace velour
+
+pub const ROOM: u64 = 0
+pub const CHAIR: u64 = 1
+pub const CAPE: u64 = 2
+pub const FACE: u64 = 3
+pub const EYES: u64 = 4
+pub const HAIR: u64 = 5
+pub const REFLECT: u64 = 5
+pub const COVER: u64 = 11
+pub const TOOL: u64 = 12
+pub const JOINT: u64 = 13
+pub const CURSOR: u64 = 14
+pub const PANEL: u64 = 15
+pub const FRAME: u64 = 16
+pub const TRAY: u64 = 17
+pub const WALL: u64 = 18
+pub const BACKDROP: u64 = 19
+pub const CLIPS: u64 = 20
+pub const FASTENER: u64 = 21
+pub const FX: u64 = 22
+pub const BASE: u64 = 23
+pub const BEAM: u64 = 24
+pub const LEFT: u64 = 25
+pub const EXTRA: u64 = 26
+pub const EXTRA_REFLECT: u64 = 27
+pub const BASIN: u64 = 28
+pub const SLOTS: u64 = 29
+const MIRROR_Z: f32 = -1.57
+
+pub struct Game {
+    hair: Hair
+    book: Ledger = Ledger {}
+    visit: Visit
+    tracker: bxr.input.Tracker
+    loco: bxr.interact.Locomotion
+    items: Vec<bxr.Entity> = []
+    config: [f32; 64] = [0.0f32; 64]
+    feedback: [f32; 64] = [0.0f32; 64]
+    yaw: f32 = 0.0
+    height: f32 = 1.34
+    pitch: f32 = 0.0
+    distance: f32 = 0.65
+    xr: bool = false
+    hand: u64 = 1
+    input: bool = false
+    tool_at: math.Vec3 = math.Vec3.ZERO
+    finger: math.Vec3 = math.Vec3.ZERO
+    last: math.Vec3 = math.Vec3.ZERO
+    active: bool = false
+    aim: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    desk: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    grab_pos: math.Vec3 = math.Vec3.ZERO
+    gripping: bool = false
+    pointing_panel: bool = false
+    buttons: u32 = 0
+    wrist: f32 = 0.0
+    action: f32 = 0.0
+}
+
+fn setup(mut w: bxr.World) -> Game {
+    let look = bxr.interact.Look.new(mut w)
+    let loco = bxr.interact.Locomotion.new(mut w, look)
+    loco.teleport.ground.push(bxr.interact.Ground { center: v(0.0,0.0,0.18), half: math.Vec2.new(3.2,1.52) })
+    loco.hint.on = false
+    loco.run.on = false
+    loco.on_page = false
+    let hair = Hair.new()
+    hair.reset(17,0.38,0.38,rgb(0x853821),0.0,0.0)
+    let g = Game { hair,visit: offer(1,17,2,0,6,0), tracker: bxr.input.Tracker.new(), loco }
+    let surfaces = w.material(bxr.Material { shade: 81, flags: bxr.abi.MATF_TWO_SIDED })
+    let skin = w.material(bxr.Material { shade: 82, flags: bxr.abi.MATF_TWO_SIDED, texture: 4 })
+    let strands = w.material(bxr.Material { shade: 83, flags: bxr.abi.MATF_TWO_SIDED, texture: 4 })
+    let tablet = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, texture: 5,
+        flags: bxr.abi.MATF_TWO_SIDED, params: math.Vec4.new(1.0,0.0,0.0,0.0) })
+    let glow = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT,
+        color: v(4.5,2.45,1.14), flags: bxr.abi.MATF_TWO_SIDED })
+    for i in 0..SLOTS {
+        let k = if i > HAIR && i <= HAIR + REFLECT { i - REFLECT } else if i == EXTRA_REFLECT { EXTRA } else { i }
+        let mat = if k == HAIR { strands } else if k == FACE { skin }
+            else if k == PANEL { tablet } else if k == CURSOR { glow } else { surfaces }
+        let mesh = if i == k { w.mesh(bxr.geo.Mesh.new()) } else { w.mesh_of(g.items[k]) }
+        let e = w.spawn(mesh, mat, math.Vec3.ZERO)
+        w.set_shown(e, false)
+        g.items.push(e)
+    }
+    w.env.sky_top = v(0.14,0.045,0.06)
+    w.env.sky_horizon = v(0.12,0.035,0.038)
+    w.env.sky_ground = v(0.052,0.028,0.021)
+    w.env.sun_dir = v(-0.5,-0.84,-0.6)
+    w.env.sun_color = v(1.0,0.9,0.76)
+    g
+}
+
+fn place(mut w: bxr.World, e: bxr.Entity, p: bxr.input.Pose, scale: math.Vec3, param: f32, visible: bool) {
+    w.set_shown(e,visible)
+    if !visible { return }
+    w.set_pos(e,p.pos)
+    w.set_rot(e,p.rot)
+    w.set_scale(e,scale)
+    w.set_param(e,param)
+}
+
+fn reflect(p: bxr.input.Pose) -> bxr.input.Pose {
+    bxr.input.Pose {
+        pos: v(p.pos.x,p.pos.y,2.0 * MIRROR_Z - p.pos.z)
+        rot: math.Quat { x: -p.rot.x,y: -p.rot.y,z: p.rot.z,w: p.rot.w }
+    }
+}
+
+fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    let c = g.config
+    let xr = f.mode == bxr.abi.MODE_VR
+    let fresh = xr != g.xr || c[6] > 0.5
+    g.tracker.update(f)
+    if fresh {
+        w.rig = bxr.input.Rig {}
+        if xr {
+            let room = f.rig.to_room(f.head)
+            w.rig.stand(room,v(0.0,0.0,0.0),0.0)
+        }
+        g.xr = xr
+        g.input = false
+    }
+    if xr {
+        g.loco.settings = bxr.interact.Settings.from_numbers(c[7],c[8],1.12,1.0,0.0)
+        let _ = g.loco.step(mut w,g.tracker,f)
+        let eye = w.rig.to_world(f.rig.to_room(f.head)).pos
+        let stop = v(std.f32.clamp(eye.x,-3.23,3.23),eye.y,std.f32.clamp(eye.z,-1.06,1.72))
+        w.rig.pos = w.rig.pos.add(stop.sub(eye))
+    }
+    let factor = if fresh || c[9] > 0.5 { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 13.0) }
+    let turn = bxr.input.wrap_angle(c[0] - g.yaw) * factor
+    let tilt = (c[2] - g.pitch) * factor
+    g.yaw += turn
+    g.pitch += tilt
+    g.height += (c[1] - g.height) * factor
+    g.distance += (c[3] - g.distance) * factor
+    if c[36] > 0.5 {
+        g.hair.settle(f.dt)
+    } else if !fresh && c[9] < 0.5 {
+        g.hair.advance(f.dt,std.f32.clamp(turn,-0.04,0.04),std.f32.clamp(tilt,-0.025,0.025),c[4].to_u32())
+    }
+    let head = bxr.input.Pose {
+        pos: v(0.0,g.height,-g.distance)
+        rot: math.Quat.from_euler(.Yxz,g.yaw,g.pitch,0.0)
+    }
+    let chair = bxr.input.Pose { pos: head.pos,rot: math.Quat.from_rotation_y(g.yaw) }
+    let scene = c[5].to_u32()
+    let mirror = c[10] > 0.5 && scene == 0
+    let face = scene != 2
+    let blink = sat(1.0 - std.f32.abs(std.f32.rem_euclid(f.time + 1.1,4.27) - 2.9) * 8.0)
+    let expression = std.f32.floor(sat(c[11]) * 100.0) * 2.0 + blink
+    for i in CHAIR..=HAIR {
+        let pose = if i <= CAPE { chair } else { head }
+        let param = if i == FACE { expression } else if i == HAIR { c[12] } else { c[13] }
+        place(mut w,g.items[i],pose,math.Vec3.ONE,param,face)
+        place(mut w,g.items[i + REFLECT],reflect(pose),v(1.0,1.0,-1.0),param,face && mirror)
+    }
+    let decor = bxr.input.Pose.IDENTITY
+    for i in [ROOM,WALL,BACKDROP,TRAY,COVER] {
+        let show = if i == COVER { !mirror } else if i == BACKDROP { mirror } else { true }
+        place(mut w,g.items[i],decor,math.Vec3.ONE,c[13],show && scene != 1)
+    }
+    let decorated = c[37] > 0.5 && face
+    place(mut w,g.items[EXTRA],head,math.Vec3.ONE,c[13],decorated)
+    place(mut w,g.items[EXTRA_REFLECT],reflect(head),v(1.0,1.0,-1.0),c[13],mirror && decorated)
+    let stand = bxr.input.Pose { pos: v(0.0,0.0,-g.distance),rot: math.Quat.IDENTITY }
+    place(mut w,g.items[BASE],stand,v(1.0,std.f32.max(0.18,g.height-0.79),1.0),c[13],scene == 0)
+    place(mut w,g.items[BASIN],chair,math.Vec3.ONE,c[13],scene == 0 && c[38] > 0.5)
+    g.interact(mut w,f,head,fresh)
+}

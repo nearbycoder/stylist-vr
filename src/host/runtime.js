@@ -1,0 +1,554 @@
+import { openSession, supportedModes } from '../../vendor/blood-xr/host/xr/session.js'
+import { createXRInput } from '../../vendor/blood-xr/host/xr/input.js'
+import { createQuality } from '../../vendor/blood-xr/host/xr/adapt.js'
+import { clients, tools, groups, zoneName, recipes } from '../../content/catalog.js'
+import { toolDefault, toolSummary, instructions, nextStep } from '../../content/techniques.js'
+import { installStudio } from '../art/studio.js'
+import { stationKit, equip, decorate, accessories } from '../art/tools.js'
+import { clamp, lerp } from '../art/mesh.js'
+import { loadEngine } from './engine.js'
+import { Studio, SAVE_KEY } from './studio.js'
+import { Photographer, portfolio } from './portfolio.js'
+import { StylistInput, feedbackMessages } from './input.js'
+import { Soundstage } from './sound.js'
+
+const moneyErrors = {
+  '-1': 'This upgrade is complete.',
+  '-2': 'Meet the next training or reputation milestone first.',
+  '-3': 'Add a workstation for the new stylist first.',
+  '-4': 'You need a little more in the salon account.',
+}
+const scalar = (x, min, max, step = 1) => clamp(Math.round(x / step) * step, min, max)
+const TAU = 2 * Math.PI
+export class Runtime {
+  constructor(engine) {
+    this.e = engine
+    this.studio = new Studio(this.e)
+    this.listeners = new Set()
+    this.magnify = 1
+    this.lastFrame = 0
+    this.lastTick = 0
+    this.xr = null
+    this.blocked = false
+    this.panelOpen = true
+    this.immersive = false
+    this.frame = this.frame.bind(this)
+    this.ready = false
+    this.vrAvailable = false
+    this.guard = 0
+    this.mirrorView = false
+    this.working = false
+    this.portrait = null
+    this.saved = true
+    this.stash = {}
+  }
+  on(fn) {
+    this.listeners.add(fn)
+    return () => this.listeners.delete(fn)
+  }
+  emit(type, value) {
+    for (const fn of this.listeners) fn(type, value)
+  }
+  get visit() {
+    return this.studio.visit
+  }
+  get prefs() {
+    return this.studio.prefs
+  }
+  get tool() {
+    return tools[this.settings.tool]
+  }
+  get suggestion() {
+    return nextStep(this.visit, this.studio.grade, this.studio.stats[0])
+  }
+  get relaxed() {
+    return this.visit.mode === 8
+  }
+  get career() {
+    return this.visit.mode === 0
+  }
+  get freedom() {
+    return this.visit.tasks[0].kind === 11
+  }
+  get timed() {
+    return this.visit.limit > 0
+  }
+  get booked() {
+    return !!this.studio.receipt
+  }
+  static async start(canvas, mode = null) {
+    const engine = await loadEngine(fetch('velour.wasm'))
+    const game = new Runtime(engine)
+    let record
+    try {
+      record = JSON.parse(localStorage.getItem(SAVE_KEY))
+    } catch {
+      game.saved = false
+    }
+    game.studio.open(record, mode)
+    await engine.mount(canvas)
+    game.sound = new Soundstage(game.prefs)
+    game.input = new StylistInput(game)
+    game.photographer = new Photographer(game.studio)
+    stationKit(engine)
+    game.applyPreferences()
+    game.resize()
+    game.seat(false)
+    await engine.warm()
+    game.ready = true
+    game.portrait = game.photographer.reference()
+    game.persist()
+    game.connect()
+    game.loop = window.requestAnimationFrame(game.frame)
+    supportedModes()
+      .then(({ vr }) => {
+        game.vrAvailable = vr
+        game.emit('capabilities')
+      })
+      .catch(() => {})
+    return game
+  }
+  connect() {
+    const resize = () => this.resize()
+    window.addEventListener('resize', resize)
+    this.resizeObserver = new ResizeObserver(resize)
+    this.resizeObserver.observe(this.e.canvas)
+    document.addEventListener('visibilitychange', () => {
+      this.sound.mute(document.hidden)
+      if (document.hidden) {
+        this.input.cancel()
+        this.persist()
+      }
+      this.lastFrame = 0
+    })
+    window.addEventListener('pagehide', () => {
+      this.input.cancel()
+      this.persist()
+    })
+    window.addEventListener('pointerdown', () => this.sound.arm(), { passive: true })
+    window.addEventListener('keydown', () => this.sound.arm())
+    this.e.canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault()
+      this.input.cancel()
+      this.persist()
+      this.notice('Graphics paused. Restoring your station…')
+    })
+    this.e.canvas.addEventListener('webglcontextrestored', () => {
+      this.notice('Station restored')
+      this.emit('redraw')
+    })
+  }
+  persist() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(this.studio.record()))
+      this.studio.dirty = false
+      this.saved = true
+    } catch {
+      this.studio.dirty = false
+      this.saved = false
+      this.notice('Storage unavailable. This session is in memory only.')
+    }
+    this.emit('save')
+  }
+  notice(text) {
+    this.emit('notice', text)
+  }
+  warn(n) {
+    if (n === -3) this.emit('restock', this.tool.product)
+    this.notice(feedbackMessages[n] || 'That action is unavailable.')
+  }
+  applyPreferences() {
+    const { e, prefs: p } = this
+    const c = e.controls
+    c[7] = p.movement
+    c[8] = p.turn
+    c[10] = +p.mirror
+    c[26] = +p.precision
+    c[27] = p.hand
+    c[28] = +this.panelOpen
+    c[31] = p.reach
+    c[32] = p.panelSize
+    c[36] = +p.lowMotion
+    if (e.quality !== p.quality) e.setQuality(p.quality)
+    this.sound.mix()
+  }
+  preference(key, value) {
+    const p = this.prefs
+    if (!(key in p)) return
+    p[key] = value
+    if (key === 'seated' || key === 'eyeHeight') this.recenter()
+    if (key === 'mirror' && !value) this.mirrorView = false
+    this.applyPreferences()
+    this.resize()
+    this.studio.dirty = true
+    this.emit('preferences')
+  }
+  seat(picture = true) {
+    const { e, studio } = this
+    this.input.cancel()
+    this.sound.relax = this.relaxed
+    this.sound.mix()
+    this.stash = {}
+    this.settings = null
+    this.resetChair()
+    this.refreshDesign()
+    e.setHead({ ...clients[this.visit.client], seed: this.visit.seed })
+    this.paintFurther()
+    const guide = studio.prefs.guide && this.suggestion
+    this.choose(guide || toolDefault(this.visit.mode === 2 ? 2 : 5), false)
+    if (picture && this.ready) this.portrait = this.photographer.reference()
+    this.emit('booking')
+    this.persist()
+  }
+  paintFurther() {
+    const { e, studio } = this
+    const score = studio.grade.score
+    e.controls[11] = this.booked ? clamp((score - 30) / 61) : 0.13 + score * 0.0032
+    const clip = studio.stats[0].clips > 0.01
+    const look = studio.accessory + ':' + clip
+    if (look !== this.adorned) {
+      decorate(e, studio.accessory, clip)
+      this.adorned = look
+    }
+  }
+  refreshDesign() {
+    const d = this.studio.design
+    const key = [d.theme, d.chair, d.floor, d.light, d.stations, d.products, d.active].join('.')
+    if (this.roomKey === key) return
+    installStudio(this.e, d)
+    this.roomKey = key
+  }
+  switchMode(id) {
+    if (id === this.visit.mode) return
+    this.input.cancel()
+    this.studio.change(id)
+    this.seat()
+  }
+  next(booking = null) {
+    this.input.cancel()
+    this.studio.next(booking)
+    this.seat()
+  }
+  reset() {
+    if (this.timed || this.booked) return
+    this.input.cancel()
+    this.studio.restart()
+    this.seat()
+    this.notice('Restored the client’s original look.')
+  }
+  purchase(kind, id = 0) {
+    if (!this.career) {
+      if (kind >= 7 && kind <= 10) {
+        this.studio.data.practice[['theme', 'chair', 'floor', 'light'][kind - 7]] = id
+        this.studio.dirty = true
+        this.refreshDesign()
+        this.emit('purchase')
+        return true
+      }
+      return false
+    }
+    const cost = this.studio.purchase(kind, id)
+    if (cost < 0) {
+      this.notice(moneyErrors[cost])
+      return false
+    }
+    this.refreshDesign()
+    this.persist()
+    this.emit('purchase')
+    this.sound.play('clip', null, 0.35)
+    return true
+  }
+  choose(next, redraw = true) {
+    this.input.end()
+    if (typeof next === 'number') next = this.stash[next] || toolDefault(next)
+    if (!tools[next.tool]) return
+    if (this.career && tools[next.tool].tier > this.studio.account.tier) {
+      this.emit('training', next.tool)
+      return
+    }
+    const last = this.settings
+    const s = (this.settings = { ...toolDefault(next.tool), ...next })
+    this.stash[s.tool] = s
+    this.e.controls.set([s.tool, s.zone, s.radius], 14)
+    this.e.controls[19] = 1
+    this.e.controls[33] = s.length
+    this.e.controls[34] = s.variant
+    const rinse = [13, 14, 15, 16].includes(s.tool)
+    const atBasin = this.e.controls[38] === 1
+    this.e.controls[38] = +rinse
+    if (rinse && !atBasin) {
+      this.oldPitch = this.e.controls[2]
+      this.e.controls[2] = -0.32
+    }
+    if (!rinse && atBasin) this.e.controls[2] = this.oldPitch || 0
+    if (!last || last.tool !== s.tool || last.color !== s.color || last.length !== s.length)
+      equip(this.e, s, this.studio.stats[0].color)
+    if (redraw) this.emit('tool')
+  }
+  changeTool(patch) {
+    this.choose({ ...this.settings, ...patch })
+  }
+  cycle(dir) {
+    let tool = this.settings.tool
+    for (let i = 0; i < tools.length; i++) {
+      tool = (tool + dir + tools.length) % tools.length
+      if (!this.career || tools[tool].tier <= this.studio.account.tier) break
+    }
+    this.choose(tool)
+  }
+  prepare(index) {
+    const steps = instructions(this.visit)
+    const current = this.suggestion
+    const step =
+      index === undefined ? current : current?.task === index ? current : steps.find((x) => x.task === index)
+    if (!step) return
+    this.choose(step)
+    const angle = [0, -0.25, 1.31, -1.31, Math.PI, Math.PI, 0][step.zone]
+    if (angle !== undefined) this.e.controls[0] = angle
+    if (step.zone === 1 || step.zone === 5) this.e.controls[2] = step.zone === 1 ? 0.51 : 0.3
+    this.notice(toolSummary(step))
+  }
+  section() {
+    if (this.timed || this.booked) return
+    this.input.end()
+    const s = this.settings
+    const stroke = { ...s, point: [0, 0.084, 0.06] }
+    if (s.tool === 20) stroke.drag = [0, 0.15, 0]
+    if (s.tool === 0 && s.length === 0) {
+      this.notice('Freehand scissors cut at the point you touch.')
+      return
+    }
+    const n = this.studio.whole(stroke)
+    if (n <= 0) {
+      this.warn(n)
+      return
+    }
+    this.input.effect([0, this.e.controls[1], -this.e.controls[3]], this.prefs.hand ? 0 : 1, n)
+    this.edited()
+    this.notice(zoneName(s.zone) + ' · ' + n + ' locks styled')
+  }
+  travel(dir) {
+    this.input.end()
+    if (this.studio.travel(dir)) {
+      this.edited()
+      this.notice(dir < 0 ? 'Stroke undone' : 'Stroke restored')
+    }
+  }
+  wear(id) {
+    if (this.studio.wear(id)) {
+      this.edited()
+      this.sound.play('clip', null, 0.49)
+      this.notice(accessories[id])
+    }
+  }
+  edited() {
+    this.paintFurther()
+    this.emit('progress')
+    this.emit('edit')
+    this.studio.dirty = true
+  }
+  finish() {
+    this.input.cancel()
+    const receipt = this.studio.finish()
+    if (!receipt) {
+      this.notice('Style the hair first, then finish the visit.')
+      return
+    }
+    if (this.xr && !this.panelOpen) this.togglePanel()
+    this.paintFurther()
+    this.persist()
+    this.emit('finish', receipt)
+    return receipt
+  }
+  async photograph(label = '') {
+    this.input.cancel()
+    this.sound.play('shutter')
+    this.emit('flash')
+    const photo = this.photographer.session(label)
+    try {
+      await portfolio.save(photo)
+      this.studio.data.signatures++
+      this.persist()
+      this.notice('Saved to your portfolio')
+      this.emit('photo', photo)
+    } catch {
+      this.notice('Couldn’t save locally. Download the photo to keep it.')
+      this.emit('download', photo)
+    }
+    return photo
+  }
+  loadSignature(photo) {
+    this.input.cancel()
+    if (this.studio.loadSignature(photo)) this.seat()
+  }
+  resize() {
+    if (this.xr) return
+    const { canvas } = this.e
+    const ratio = Math.min(
+      [1, 1.65, 2][this.prefs.quality],
+      window.devicePixelRatio || 1,
+      Math.sqrt(
+        [1200000, 2400000, 3840000][this.prefs.quality] /
+          Math.max(1, canvas.clientWidth * canvas.clientHeight),
+      ),
+    )
+    const width = Math.max(2, Math.round(canvas.clientWidth * ratio))
+    const height = Math.max(2, Math.round(canvas.clientHeight * ratio))
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+    this.layout()
+  }
+  layout() {
+    const e = this.e,
+      b = e.canvas.getBoundingClientRect()
+    const narrow = b.width < 760
+    const short = b.height < 580
+    const aspect = b.width / Math.max(1, b.height)
+    const mirror = this.mirrorView && this.prefs.mirror
+    const space = this.immersive ? 1 : narrow && !short ? 0.76 : short ? 0.86 : 0.93
+    const framing = clamp(0.474 / (this.visit.length + 0.091), 0.78, 1.12)
+    e.zoom = this.magnify * space * framing * clamp(aspect * (mirror ? 1.14 : 1.53), 0.62, 1.04)
+    const target = (narrow || this.immersive ? 0 : Math.min(0.157, 196 / b.width)) - (mirror ? 0.19 : 0)
+    e.eyeX = mirror ? 0.49 : 0.095
+    e.centerX = target + (e.eyeX * e.zoom) / Math.tan(e.fov * 0.5) / (0.52 + e.controls[3]) / aspect
+    e.centerY = this.immersive ? 0 : short ? 0.096 : narrow ? 0.061 : 0.062
+    e.focusY = 1.254 + clamp((0.39 - this.visit.length) * 0.29, -0.048, 0.055)
+  }
+  zoom(value) {
+    this.magnify = clamp(value, 0.57, 1.84)
+    this.layout()
+    this.emit('chair')
+  }
+  chair(turn = 0, rise = 0, pitch = 0, depth = 0) {
+    const c = this.e.controls
+    c[0] = (c[0] + turn) % TAU
+    c[1] = clamp(c[1] + rise, 1.09, this.xr ? 1.91 : 1.58)
+    c[2] = clamp(c[2] + pitch, -0.71, 0.78)
+    c[3] = clamp(c[3] + depth, 0.362, 0.91)
+    if (depth && !this.xr) this.layout()
+    this.emit('chair')
+  }
+  resetChair() {
+    this.e.controls.set([-0.263, 1.34, 0, 0.65])
+    this.magnify = 1
+    if (this.xr) this.calibrate()
+    else this.layout()
+    this.e.controls[9] = 1
+  }
+  calibrate() {
+    const height = this.prefs.eyeHeight || this.e.feedback[27] || (this.prefs.seated ? 1.29 : 1.65)
+    this.e.controls[1] = clamp(height - 0.061, 1.09, 1.86)
+    this.e.controls[3] = this.prefs.seated ? 0.48 : 0.58
+  }
+  recenter() {
+    if (this.xr) {
+      this.e.controls[6] = 1
+      this.e.controls[39] = 1
+      this.calibrate()
+      this.emit('chair')
+    } else this.resetChair()
+  }
+  togglePanel() {
+    this.panelOpen = !this.panelOpen
+    this.e.controls[28] = +this.panelOpen
+    if (this.panelOpen) this.e.controls[39] = 1
+  }
+  async enterXR() {
+    if (this.xr || this.connecting) return
+    this.input.cancel()
+    this.sound.arm()
+    this.connecting = true
+    this.emit('connecting')
+    try {
+      const e = this.e
+      const xr = await openSession({
+        wants: e.x.wants,
+        renderer: e.renderer,
+        targetHz: 90,
+        onVisibility: (visible) => {
+          this.sound.mute(!visible)
+          this.lastFrame = 0
+        },
+        onEnd: () => this.leaveXR(),
+      })
+      this.xr = xr
+      this.quality = createQuality(xr, e.renderer)
+      e.xrInput = createXRInput(xr.session, xr.space, xr)
+      this.flatPose = e.controls.slice(0, 4)
+      this.panelOpen = true
+      this.e.controls[28] = 1
+      this.e.controls[6] = 1
+      this.waitingForHeight = true
+      this.lastFrame = 0
+      window.cancelAnimationFrame(this.loop)
+      this.emit('xr', true)
+      this.tablet?.refresh()
+      this.loop = xr.session.requestAnimationFrame(this.frame)
+    } catch (error) {
+      this.emit('xrError', error)
+    } finally {
+      this.connecting = false
+      this.emit('connecting')
+    }
+  }
+  leaveXR() {
+    if (!this.xr) return
+    this.input.cancel()
+    this.e.xrInput.clear(this.e.x.input)
+    this.e.xrInput = null
+    const holder = document.getElementById('studio')
+    if (holder && holder.firstElementChild !== this.e.canvas) holder.prepend(this.e.canvas)
+    this.xr = null
+    this.quality = null
+    this.lastFrame = 0
+    this.e.controls.set(this.flatPose, 0)
+    this.e.controls[6] = 1
+    this.sound.mute(false)
+    this.resize()
+    this.emit('xr', false)
+    this.loop = window.requestAnimationFrame(this.frame)
+  }
+  frame(now, frame) {
+    const { e, xr, studio } = this
+    if (!this.ready || Boolean(xr) !== Boolean(frame)) return
+    this.loop = (xr?.session ?? window).requestAnimationFrame(this.frame)
+    if (e.renderer.lost || (!xr && document.hidden)) return
+    const pose = xr ? frame.getViewerPose(xr.space) : null
+    if (xr && !pose) return
+    if (xr) this.quality.update(now, pose)
+    const seconds = this.lastFrame ? Math.max(0, (now - this.lastFrame) * 0.001) : 0
+    this.lastFrame = now
+    const dt = clamp(seconds, 0, 0.052)
+    if (this.timed && !this.booked && e.tick(seconds) >= this.visit.limit) this.finish()
+    if (this.prefs.lowMotion) e.controls[9] = 1
+    e.controls[19] = Number(!this.blocked || !!xr)
+    e.controls[40] = Number(this.booked || (!xr && this.blocked))
+    e.step(dt, pose, frame)
+    if (xr && this.waitingForHeight) {
+      this.waitingForHeight = false
+      this.calibrate()
+    }
+    if (!this.booked) this.input.update(dt)
+    else if (xr) {
+      if (e.feedback[17] === 2) this.togglePanel()
+      this.tablet?.point(e.feedback[14], e.feedback[15], !!e.feedback[16])
+    }
+    if (xr) this.tablet?.paint(now)
+    this.sound.follow(e.feedback)
+    e.render(pose, frame)
+    if (now - this.lastTick >= 600) {
+      this.lastTick = now
+      if (this.timed || studio.stats[0].heat > 0) {
+        studio.sync()
+        this.emit('tick')
+      }
+      if (
+        (studio.dirty && !studio.pending) ||
+        (this.timed && !this.booked && studio.grade.work && now - this.guard > 3000)
+      ) {
+        this.guard = now
+        this.persist()
+      }
+    }
+  }
+}

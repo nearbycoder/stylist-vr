@@ -1,0 +1,496 @@
+import './base.css'
+import './play.css'
+import { Runtime } from './host/runtime.js'
+import { portfolio } from './host/portfolio.js'
+import { exportSave, importSave } from './host/backup.js'
+import { kitBar, applyMix, setToolAttribute } from './ui/workbench.js'
+import { header, brief, mini, actions, hint, tasks, rating } from './ui/appointment.js'
+import { show, hide } from './ui/sheets.js'
+import { Tablet } from './ui/tablet.js'
+import { fillIcons, esc, icon } from './ui/icons.js'
+import { $, btn, clock, text } from './ui/dom.js'
+import { clients, groups, modes, tools, zoneName } from '../content/catalog.js'
+import { toolDefault, instructions } from '../content/techniques.js'
+
+const dialogs = [
+  'modes',
+  'appointments',
+  'reference',
+  'guide',
+  'options',
+  'brief',
+  'chair',
+  'portfolio',
+  'accessories',
+  'receipt',
+  'preferences',
+  'rename',
+  'line',
+  'renameLook',
+  'deleteLook',
+]
+const activeEl = (e) => e.target.closest('button[data-action]')
+class StudioUI {
+  constructor(game) {
+    this.game = game
+    this.category = game.tool.category
+    this.shopTab = 0
+    this.sheet = null
+    this.connect()
+    this.refresh()
+    game.on((key, value) => this.event(key, value))
+    game.tablet = new Tablet(game)
+    if (game.booked) this.show('receipt')
+  }
+  paintPrefs() {
+    const { prefs: p } = this.game
+    document.body.classList.toggle('large', p.largeText)
+    document.body.classList.toggle('contrast', p.contrast)
+    document.body.classList.toggle('calm', p.lowMotion)
+  }
+  refresh() {
+    const g = this.game
+    this.paintPrefs()
+    this.category = g.tool.category
+    $('top').innerHTML = header(g)
+    $('booking').innerHTML = brief(g)
+    $('booking').className = 'glass'
+    this.timer()
+    this.controls()
+    this.workbench()
+    $('mini').innerHTML = mini(g)
+    this.tip()
+    $('view').classList.toggle('done', g.booked)
+  }
+  controls() {
+    $('actions').innerHTML = actions(this.game)
+  }
+  tip() {
+    $('tip').innerHTML = hint(this.game)
+  }
+  timer() {
+    const g = this.game,
+      time = $('timer')
+    time.hidden = !g.timed || g.booked
+    if (!time.hidden) {
+      const left = g.visit.limit - g.studio.grade.seconds
+      time.classList.toggle('hurry', left < 15)
+      time.innerHTML =
+        icon('clock', 17) + clock(Math.ceil(left)) + ' <span>Target ' + g.visit.target + '</span>'
+    }
+  }
+  workbench() {
+    const g = this.game
+    $('bench').innerHTML = g.booked
+      ? '<div class="glass final-buttons">' +
+        btn('photo', 'Save look', 'camera') +
+        btn('next', g.visit.mode === 7 ? 'Retry' : 'Next client', 'next', 'btn gold') +
+        '</div>'
+      : kitBar(g, this.category)
+    const selected = $('bench').querySelector('.implement.selected')
+    if (selected?.parentNode.scrollWidth > selected?.parentNode.clientWidth)
+      selected.parentNode.scrollLeft = selected.offsetLeft - 80
+  }
+  show(key, refresh = false) {
+    show(this, key, refresh)
+  }
+  close() {
+    hide(this)
+  }
+  redraw() {
+    if (this.sheet) this.show(this.sheet, true)
+  }
+  event(key, value) {
+    const g = this.game
+    if (
+      g.xr &&
+      ['booking', 'edit', 'finish', 'purchase', 'tool', 'preferences', 'photo', 'redraw'].includes(key)
+    )
+      g.tablet?.refresh(key)
+    if (key === 'booking' || key === 'purchase' || key === 'preferences') {
+      this.refresh()
+    } else if (key === 'xr') {
+      this.close()
+      if (!value) this.refresh()
+    } else if (key === 'notice') {
+      if (g.xr) g.tablet?.notice(value)
+      const t = $('toast')
+      t.textContent = value
+      t.classList.add('visible')
+      clearTimeout(this.toastTimer)
+      this.toastTimer = setTimeout(() => t.classList.remove('visible'), 2650)
+    } else if (key === 'tool') {
+      this.category = g.tool.category
+      this.workbench()
+    } else if (key === 'capabilities' || key === 'connecting') {
+      $('top').innerHTML = header(g)
+    } else if (key === 'tick') {
+      this.timer()
+      this.tip()
+    } else if (key === 'progress') {
+      this.timer()
+      if ($('tasks')) $('tasks').innerHTML = tasks(g)
+      $('booking').querySelector('.grade').innerHTML = rating(g)
+      $('booking').querySelector('.finish').disabled = !g.studio.grade.work
+      $('mini').innerHTML = mini(g)
+      this.tip()
+    } else if (key === 'edit') {
+      this.controls()
+    } else if (key === 'finish') {
+      this.refresh()
+      if (!g.xr) this.show('receipt')
+    } else if (key === 'flash') {
+      $('flash').animate?.([{ opacity: 0.46 }, { opacity: 0 }], { duration: g.prefs.lowMotion ? 1 : 310 })
+    } else if (key === 'photo' && this.sheet === 'portfolio') this.show('portfolio')
+    else if (key === 'download' && !g.xr) {
+      this.photo = value
+      this.show('look')
+    } else if (key === 'xrError') {
+      this.show('noXR')
+    } else if (key === 'training' || key === 'restock') {
+      if (!g.xr) this.show(key)
+    }
+  }
+  book(job) {
+    const g = this.game
+    this.nextJob = job
+    if (g.studio.grade.work && !g.booked) this.show('confirm')
+    else this.dispatch('go')
+  }
+  connect() {
+    document.addEventListener('click', (e) => {
+      const key = activeEl(e)?.dataset.action
+      if (key) this.dispatch(key)
+      else if (e.target === $('sheet')) {
+        const d = e.target.getBoundingClientRect()
+        if (e.clientX < d.left || e.clientX > d.right || e.clientY < d.top || e.clientY > d.bottom)
+          this.close()
+      }
+    })
+    document.addEventListener('keydown', (e) => this.keys(e))
+    document.addEventListener('change', (event) => {
+      const el = event.target
+      if (el.dataset.select) this.dispatch(el.dataset.select + ' ' + el.value)
+      if (el.hasAttribute('data-color')) {
+        this.dispatch('pigment ' + parseInt(el.value.slice(1), 16))
+      }
+      if (el.dataset.range && this.sheet === 'options') this.redraw()
+    })
+    document.addEventListener('input', (event) => this.range(event.target))
+    $('sheet').addEventListener('cancel', (e) => {
+      e.preventDefault()
+      this.close()
+    })
+    $('sheet').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      const field = e.target.dataset.field
+      const name = new FormData(e.target)
+        .get('name')
+        ?.trim()
+        .slice(0, field === 'photo' ? 50 : 28)
+      if (!name) return
+      if (field === 'photo') {
+        this.photo.name = name
+        await portfolio.save(this.photo)
+        this.show('look')
+      } else {
+        this.game.studio.data[field] = name
+        this.game.persist()
+        this.show('salon')
+      }
+    })
+    document.querySelector('.restore-ui').innerHTML = icon('close')
+  }
+  range(el) {
+    const key = el.dataset.range
+    if (!key) return
+    const value = Number(el.value),
+      g = this.game,
+      c = g.e.controls
+    if (key === 'compare') {
+      el.parentNode.style.setProperty('--split', value + '%')
+      return
+    }
+    const output = el.parentNode.querySelector('output')
+    if (output) output.textContent = value + (el.dataset.unit || '')
+    if (key === 'yaw') c[0] = (value * Math.PI) / 180
+    else if (key === 'height') c[1] = value / 100
+    else if (key === 'tilt') c[2] = (-value * Math.PI) / 180
+    else if (key === 'zoom') g.zoom(value / 100)
+    else if (key === 'ratio') {
+      this.mix.ratio = value
+      applyMix(this)
+      this.mix.color = g.settings.color
+      $('mixture').previousElementSibling.style.setProperty(
+        '--swatch',
+        '#' + g.settings.color.toString(16).padStart(6, '0'),
+      )
+      $('mixture').textContent = '#' + g.settings.color.toString(16).padStart(6, '0').toUpperCase()
+    } else if (key.startsWith('pref-')) g.preference(key.slice(5), value / 100)
+    else if (['reach', 'panelSize'].includes(key)) g.preference(key, value / 100)
+    else setToolAttribute(g, key, value)
+  }
+  keys(e) {
+    const g = this.game
+    if (this.sheet || g.xr || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return
+    if (e.key === 'Escape' && g.immersive) {
+      this.dispatch('hide')
+      return
+    }
+    if (e.target.tagName === 'BUTTON' && ['Enter', ' '].includes(e.key)) return
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        g.travel(e.shiftKey ? 1 : -1)
+      }
+      return
+    }
+    if (e.altKey) return
+    const key = e.key.toLowerCase()
+    if (key === 'arrowleft') g.chair(-0.24)
+    else if (key === 'arrowright') g.chair(0.24)
+    else if (key === 'arrowup') g.chair(0, 0.025)
+    else if (key === 'arrowdown') g.chair(0, -0.025)
+    else if (key === '=' || key === '+') g.zoom(g.magnify + 0.09)
+    else if (key === '-') g.zoom(g.magnify - 0.09)
+    else if (key === '0') g.resetChair()
+    else if (key === 'p') this.dispatch('photo')
+    else if (key === 'm') this.dispatch('mirror')
+    else if (key === '?') this.dispatch('guide')
+    else if (key === '[' || key === ']') g.cycle(key === '[' ? -1 : 1)
+    else if (['1', '2', '3', '4', '5'].includes(key)) this.dispatch('group ' + groups[+key - 1])
+    else if (key === ' ' && !e.repeat) g.section()
+    else return
+    e.preventDefault()
+  }
+  async dispatch(value) {
+    const [key, raw, other] = value.split(' '),
+      id = Number(raw),
+      g = this.game,
+      s = g.studio
+    if (
+      key === 'brief' &&
+      document.body.classList.contains('collapsed') &&
+      innerWidth > 759 &&
+      innerHeight > 615
+    ) {
+      document.body.classList.remove('collapsed')
+      return
+    }
+    if (dialogs.includes(key)) {
+      this.show(key)
+      return
+    }
+    switch (key) {
+      case 'close':
+        this.close()
+        break
+      case 'mode':
+        this.close()
+        g.switchMode(id)
+        history.replaceState(null, '', location.pathname + '?mode=' + id)
+        if (g.booked) this.show('receipt')
+        break
+      case 'take':
+        this.book(s.queue()[id])
+        break
+      case 'client':
+        this.book(s.offer(g.visit.mode, null, id))
+        break
+      case 'go':
+        this.close()
+        g.next(this.nextJob)
+        break
+      case 'refresh':
+        s.queue(true)
+        this.redraw()
+        break
+      case 'next':
+        this.close()
+        g.next()
+        break
+      case 'group': {
+        const first = tools.find((t) => t.category === raw && (!g.career || t.tier <= s.account.tier))
+        if (first) g.choose(first.id)
+        else {
+          this.category = raw
+          this.workbench()
+        }
+        break
+      }
+      case 'tool':
+        if (id === g.tool.id) this.show('options')
+        else g.choose(id)
+        break
+      case 'section':
+        g.section()
+        break
+      case 'prepare':
+        this.close()
+        g.prepare(id)
+        break
+      case 'step':
+        this.close()
+        g.choose(instructions(g.visit)[id])
+        break
+      case 'defaultTool':
+        g.choose(toolDefault(g.tool.id))
+        this.mix = { a: g.settings.color, b: 0xf0d399, active: 0, ratio: 0 }
+        this.redraw()
+        break
+      case 'pigmentSide':
+        this.mix.active = id
+        this.redraw()
+        break
+      case 'pigment':
+        if (this.mix.active === 1) {
+          this.mix.b = id
+          if (!this.mix.ratio) this.mix.ratio = 50
+        } else this.mix.a = id
+        applyMix(this)
+        this.mix.color = g.settings.color
+        this.redraw()
+        break
+      case 'clearMix':
+        this.mix.active = 0
+        this.mix.ratio = 0
+        applyMix(this)
+        this.mix.color = g.settings.color
+        this.redraw()
+        break
+      case 'wear':
+        g.wear(id)
+        this.redraw()
+        break
+      case 'finish':
+        if (g.studio.grade.score >= g.visit.target || g.relaxed) g.finish()
+        else this.show('finish')
+        break
+      case 'settle':
+        g.finish()
+        break
+      case 'redo':
+        g.travel(1)
+        break
+      case 'undo':
+        g.travel(-1)
+        break
+      case 'photo':
+        await g.photograph()
+        if (this.sheet === 'receipt') this.show('portfolio')
+        break
+      case 'look':
+        this.photo = this.photos[id]
+        this.show('look')
+        break
+      case 'lookBack':
+        this.show('look')
+        break
+      case 'delete':
+        await portfolio.remove(this.photo.id)
+        this.show('portfolio')
+        break
+      case 'signature':
+        this.close()
+        g.loadSignature(this.photo)
+        break
+      case 'salon':
+        this.shopTab = 0
+        this.show(key)
+        break
+      case 'shopTab':
+        this.shopTab = id
+        this.redraw()
+        break
+      case 'buy':
+        if (g.purchase(id, Number(other))) this.redraw()
+        else this.sheetNotice('Insufficient funds')
+        break
+      case 'buyProduct':
+        if (g.purchase(0, g.tool.product)) this.close()
+        else this.sheetNotice('Insufficient funds')
+        break
+      case 'set':
+        g.preference(raw, +other)
+        this.redraw()
+        break
+      case 'pref':
+        g.preference(raw, !g.prefs[raw])
+        this.redraw()
+        break
+      case 'angle':
+        g.e.controls[0] = (id * Math.PI) / 180
+        this.redraw()
+        break
+      case 'resetChair':
+        g.resetChair()
+        this.redraw()
+        break
+      case 'mirror':
+        g.mirrorView = !g.mirrorView
+        if (g.mirrorView && !g.prefs.mirror) g.preference('mirror', true)
+        g.layout()
+        this.controls()
+        this.redraw()
+        break
+      case 'fold':
+        document.body.classList.add('collapsed')
+        break
+      case 'hide':
+        g.immersive = !g.immersive
+        document.body.classList.toggle('immersive', g.immersive)
+        document.querySelector('.restore-ui').hidden = !g.immersive
+        g.layout()
+        break
+      case 'xr':
+      case 'retryXR':
+        this.close()
+        if (!navigator.xr) this.show('noXR')
+        else await g.enterXR()
+        break
+      case 'export':
+        try {
+          await exportSave(g)
+        } catch {
+          this.sheetNotice('Backup unavailable. Check browser storage.')
+        }
+        break
+      case 'import': {
+        const input = document.createElement('input')
+        input.type = 'file'
+        input.accept = '.json'
+        input.onchange = async () => {
+          if (input.files.length)
+            try {
+              await importSave(g, input.files[0])
+            } catch {
+              this.sheetNotice('Unable to load this backup.')
+            }
+        }
+        input.click()
+        break
+      }
+      default:
+        setToolAttribute(g, key, id)
+        this.redraw()
+    }
+  }
+  sheetNotice(message) {
+    const status = $('sheet').querySelector('.eyebrow')
+    if (status) status.textContent = message
+  }
+}
+fillIcons()
+const mode = new URLSearchParams(location.search).get('mode')
+try {
+  const game = await Runtime.start($('view'), mode !== null && modes[Number(mode)] ? Number(mode) : null)
+  const ui = new StudioUI(game)
+  $('loading').hidden = true
+  if (!game.saved) game.notice('Browser storage is unavailable. This session is in memory only.')
+} catch (error) {
+  console.error(error)
+  $('loading').innerHTML =
+    '<div class="error"><h1>Can’t open the studio</h1><p>' +
+    esc(error.message) +
+    '</p><a class="btn gold" href="./">Back to Velour</a></div>'
+}
