@@ -59,3 +59,19 @@ test('all procedural equipment, studio themes and guide meshes are valid at buil
   validate('Cape', cape())
   for (const quality of [0, 1, 2]) validate('Guides ' + quality, fiberMesh(quality))
 })
+
+test('the mirror keeps the full set of hair guides without redrawing every ribbon or an unused beard', () => {
+  const maxIndex = (mesh) => {
+    let max = 0
+    for (let j = 0; j < mesh.vertices.length; j += 8) max = Math.max(max, mesh.vertices[j])
+    return max
+  }
+  const front = fiberMesh(1, false)
+  const mirror = fiberMesh(0, false)
+  const beard = fiberMesh(1, true)
+  assert.equal(maxIndex(front), 383)
+  assert.equal(maxIndex(mirror), 383)
+  assert.equal(maxIndex(beard), 519)
+  assert.ok(mirror.indices.length < front.indices.length / 4)
+  assert.ok(front.indices.length < beard.indices.length)
+})

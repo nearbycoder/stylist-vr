@@ -26,6 +26,8 @@ function shot({
   client,
   seed,
   angle,
+  tilt = 0,
+  basin = false,
   zoom = 1.04,
   offset = 0,
   focus = 1.256,
@@ -54,6 +56,8 @@ function shot({
   e.focusY = focus
   e.zoom = zoom
   e.controls[0] = angle ?? look.angle
+  e.controls[2] = tilt
+  e.controls[38] = Number(basin)
   e.controls[5] = scene
   e.controls[10] = mirror
   e.controls[13] = light

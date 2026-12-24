@@ -107,6 +107,13 @@ class StudioUI {
       ['booking', 'edit', 'finish', 'purchase', 'tool', 'preferences', 'photo', 'redraw'].includes(key)
     )
       g.tablet?.refresh(key)
+    if (key === 'booking') {
+      const url = new URL(location.href)
+      if (url.searchParams.get('mode') !== String(g.visit.mode)) {
+        url.searchParams.set('mode', String(g.visit.mode))
+        history.replaceState(null, '', url)
+      }
+    }
     if (key === 'booking' || key === 'purchase' || key === 'preferences') {
       this.refresh()
     } else if (key === 'xr') {
@@ -288,7 +295,6 @@ class StudioUI {
       case 'mode':
         this.close()
         g.switchMode(id)
-        history.replaceState(null, '', location.pathname + '?mode=' + id)
         if (g.booked) this.show('receipt')
         break
       case 'take':

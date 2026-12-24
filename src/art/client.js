@@ -288,7 +288,7 @@ function fitBeard(points, quads) {
   return dst
 }
 
-export function fiberMesh(quality = 1) {
+export function fiberMesh(quality = 1, beard = true) {
   const g = new Mesh()
   const lanes = quality === 2 ? 5 : quality === 1 ? 3 : 1
   const rng = random(140)
@@ -301,7 +301,7 @@ export function fiberMesh(quality = 1) {
     [0.71, 0.53, 0.079],
     [-0.81, 0.54, 0.059],
   ]
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < (beard ? 520 : 384); i++) {
     const jaw = i >= 384
     const tufts = [4, 8, 12][quality]
     for (let r = 0; r < (jaw ? tufts : strips.length); r++) {

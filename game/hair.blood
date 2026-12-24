@@ -6,6 +6,7 @@ pub const SCALP: u64 = 384
 pub const COUNT: u64 = 520
 pub const STEPS: u64 = 16
 pub const SHEARS: u32 = 0
+pub const MIN_LENGTH: f32 = 0.0008
 
 @inline
 pub fn v(x: f32, y: f32, z: f32) -> math.Vec3 { math.Vec3.new(x, y, z) }
@@ -74,6 +75,7 @@ pub struct Lock {
 }
 
 pub struct Hair {
+    pub posture: Posture = Posture {}
     pub locks: Vec<Lock>
     pub pattern: Vec<u32>
     pub etched: bool = false
@@ -304,7 +306,7 @@ fn Lock.ready(mut l: Lock, snap: bool) {
 
 /// Damped Verlet, local-space inertia, length constraints and collision projection.
 /// A turn pulls the free ends behind the head. Wet hair settles faster.
-fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32) {
+fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32, posture: Posture) {
     let s = l.style
     if s.length <= 0.0 { return }
     let ds = s.length / STEPS.to_f32()
@@ -321,6 +323,8 @@ fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32) {
     let k = std.f32.min(dt * 90.0,1.6)
     let damping = 1.0 - (0.145 + s.wet * 0.15) * k
     let spring = (if s.clipped { 0.66f32 } else if s.braid > 0 { 0.39 } else { 0.095 + s.curl * 0.044 }) * k * k
+    let target = l.root
+    let gravity = posture.to_head(v(0.0,-9.81 * dt * dt * (1.0 + s.wet * 0.42),0.0))
     let grab = l.kick
     l.kick = l.kick.scale(std.f32.max(0.0, 1.0 - k * 0.14))
     for j in 1..=STEPS {
@@ -328,11 +332,12 @@ fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32) {
         let t = j.to_f32() / STEPS.to_f32()
         let q = l.old[j]
         l.old[j] = p
-        let drift = v(-p.z * yaw, p.z * pitch, p.x * yaw - p.y * pitch)
+        target = if posture.sine == 0.0 { l.rest[j] } else { l.drape(posture,j,target) }
+        let drift = v(-p.z * yaw, (p.z + 0.017) * pitch, p.x * yaw - (p.y + 0.107) * pitch)
         let ballistic = p.sub(q).scale(damping)
             .add(drift.scale(0.5 * t)).add(grab.scale(k * t))
-            .add(v(0.0,-9.81 * dt * dt * (1.0 + s.wet * 0.42),0.0))
-        l.pos[j] = p.add(ballistic).lerp(l.rest[j], std.f32.min(spring, 0.9))
+            .add(gravity)
+        l.pos[j] = p.add(ballistic).lerp(target, std.f32.min(spring, 0.9))
     }
     for pass in 0..passes {
         for j in 1..=STEPS {
@@ -342,7 +347,10 @@ fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32) {
             let share: f32 = if j == 1 || pass + 1 == passes { 0.0 } else { 0.42 }
             if share > 0.0 { l.pos[j - 1] = p.add(adjust.scale(share)) }
             let next = l.pos[j].sub(adjust.scale(1.0 - share))
-            l.pos[j] = if l.zone == 6 { next } else { outside(next, 0.025 * sat(j.to_f32() * ds * 30.0)) }
+            let extra = 0.025 * sat(j.to_f32() * ds * 30.0)
+            l.pos[j] = if l.zone == 6 { next } else if posture.sine == 0.0 && !posture.basin {
+                outside(next,extra)
+            } else { posture.project(next,extra) }
         }
     }
 }
@@ -354,8 +362,12 @@ pub fn Hair.settle(mut h: Hair, dt: f32) {
     h.time += time
     for l in mut h.locks {
         l.style.heat = sat(l.style.heat - time * 0.11)
-        l.pos = l.rest
-        l.old = l.rest
+        let target = l.root
+        for j in 1..=STEPS {
+            target = l.drape(h.posture,j,target)
+            l.pos[j] = if l.zone == 6 { target } else { h.posture.project(target,0.022 * sat(j.to_f32() * l.style.length * 1.8)) }
+        }
+        l.old = l.pos
         l.kick = math.Vec3.ZERO
     }
 }
@@ -369,7 +381,7 @@ pub fn Hair.advance(mut h: Hair, dt: f32, yaw: f32, pitch: f32, quality: u32) {
     for _ in 0..steps {
         for l in mut h.locks {
             if l.style.heat > 0.0 { l.style.heat = sat(l.style.heat - time * scale * 0.11) }
-            l.step(time * scale, yaw * scale, pitch * scale, 1 + std.num.min(quality, 2))
+            l.step(time * scale, yaw * scale, pitch * scale, 1 + std.num.min(quality, 2),h.posture)
         }
     }
 }

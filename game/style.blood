@@ -55,7 +55,7 @@ pub fn valid_style(b: [f32]) -> bool {
             if x > (if j == 18 { 3.0 } else if j == 19 { 1.15 } else if j == 24 { 4.0 } else { 1.0 }) { return false }
             if (j == 17 || j == 18 || j == 22 || j == 24) && x != std.f32.floor(x) { return false }
         }
-        if b[at] > 0.64 || (i < SCALP && b[at] < 0.00079) || b[at + 24] < 1.0 { return false }
+        if b[at] > 0.64 || (i < SCALP && b[at] <= 0.0) || b[at + 24] < 1.0 { return false }
     }
     true
 }
@@ -80,6 +80,10 @@ pub fn Hair.unpack(mut h: Hair, b: [f32]) -> bool {
             foil: b[at + 22] > 0.5, mask: b[at + 23]
             trim: b[at + 24].to_u32() - 1
         }
+        // Earlier saves could contain 0.78 mm locks after thinning stubble.
+        // Keep their pigments and cut boundaries while restoring the floor.
+        if s.length > 0.0 { s.length = std.f32.max(MIN_LENGTH,s.length) }
+        if s.braid > 0 && !h.locks[i].can_weave(i,s.braid,s.length) { s.braid = 0 }
         if i >= SCALP && s.length > 0.0 { h.beard = true }
         h.locks[i].style = s
         h.locks[i].last = 0

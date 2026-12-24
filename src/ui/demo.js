@@ -1,3 +1,4 @@
+import { pixelRatio } from '../host/quality.js'
 import { loadEngine } from '../host/engine.js'
 import { clients, tools } from '../../content/catalog.js'
 import { looks, toolDemos } from '../../content/showcase.js'
@@ -23,7 +24,6 @@ export class Showcase {
     const e = await loadEngine(fetch('velour.wasm'))
     await e.mount(canvas)
     stationKit(e)
-    installStudio(e)
     const view = new Showcase(e)
     view.select('looks', 0)
     await e.warm()
@@ -65,7 +65,7 @@ export class Showcase {
   }
   fit() {
     const { e, canvas } = this
-    const scale = Math.min(1.6, window.devicePixelRatio)
+    const scale = pixelRatio(canvas, e.quality, e.software, true)
     const w = Math.round(canvas.clientWidth * scale),
       h = Math.round(canvas.clientHeight * scale)
     if (w > 0 && h > 0) {
@@ -83,8 +83,12 @@ export class Showcase {
     const e = this.e
     const reset = this.mode !== mode || !take
     this.mode = mode
-    if (mode === 'salon' || (reset && this.room !== 0)) {
-      this.room = mode === 'salon' ? index : 0
+    this.paint = null
+    this.audible.release()
+    e.controls[19] = 0
+    const room = mode === 'salon' ? index : 0
+    if (this.room !== room) {
+      this.room = room
       installStudio(e, { theme: this.room, floor: this.room, chair: this.room, stations: 3 })
     }
     if (mode === 'salon') {

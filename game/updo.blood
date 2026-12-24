@@ -1,5 +1,17 @@
 namespace velour
 
+fn anchor_for(i: u64, kind: u32) -> math.Vec3 {
+    let side: f32 = if i % 32 >= 16 { -1.0 } else { 1.0 }
+    if kind == 3 { v(0.0,0.072,-0.118) } else if kind == 2 { v(0.077 * side,-0.035,-0.101) }
+    else { v(0.0,-0.035,-0.124) }
+}
+
+// Each lock needs enough length to reach the anchor with a short tail
+// left for the first crossing. Beard guides never join a scalp braid.
+fn Lock.can_weave(l: Lock, i: u64, kind: u32, length: f32) -> bool {
+    i < SCALP && length >= std.f32.max(0.115, l.root.distance(anchor_for(i,kind)) * 1.14 + 0.034)
+}
+
 /// Gather along an arc on the scalp, then weave in a shared frame. A free
 /// lock's phase is local to its own root. In a plait the three bundles must
 /// instead meet at the same crossings, regardless of where each lock started.
@@ -8,10 +20,7 @@ fn Lock.arrange(mut l: Lock, i: u64) {
     let bun = s.braid == 3
     let twin = s.braid == 2
     let side: f32 = if i % 32 >= 16 { -1.0 } else { 1.0 }
-    let lateral = if twin { 0.077 * side } else { 0.0 }
-    let anchor = if bun { v(0.0,0.072,-0.118) } else {
-        v(lateral,-0.035,if twin { -0.101 } else { -0.124 })
-    }
+    let anchor = anchor_for(i,s.braid)
     let axis = anchor.sub(v(0.0,0.001,-0.009)).mul(v(11.62,8.7,10.2)).normalize_or_zero()
     let dot = std.f32.clamp(axis.dot(l.normal),-1.0,1.0)
     let angle = std.f32.acos(dot)

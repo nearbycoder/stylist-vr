@@ -2,7 +2,7 @@ import { Experience } from '../../vendor/blood-xr/host/core.js'
 import * as A from '../../vendor/blood-xr/host/abi.js'
 import { createGLRenderer } from '../../vendor/blood-xr/host/gl/renderer.js'
 import { fiberMesh, portrait, loadHeads, cape } from '../art/client.js'
-import { clamp } from '../art/mesh.js'
+import { softwareRenderer } from './quality.js'
 
 export const COUNT = 520,
   STYLE_WORDS = COUNT * 25 + 3072,
@@ -14,6 +14,7 @@ export const SLOTS = {
   face: 3,
   eyes: 4,
   hair: 5,
+  reflectedHair: 10,
   cover: 11,
   tool: 12,
   joint: 13,
@@ -91,7 +92,8 @@ export class Salon {
     this.canvas = canvas
     this.renderer = renderer
     this.heads = heads
-    this.setQuality(1)
+    this.software = softwareRenderer(renderer.gl)
+    this.setQuality(this.software ? 0 : 1)
     this.mesh(SLOTS.cape, cape())
     return this
   }
@@ -99,11 +101,24 @@ export class Salon {
     if (this.quality === quality) return
     this.quality = quality
     this.controls[C.quality] = quality
-    this.mesh(SLOTS.hair, fiberMesh(quality))
     if (this.client) this.setHead(this.client)
   }
   setHead(client) {
     this.client = client
+    const beard = !!client.beard
+    const variant = this.quality * 2 + Number(beard)
+    if (this.hairVariant !== variant) {
+      this.hairVariant = variant
+      const geometry = fiberMesh(this.quality, beard)
+      this.mesh(SLOTS.hair, geometry)
+      this.mesh(SLOTS.reflectedHair, this.quality === 0 ? geometry : fiberMesh(this.quality - 1, beard))
+    }
+    const key = [client.id, client.seed, this.quality].join('/')
+    if (this.portraitKey === key) {
+      this.bindRoots()
+      return
+    }
+    this.portraitKey = key
     const [face, eyes, anchors] = portrait(this.heads, client, this.quality)
     this.mesh(SLOTS.face, face)
     this.mesh(SLOTS.eyes, eyes)
@@ -204,8 +219,9 @@ export class Salon {
   }
   ledger(data) {
     const words = new Uint32Array(this.api.memory.buffer, ...this.at.book)
-    if (data) {
+    if (arguments.length) {
       if (
+        !Array.isArray(data) ||
         data.length !== 32 ||
         !Array.from(data).every((x) => Number.isInteger(x) && x >= 0 && x <= 4294967295)
       )
@@ -265,7 +281,8 @@ export class Salon {
     const [work, used, supplies, seconds, paid, expired, score, precision, care, creativity] = this.input
     return {
       work,
-      used,
+      used: used + this.input[14] * 65536,
+      started: !!this.input[15],
       supplies,
       seconds,
       paid: !!paid,
@@ -277,9 +294,14 @@ export class Salon {
       tasks: Array.from(this.input.slice(10, 10 + (this.visit?.tasks.length || 0))),
     }
   }
-  resume(visit, { work = 0, used = 0, supplies = 0, seconds = 0, paid = false, expired = false } = {}) {
+  resume(
+    visit,
+    { work = 0, used = 0, supplies = 0, seconds = 0, paid = false, expired = false, started = false } = {},
+  ) {
     this.input.fill(0)
-    this.input.set([work, used, supplies, seconds, +paid, +expired])
+    if (!Number.isInteger(used) || used < 0 || used > 0xffffffff) return false
+    this.input.set([work, used & 65535, supplies, seconds, +paid, +expired])
+    this.input.set([used >>> 16, +started], 14)
     this.input.set([visit.length, visit.curl, 0, 0, ...visit.tasks.map((t) => t.value)], 16)
     const valid = Boolean(this.api.salon_resume(this.h, ...this.at.input))
     if (valid) this.visit = visit

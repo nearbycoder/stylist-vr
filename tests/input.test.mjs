@@ -56,3 +56,30 @@ test('reduced motion keeps heat transfer, cooling and the new curl shape visible
   }
   assert.ok(changed > 240, 'curled ends have to move')
 })
+
+test('loose ends hang down in room space at both limits of chair recline', async () => {
+  const e = await loadEngine(await readFile('public/velour.wasm'))
+  e.canvas = { width: 1024, height: 768 }
+  e.clientStyle({ seed: 10, curl: 0.03, length: 0.55 })
+  const c = e.controls
+  c[0] = 0
+  const initial = e.save()
+  for (const angle of [-0.68, 0.72]) {
+    c[2] = angle
+    for (let frame = 0; frame < 120; frame++) e.step(1 / 90)
+    const s = Math.sin(angle),
+      k = Math.cos(angle)
+    let up = 0,
+      out = 0
+    for (let i = 0; i < 384; i++) {
+      const end = i * 84 + 64
+      const dy = e.fibers[end + 1] - e.fibers[end - 11]
+      const dz = e.fibers[end + 2] - e.fibers[end - 10]
+      up += k * dy - s * dz
+      out += s * dy + k * dz
+    }
+    assert.ok(up < -20, 'most of the last ten centimeters must point down')
+    assert.ok(Math.abs(out / up) < 0.28, 'fore/aft slope was ' + out / up + ' with the chair at ' + angle)
+    assert.deepEqual(e.save(), initial)
+  }
+})

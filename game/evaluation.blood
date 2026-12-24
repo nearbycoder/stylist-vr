@@ -74,7 +74,7 @@ pub fn Hair.match_task(h: Hair, task: Task, base: math.Vec3, freedom: f32) -> f3
             4 => sat(1.0 - s.knots * 3.5)
             5 => sat(1.0 - s.wet * 1.4)
             6 => sat((s.health - 0.4) / 0.58) * (1.0 - s.mask)
-            7 => if s.braid == task.value { 1.0 } else { 0.0 }
+            7 => if s.braid == task.value && l.can_weave(i,task.value,s.length) { 1.0 } else { 0.0 }
             8 => accuracy(s.density - value * 0.01,0.07,0.22)
             10 => sat(s.lift * 100.0 / std.f32.max(1.0,value))
             12 => sat(1.0 - std.f32.max(0.0, value * 0.001 - s.length) * 6.0)

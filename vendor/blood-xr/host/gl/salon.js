@@ -70,14 +70,23 @@ void main(){
   normal=turn(a_normal.xyz * sign(i_scale.xyz));
   details = vec4(a_uv.y,i_scale.w,0.,0.);
 #if SHADE == 82
-  whiskers=stubble(here);
+  whiskers=i_scale.w>=256.?stubble(here):vec4(0.);
   uint d=uint(a_uv.y);
   vec4 delta=(vec4(uvec4(d, d>>6, d>>12, d>>18)&63u)-32.)*.00045;
   float closing=mod(i_scale.w,2.);
-  float smile=floor(i_scale.w*.5)*.01;
+  float smile=floor(mod(i_scale.w,256.)*.5)*.01;
   here.yz+=delta.xy*closing;
   here.xy+=delta.zw*smile;
   here.z-=length(delta.zw)*.26*smile;
+  // Blend the lower neck back into the unpitched collar in chair space.
+  // The transformed z axis includes the sign of the reflected instance.
+  if(here.y<-.074){
+    float weight=smoothstep(.076,.119,-here.y-.031*smoothstep(.009,.059,here.z));
+    vec2 shaft=here.yz-vec2(-.107,-.017);
+    float c=turn(vec3(0.,1.,0.)).y;
+    float s=-turn(vec3(0.,0.,sign(i_scale.z))).y;
+    here.yz+=weight*(vec2(c*shaft.x+s*shaft.y,c*shaft.y-s*shaft.x)-shaft);
+  }
 #endif
   finishVertex(point(here));
 }

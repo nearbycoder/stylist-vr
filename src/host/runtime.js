@@ -6,6 +6,7 @@ import { toolDefault, toolSummary, instructions, nextStep } from '../../content/
 import { installStudio } from '../art/studio.js'
 import { stationKit, equip, decorate, accessories } from '../art/tools.js'
 import { clamp, lerp } from '../art/mesh.js'
+import { pixelRatio } from './quality.js'
 import { loadEngine } from './engine.js'
 import { Studio, SAVE_KEY } from './studio.js'
 import { Photographer, portfolio } from './portfolio.js'
@@ -87,6 +88,7 @@ export class Runtime {
     }
     game.studio.open(record, mode)
     await engine.mount(canvas)
+    if (!record?.prefs && engine.software) game.prefs.quality = 0
     game.sound = new Soundstage(game.prefs)
     game.input = new StylistInput(game)
     game.photographer = new Photographer(game.studio)
@@ -384,14 +386,7 @@ export class Runtime {
   resize() {
     if (this.xr) return
     const { canvas } = this.e
-    const ratio = Math.min(
-      [1, 1.65, 2][this.prefs.quality],
-      window.devicePixelRatio || 1,
-      Math.sqrt(
-        [1200000, 2400000, 3840000][this.prefs.quality] /
-          Math.max(1, canvas.clientWidth * canvas.clientHeight),
-      ),
-    )
+    const ratio = pixelRatio(canvas, this.prefs.quality, this.e.software)
     const width = Math.max(2, Math.round(canvas.clientWidth * ratio))
     const height = Math.max(2, Math.round(canvas.clientHeight * ratio))
     if (canvas.width !== width) canvas.width = width
@@ -544,7 +539,7 @@ export class Runtime {
       }
       if (
         (studio.dirty && !studio.pending) ||
-        (this.timed && !this.booked && studio.grade.work && now - this.guard > 3000)
+        (this.timed && !this.booked && studio.grade.started && now - this.guard > 3000)
       ) {
         this.guard = now
         this.persist()

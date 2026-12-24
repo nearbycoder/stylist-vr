@@ -67,9 +67,11 @@ fn occlusion(from: math.Vec3, ray: math.Vec3, center: math.Vec3, inverse: math.V
 fn Hair.hit(h: Hair, from: math.Vec3, ray: math.Vec3, tolerance: f32, zone: i32) -> Pick {
     let best = Pick {}
     let limit = occlusion(from,ray,v(0.0,0.001,-0.01),v(13.4,9.3,11.8))
-    limit = std.f32.min(limit,occlusion(from,ray,v(0.0,-0.126,-0.017),v(22.6,13.5,22.6)))
-    limit = std.f32.min(limit,occlusion(from,ray,v(0.0,-0.268,-0.017),v(4.33,9.22,8.7)))
-    limit = std.f32.min(limit,occlusion(from,ray,v(0.0,-0.525,0.023),v(3.93,3.15,5.56)))
+    let seat = h.posture.body(from)
+    let direction = h.posture.to_chair(ray)
+    limit = std.f32.min(limit,occlusion(seat,direction,v(0.0,-0.126,-0.017),v(22.6,13.5,22.6)))
+    limit = std.f32.min(limit,occlusion(seat,direction,v(0.0,-0.268,-0.017),v(4.33,9.22,8.7)))
+    limit = std.f32.min(limit,occlusion(seat,direction,v(0.0,-0.525,0.023),v(3.93,3.15,5.56)))
     best.distance = limit
     let width = tolerance * tolerance
     let rank: f32 = 1000.0

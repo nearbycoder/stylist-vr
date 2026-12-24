@@ -81,7 +81,8 @@ fn setup(mut w: bxr.World) -> Game {
         let k = if i > HAIR && i <= HAIR + REFLECT { i - REFLECT } else if i == EXTRA_REFLECT { EXTRA } else { i }
         let mat = if k == HAIR { strands } else if k == FACE { skin }
             else if k == PANEL { tablet } else if k == CURSOR { glow } else { surfaces }
-        let mesh = if i == k { w.mesh(bxr.geo.Mesh.new()) } else { w.mesh_of(g.items[k]) }
+        // The distant reflection uses fewer ribbons per lock but the same field.
+        let mesh = if i == k || k == HAIR { w.mesh(bxr.geo.Mesh.new()) } else { w.mesh_of(g.items[k]) }
         let e = w.spawn(mesh, mat, math.Vec3.ZERO)
         w.set_shown(e, false)
         g.items.push(e)
@@ -138,21 +139,23 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     g.pitch += tilt
     g.height += (c[1] - g.height) * factor
     g.distance += (c[3] - g.distance) * factor
-    if c[36] > 0.5 {
+    let posture = Posture.at(g.pitch,c[38] > 0.5)
+    g.hair.posture = posture
+    if c[36] > 0.5 || c[9] > 0.5 {
         g.hair.settle(f.dt)
-    } else if !fresh && c[9] < 0.5 {
+    } else if !fresh {
         g.hair.advance(f.dt,std.f32.clamp(turn,-0.04,0.04),std.f32.clamp(tilt,-0.025,0.025),c[4].to_u32())
     }
-    let head = bxr.input.Pose {
-        pos: v(0.0,g.height,-g.distance)
-        rot: math.Quat.from_euler(.Yxz,g.yaw,g.pitch,0.0)
-    }
-    let chair = bxr.input.Pose { pos: head.pos,rot: math.Quat.from_rotation_y(g.yaw) }
+    let chair = bxr.input.Pose { pos: v(0.0,g.height,-g.distance),rot: math.Quat.from_rotation_y(g.yaw) }
+    let head = chair.compose(bxr.input.Pose {
+        pos: posture.body(math.Vec3.ZERO)
+        rot: math.Quat.from_rotation_x(g.pitch)
+    })
     let scene = c[5].to_u32()
     let mirror = c[10] > 0.5 && scene == 0
     let face = scene != 2
     let blink = sat(1.0 - std.f32.abs(std.f32.rem_euclid(f.time + 1.1,4.27) - 2.9) * 8.0)
-    let expression = std.f32.floor(sat(c[11]) * 100.0) * 2.0 + blink
+    let expression = std.f32.floor(sat(c[11]) * 100.0) * 2.0 + blink + (if g.hair.beard { 256.0f32 } else { 0.0 })
     for i in CHAIR..=HAIR {
         let pose = if i <= CAPE { chair } else { head }
         let param = if i == FACE { expression } else if i == HAIR { c[12] } else { c[13] }

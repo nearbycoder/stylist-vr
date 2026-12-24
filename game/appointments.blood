@@ -26,6 +26,7 @@ pub struct Visit {
     pub target: u32
     pub paid: bool = false
     pub seconds: f32 = 0.0
+    pub started: bool = false
     pub work: u32 = 0
     pub used: u32 = 0
     pub supplies: u32 = 0
@@ -34,6 +35,11 @@ pub struct Visit {
 
 pub fn Visit.seat(visit: Visit, mut h: Hair) {
     h.reset(visit.seed,visit.length,visit.curl,rgb(visit.color),visit.beard,visit.flaws)
+}
+
+fn requires_extensions(r: Rule) -> bool {
+    for t in r.tasks { if t.kind == 12 { return true } }
+    false
 }
 
 fn needs_beard(r: Rule) -> bool {
@@ -98,6 +104,7 @@ pub fn offer(mode: u32, seed: u32, tier: u32, completed: u32, requested: i32, pe
         }
         if task.kind == 2 && task.value == p.color { colored = true }
         if task.kind == 6 { flaws = 1.0 }
+        if task.kind == 7 && length < 0.38 && !requires_extensions(brief) { length = 0.38 }
         if task.kind == 9 { length = std.f32.max(length,0.16) }
         if task.kind == 12 { length = std.f32.min(length,0.295) }
     }
@@ -125,6 +132,7 @@ pub fn Visit.use_tool(mut vs: Visit, mut h: Hair, mut book: Ledger, stroke: Stro
         book.stock[product.to_u64()] -= 1
         vs.supplies |= 1u32 << product.to_u32()
     }
+    if vs.mode == 9 { vs.started = true }
     vs.work = std.num.min(16000000,vs.work + h.credit)
     vs.used |= 1u32 << stroke.tool
     n.to_i32()
@@ -166,7 +174,7 @@ pub fn Visit.grade(vs: Visit, h: Hair) -> Grade {
 }
 
 pub fn Visit.tick(mut vs: Visit, dt: f32) {
-    if vs.work == 0 || vs.expired || vs.paid || dt <= 0.0 || vs.mode != 9 { return }
+    if !vs.started || vs.expired || vs.paid || dt <= 0.0 || vs.mode != 9 { return }
     vs.seconds = std.f32.min(vs.limit(),vs.seconds + dt)
     vs.expired = vs.seconds >= vs.limit()
 }

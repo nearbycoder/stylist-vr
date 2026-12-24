@@ -58,22 +58,33 @@ export function decodeStyle(str) {
 }
 
 export function validVisit(v) {
+  const at = (list, id) => Number.isInteger(id) && id >= 0 && id < list.length
+  if (
+    !v ||
+    !at(modes, v.mode) ||
+    !at(clients, v.client) ||
+    !at(recipes, v.recipe) ||
+    !Number.isInteger(v.seed) ||
+    v.seed < 0 ||
+    v.seed > 0xffffff ||
+    !Array.isArray(v.tasks)
+  )
+    return false
+  const recipe = recipes[v.recipe]
   return (
-    v &&
-    modes[v.mode] &&
-    clients[v.client] &&
-    recipes[v.recipe] &&
-    Number.isInteger(v.seed) &&
-    v.seed >= 0 &&
-    v.seed <= 0xffffff &&
-    Array.isArray(v.tasks) &&
-    v.tasks.length === recipes[v.recipe].tasks.length &&
-    v.tasks.every(
-      (t, i) =>
-        t.kind === recipes[v.recipe].tasks[i][0] &&
-        t.zone === recipes[v.recipe].tasks[i][1] &&
-        Number.isInteger(t.value),
-    )
+    v.tasks.length === recipe.tasks.length &&
+    v.tasks.every((t, i) => {
+      const [kind, zone, , variant] = recipe.tasks[i]
+      return (
+        t &&
+        t.kind === kind &&
+        t.zone === zone &&
+        t.variant === variant &&
+        Number.isInteger(t.value) &&
+        t.value >= 0 &&
+        t.value <= 0xffffff
+      )
+    })
   )
 }
 
@@ -267,6 +278,7 @@ export class Studio {
       ...state.grade,
       supplies: current.grade.supplies,
       seconds: current.grade.seconds,
+      started: current.grade.started,
     })
     this.engine.restore(state.hair)
     this.accessory = state.accessory

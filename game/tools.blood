@@ -132,7 +132,7 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
     let pushed = false
     if tool == SHEARS || tool == CLIPPERS || tool == RAZOR || tool == DETAIL {
         let cut = if a.length > 0.0 { a.length } else { s.length * t }
-        if tool == RAZOR { cut = 0.0008 }
+        if tool == RAZOR { cut = MIN_LENGTH }
         if tool == SHEARS && a.variant == 1 { cut *= 1.15 - 0.38 * layers }
         if tool == SHEARS && a.variant == 2 { cut *= 0.78 + 0.36 * layers }
         if tool == SHEARS && a.variant == 3 && l.zone != 6 { cut = l.perimeter(cut) }
@@ -142,13 +142,14 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
         let kept = cut / s.length
         s.ends = if kept > 0.5 { s.mid.lerp(s.ends, kept * 2.0 - 1.0) } else { s.roots.lerp(s.mid,kept * 2.0) }
         s.mid = s.roots.lerp(s.mid,kept)
-        s.length = std.f32.max(cut,0.0008)
+        s.length = std.f32.max(cut,MIN_LENGTH)
         s.trim = if tool != SHEARS { 3u32 } else if a.variant == 3 { 2 } else { 1 }
         s.braid = 0
         s.health = sat(s.health + 0.055)
     } else if tool == THIN {
         s.density = std.f32.max(0.31,s.density * 0.79)
-        if i % 3 == 0 { s.length *= 0.975 }
+        if i % 3 == 0 { s.length = std.f32.max(MIN_LENGTH,s.length * 0.975) }
+        if s.braid > 0 && !l.can_weave(i,s.braid,s.length) { s.braid = 0 }
     } else if tool == COMB || tool == BRUSH || tool == GATHER {
         s.knots = sat(s.knots - f * (if tool == BRUSH { 1.6 } else { 1.15 }))
         s.sweep = std.f32.clamp(s.sweep + a.drag.x * 4.2,-1.0,1.0)
@@ -195,6 +196,7 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
         s.clipped = !s.clipped
     } else if tool == BRAID || tool == PIN {
         s.braid = if tool == PIN { 3 } else { 1 + std.num.min(a.variant,1) }
+        if !l.can_weave(i,s.braid,s.length) { return false }
         s.knots = 0.0
     } else if tool == UNPIN {
         s.braid = 0

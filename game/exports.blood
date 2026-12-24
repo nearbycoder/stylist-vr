@@ -271,7 +271,10 @@ pub fn salon_grade(h: u64, mut d: [f32]) {
     let vs = s.game.visit
     let g = vs.grade(s.game.hair)
     d[0] = vs.work.to_f32()
-    d[1] = vs.used.to_f32()
+    // A single float cannot carry all 32 tool bits.
+    d[1] = (vs.used & 65535).to_f32()
+    d[14] = (vs.used >> 16).to_f32()
+    d[15] = if vs.started { 1.0 } else { 0.0 }
     d[2] = vs.supplies.to_f32()
     d[3] = vs.seconds
     d[4] = if vs.paid { 1.0 } else { 0.0 }
@@ -295,11 +298,12 @@ pub fn salon_resume(h: u64, d: [f32]) -> u32 {
         for i in 0..24u64 {
             if !std.f32.is_finite(d[i]) || d[i] < 0.0 || d[i] > 16777215.0 { valid = false }
         }
-        if d[2] > 15.0 || d[3] > vs.limit() || d[16] > 0.64 || d[17] > 1.0 { valid = false }
+        if d[14] > 65535.0 || d[15] > 1.0 || d[2] > 15.0 || d[3] > vs.limit() || d[16] > 0.64 || d[17] > 1.0 { valid = false }
     }
     if valid {
         vs.work = d[0].to_u32()
-        vs.used = d[1].to_u32()
+        vs.used = d[1].to_u32() | (d[14].to_u32() << 16)
+        vs.started = vs.mode == 9 && (d[15] > 0.5 || vs.work > 0 || d[3] > 0.0)
         vs.supplies = d[2].to_u32()
         vs.seconds = d[3]
         vs.paid = d[4] > 0.5
