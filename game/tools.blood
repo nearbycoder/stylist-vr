@@ -155,7 +155,7 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
         s.sweep = std.f32.clamp(s.sweep + a.drag.x * 4.2,-1.0,1.0)
         s.lift = sat(s.lift + a.drag.y * 4.2)
         if tool == COMB { s.braid = 0 }
-        l.kick = a.drag.scale(if tool == GATHER { 0.22 } else { 0.083 })
+        l.kick = if l.held_node > 0 { math.Vec3.ZERO } else { a.drag.scale(0.083) }
         pushed = a.drag.length_sq() > 0.0000000001
     } else if tool == MIST {
         s.wet = sat(s.wet + f)
@@ -238,7 +238,8 @@ fn Lock.paint(l: Lock, mut s: Style, i: u64, a: Stroke, f: f32) {
 pub fn Hair.touch(mut h: Hair, a: Stroke) -> u64 {
     let count: u64 = 0
     let detail = a.tool == RAZOR && !a.whole && a.radius > 0.0 && a.radius < 0.027
-    if detail && a.zone != 6 && h.line(a) { count += 1 }
+    let restricted = !a.whole && h.grip.latched
+    if detail && !restricted && a.zone != 6 && h.line(a) { count += 1 }
     if h.etched && a.tool == EXTEND && a.whole && a.zone < 0 {
         for i in 0..DETAIL_WORDS { h.pattern[i] = 0 }
         h.etched = false
@@ -248,9 +249,19 @@ pub fn Hair.touch(mut h: Hair, a: Stroke) -> u64 {
     for i in 0..h.locks.len() {
         if detail && i < SCALP && h.locks[i].style.length < 0.033 { continue }
         if !applies(h.locks[i],a) { continue }
-        let t = contact(h.locks[i],a)
+        // Once lifted, a section stays between the fingers. Stray locks
+        // under the moving hand must not join it halfway through a gesture.
+        let lifted = a.tool == GATHER && restricted
+        if restricted && h.locks[i].held_node == 0 { continue }
+        let t = if lifted { h.locks[i].held_node.to_f32() / STEPS.to_f32() } else { contact(h.locks[i],a) }
+        let length = h.locks[i].style.length
         let first = a.serial == 0 || a.serial != h.locks[i].last
         if t >= 0.0 && h.locks[i].apply(i,a,t) {
+            let style = h.locks[i].style
+            if h.locks[i].held_node != 0 && (style.clipped || style.braid != 0 || style.length != length) {
+                h.locks[i].held_node = 0
+                h.grip.count -= 1
+            }
             count += 1
             // Multiple samples move the hair, but a fast display must not
             // receive more work credit for the same single gesture.

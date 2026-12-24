@@ -9,6 +9,7 @@ pub struct Ledger {
     pub completed: u32 = 0
     pub rep: u32 = 0
     pub regulars: u32 = 0
+    pub loyalty: [u32;2] = [0u32;2]
     pub tier: u32 = 0
     pub stations: u32 = 1
     pub staff: u32 = 0
@@ -35,6 +36,7 @@ pub struct Receipt {
     pub score: u32 = 0
     pub service: u32 = 0
     pub tip: u32 = 0
+    pub loyalty: u32 = 0
     pub team: u32 = 0
     pub retail: u32 = 0
     pub xp: u32 = 0
@@ -53,7 +55,11 @@ pub fn Ledger.settle(mut b: Ledger, mut vs: Visit, hair: Hair) -> Receipt {
     }
     let service = vs.fee * (25 + score * 3 / 4) / 100
     let extra: u32 = if score > 70 { score - 70 } else { 0 }
-    let tip = (service * extra / 100) + (if won { 3 * b.branches + b.theme + b.products } else { 0 })
+    let word = (vs.client / 32).to_u64()
+    let bit = 1u32 << (vs.client % 32)
+    let known = b.loyalty[word] & bit != 0
+    let loyalty: u32 = if won && known { 8 } else { 0 }
+    let tip = loyalty + (service * extra / 100) + (if won { 3 * b.branches + b.theme + b.products } else { 0 })
     let team = b.staff * (12 + b.training * 7) + (b.branches - 1) * 45
     let retail = b.products * (b.regulars / 4 + 7)
     let total = service + tip + team + retail
@@ -61,12 +67,15 @@ pub fn Ledger.settle(mut b: Ledger, mut vs: Visit, hair: Hair) -> Receipt {
     b.xp += xp
     b.completed += 1
     b.rep = (b.rep * std.num.min(b.completed - 1,9u32) + score) / std.num.min(b.completed,10u32)
-    if won { b.regulars += 1 }
-    b.customers |= 1u32 << (vs.client % 32)
+    if won && !known {
+        b.loyalty[word] |= bit
+        b.regulars += 1
+    }
+    if word == 0 { b.customers |= bit }
     b.tips += tip
     b.sales += total
     b.cash += total
-    Receipt { score,service,tip,team,retail,xp,total,passed: won }
+    Receipt { score,service,tip,team,retail,xp,total,loyalty,passed: won }
 }
 
 /// Nonnegative is the price. Otherwise -1 means unavailable, -2 needs training
@@ -178,6 +187,8 @@ pub fn Ledger.pack(b: Ledger, mut d: [u32]) {
     d[27] = b.branch_decor[0]
     d[28] = b.branch_decor[1]
     d[29] = b.branch_decor[2]
+    d[30] = b.loyalty[0]
+    d[31] = b.loyalty[1]
 }
 
 pub fn Ledger.read(mut b: Ledger, d: [u32]) -> bool {
@@ -213,6 +224,7 @@ pub fn Ledger.read(mut b: Ledger, d: [u32]) -> bool {
     n.branch_decor[0] = d[27]
     n.branch_decor[1] = d[28]
     n.branch_decor[2] = d[29]
+    n.loyalty = [d[30],d[31]]
     if n.branches == 0 || n.branches > 3 || n.active >= n.branches || n.tier > 2 || n.rep > 100
         || n.staff >= n.stations || n.stations > 5 || n.products > 4 || n.training > 5
         || n.theme > 3 || n.chair > 3 || n.floor > 3 || n.light > 3 || n.regulars > 1000000 { return false }

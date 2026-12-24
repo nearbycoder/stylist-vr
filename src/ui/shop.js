@@ -45,6 +45,11 @@ function shop(g, tab) {
     return layout(
       title(levels[a.tier] + ' · ' + a.regulars + ' regulars') +
         list[0] +
+        text(
+          a.exclusive
+            ? 'Exclusive clients are now booking with you.'
+            : 'Reach 9 visits and 80% reputation for exclusive bookings.',
+        ) +
         title('Team & growth') +
         list.slice(1).join('') +
         title('Locations') +
@@ -100,7 +105,12 @@ function shop(g, tab) {
     )
     .join('')
   const roster = Object.entries(s.data.clients)
-    .map(([id, c]) => badge(esc(clients[+id].name), c.visits + ' visits · ' + c.best + '% best'))
+    .map(([id, c]) =>
+      badge(
+        esc(clients[+id].name) + (s.regular(+id) ? ' · Regular' : ''),
+        c.visits + (c.visits === 1 ? ' visit · ' : ' visits · ') + c.best + '% best',
+      ),
+    )
     .join('')
   return layout(
     title('Cash flow') +

@@ -10,7 +10,7 @@ Velour is an open-source salon simulator written in [Blood](https://blood-lang.o
 
 Open **Play Now** in a WebGL 2 browser. Drag the brush over Sofia's hair. Drag the background to turn her chair. Select a request to prepare the right tool, then use it on the hair. **Apply to all** can cover the rest of a section. Save the finished look to the portfolio to compare the results or reopen it in Creative.
 
-On a headset, open the same HTTPS page, choose **Enter VR** and use the in-world tablet. Aim and squeeze the trigger, or pinch with a tracked hand where available. You can work seated for an entire booking. All saves and photos stay in the browser's local storage and IndexedDB. Export a backup before clearing site data or moving to another device.
+On a headset, open the same HTTPS page, choose **Enter VR** and use the in-world tablet. Aim and squeeze the trigger, or pinch with a tracked hand where available. Grip a section with one controller and cut it with the other. You can work seated for an entire booking. All saves and photos stay in the browser's local storage and IndexedDB. Export a backup before clearing site data or moving to another device.
 
 ## In the salon
 
@@ -61,7 +61,8 @@ The installer verifies the upstream installer and compiler archive against pinne
 | `npm run test:core` | Node tests against the packaged Blood module, artwork, bookings, controls and saves |
 | `npm test` | Blood unit tests followed by the Node suites |
 | `npm run verify` | Packaged digests, Blood check, rebuild, tests, site bundle and a browser booking |
-| `npm run test:browser` | Desktop and touch gameplay, marketing interactions, films, stereo WebXR with emulated controllers and hands |
+| `npm run test:browser` | Desktop and touch gameplay, recovery, marketing interactions, films, stereo WebXR with emulated controllers and hands |
+| `npm run test:restore` | Import, export, photo restoration and interrupted saves in Chrome |
 | `npm run test:profile` | Frame workload and WebGL timer samples on the local GPU |
 | `npm run test:engine` | The upstream Blood XR engine and JavaScript XR host test suites |
 | `npm run test:native` | Linux native game ABI and synthetic stereo frames |

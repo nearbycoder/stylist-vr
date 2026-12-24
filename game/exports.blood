@@ -254,7 +254,7 @@ fn report_visit(vs: Visit, mut d: [f32]) {
 @export("salon_offer")
 pub fn salon_offer(h: u64, mode: u32, seed: u32, request: i32, person: i32, seat: u32, mut data: [f32]) {
     let (lease,s) = open(h)
-    let new = offer(std.num.min(mode,MODE_COUNT - 1),seed & 0xffffff,s.game.book.tier,s.game.book.completed,request,person)
+    let new = s.game.book.offer(std.num.min(mode,MODE_COUNT - 1),seed & 0xffffff,request,person)
     if seat != 0 {
         s.game.visit = new
         new.seat(mut s.game.hair)
@@ -338,5 +338,6 @@ pub fn salon_settle(h: u64, mut d: [f32]) {
     d[5] = r.xp.to_f32()
     d[6] = r.total.to_f32()
     d[7] = if r.passed { 1.0 } else { 0.0 }
+    d[8] = r.loyalty.to_f32()
     close(move lease,move s)
 }

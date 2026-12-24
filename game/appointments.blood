@@ -47,8 +47,10 @@ fn needs_beard(r: Rule) -> bool {
     false
 }
 
-fn suitable(p: Profile, rule: Rule, mode: u32, completed: u32) -> bool {
-    if p.vip && mode == 0 && completed < 9 { return false }
+pub fn Ledger.exclusive(b: Ledger) -> bool { b.completed >= 9 && b.rep >= 80 }
+
+fn suitable(p: Profile, rule: Rule, mode: u32, exclusive: bool) -> bool {
+    if p.vip && mode == 0 && !exclusive { return false }
     if mode == 5 && !p.vip { return false }
     if mode == 4 && !p.adult { return false }
     if mode == 1 || mode == 8 { return true }
@@ -58,8 +60,9 @@ fn suitable(p: Profile, rule: Rule, mode: u32, completed: u32) -> bool {
 
 /// Reservoir selection leaves added community entries as likely as built-ins.
 /// Daily and competition seeds do not depend on the career save.
-pub fn offer(mode: u32, seed: u32, tier: u32, completed: u32, requested: i32, person: i32) -> Visit {
-    let first = mode == 0 && completed == 0 && seed == 1 && requested < 0
+pub fn Ledger.offer(b: Ledger, mode: u32, seed: u32, requested: i32, person: i32) -> Visit {
+    let tier = b.tier
+    let first = mode == 0 && b.completed == 0 && seed == 1 && requested < 0
     let recipe: u32 = 0
     let seen: u32 = 0
     for i in 0..RULE_COUNT {
@@ -78,7 +81,7 @@ pub fn offer(mode: u32, seed: u32, tier: u32, completed: u32, requested: i32, pe
     seen = 0
     for i in 0..PROFILE_COUNT {
         let p = profile(i)
-        if !suitable(p,brief,mode,completed) { continue }
+        if !suitable(p,brief,mode,b.exclusive()) { continue }
         seen += 1
         if mix_seed(seed ^ (i * 1557 + 387)) % seen == 0 { client = i }
     }

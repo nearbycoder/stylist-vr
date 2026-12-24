@@ -145,3 +145,25 @@ test('all 32 used-tool bits can pass through the float ABI without losing precis
     assert.equal(s.engine.grade().used, used)
   }
 })
+
+test('the original account migrates successful returning clients without losing purchases', async () => {
+  const a = await load()
+  a.open()
+  for (const step of instructions(a.visit)) a.whole(step)
+  a.finish()
+  assert.ok(a.purchase(1) > 0)
+  const record = structuredClone(a.record())
+  record.ledger[3] = 5
+  record.ledger[5] = 4
+  record.ledger[30] = 0
+  record.ledger[31] = 0
+  record.clients = { 0: { visits: 3, best: 100 }, 2: { visits: 1, best: 75 }, 3: { visits: 1, best: 80 } }
+  const b = await load()
+  b.open(record)
+  assert.equal(b.account.regulars, 2)
+  assert.ok(b.regular(0) && b.regular(3) && !b.regular(2))
+  assert.equal(b.account.cash, a.account.cash)
+  assert.equal(b.account.tier, 1)
+  assert.equal(b.account.completed, 5)
+  assert.equal(b.record().ledger[30], 9)
+})

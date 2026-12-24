@@ -62,6 +62,7 @@ pub fn valid_style(b: [f32]) -> bool {
 
 pub fn Hair.unpack(mut h: Hair, b: [f32]) -> bool {
     if !valid_style(b) || h.locks.len() != COUNT { return false }
+    h.let_go()
     h.beard = false
     h.etched = false
     for i in 0..DETAIL_WORDS {

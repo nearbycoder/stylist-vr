@@ -115,6 +115,9 @@ export class Studio {
   get day() {
     return this.today ?? utcDay()
   }
+  regular(id) {
+    return !!(this.account.loyalty[id >>> 5] & (1 << (id % 32)))
+  }
   open(record = null, mode = null) {
     const { engine: e } = this
     if (record && record.version === VERSION && record.slots && e.ledger(record.ledger)) {
@@ -125,6 +128,19 @@ export class Studio {
         prefs: { ...fallback.prefs, ...record.prefs },
         practice: { ...fallback.practice, ...record.practice },
       }
+    }
+    // Original releases counted every successful visit. Recover the
+    // distinct roster without rolling back existing purchases or receipts.
+    const ledger = e.ledger()
+    if (ledger[5] && !ledger[30] && !ledger[31]) {
+      ledger[5] = 0
+      for (const [key, entry] of Object.entries(this.data.clients)) {
+        if (entry.best < 80) continue
+        const id = Number(key)
+        ledger[30 + (id >>> 5)] = (ledger[30 + (id >>> 5)] | (1 << (id % 32))) >>> 0
+        ledger[5]++
+      }
+      e.ledger(ledger)
     }
     this.account = e.account()
     this.change(modes[mode] ? mode : modes[this.data.mode] ? this.data.mode : 0)
@@ -178,7 +194,12 @@ export class Studio {
     if (
       refresh ||
       !Array.isArray(this.data.pending) ||
-      this.data.pending.some((v) => !validVisit(v) || v.mode !== mode)
+      this.data.pending.some(
+        (v) =>
+          !validVisit(v) ||
+          v.mode !== mode ||
+          (mode === 0 && clients[v.client].vip && !this.account.exclusive),
+      )
     )
       this.data.pending = []
     const pending = this.data.pending
@@ -319,6 +340,7 @@ export class Studio {
     const v = this.visit,
       g = this.engine.grade()
     if (g.paid || (!g.work && !g.expired)) return null
+    const exclusive = this.account.exclusive
     const r = this.engine.settle()
     this.receipt = r
     this.sync()
@@ -334,6 +356,7 @@ export class Studio {
       log.best = Math.max(log.best, r.score)
       this.data.clients[v.client] = log
       this.history({ client: v.client, recipe: v.recipe, ...r })
+      if (this.account.exclusive !== exclusive) this.queue(true)
     }
     this.undo = []
     this.redo = []

@@ -76,6 +76,7 @@ fn Hair.hit(h: Hair, from: math.Vec3, ray: math.Vec3, tolerance: f32, zone: i32)
     let width = tolerance * tolerance
     let rank: f32 = 1000.0
     for l in h.locks {
+        if h.grip.latched && l.held_node == 0 { continue }
         if l.style.length <= 0.0 || (zone >= 0 && l.zone.to_i32() != zone) { continue }
         let step = l.style.length / STEPS.to_f32()
         let p = l.pos[0].sub(from)

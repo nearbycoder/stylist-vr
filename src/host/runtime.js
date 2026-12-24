@@ -7,8 +7,9 @@ import { installStudio } from '../art/studio.js'
 import { stationKit, equip, decorate, accessories } from '../art/tools.js'
 import { clamp, lerp } from '../art/mesh.js'
 import { pixelRatio } from './quality.js'
-import { loadEngine } from './engine.js'
-import { Studio, SAVE_KEY } from './studio.js'
+import { loadStudio } from './engine.js'
+import { Studio } from './studio.js'
+import { SalonSaves } from './storage.js'
 import { Photographer, portfolio } from './portfolio.js'
 import { StylistInput, feedbackMessages } from './input.js'
 import { Soundstage } from './sound.js'
@@ -78,11 +79,12 @@ export class Runtime {
     return !!this.studio.receipt
   }
   static async start(canvas, mode = null) {
-    const engine = await loadEngine(fetch('velour.wasm'))
+    const engine = await loadStudio()
     const game = new Runtime(engine)
     let record
     try {
-      record = JSON.parse(localStorage.getItem(SAVE_KEY))
+      game.saves = new SalonSaves(window.localStorage)
+      record = game.saves.read(engine.x.module)
     } catch {
       game.saved = false
     }
@@ -141,14 +143,15 @@ export class Runtime {
     })
   }
   persist() {
+    if (this.importing) return
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(this.studio.record()))
+      this.saves.write(this.studio.record())
       this.studio.dirty = false
       this.saved = true
     } catch {
       this.studio.dirty = false
       this.saved = false
-      this.notice('Storage unavailable. This session is in memory only.')
+      this.notice(this.saves?.message || 'Storage unavailable. This session is in memory only.')
     }
     this.emit('save')
   }

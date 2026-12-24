@@ -47,7 +47,7 @@ The raw objective format is `[kind, zone, value, variant]`. Zone −1 means the 
 - A palette entry is a readable name and 24-bit sRGB integer. Tint, foil, mixer and previews use these entries directly.
 - Append a tool descriptor with a category, icon key, effect cue, short practical instruction, training tier and optional product index. Add defaults and guidance in `content/techniques.js`. Add its model and moving joint in [tools.js](src/art/tools.js), icon in [icons.js](src/ui/icons.js), and relevant settings in [workbench.js](src/ui/workbench.js) and [tablet.js](src/ui/tablet.js).
 - Define the matching Blood tool ID and local effect. Decide whether the gesture is single-pass or continuous. Include undo, untouched protected sections, charge-on-first-use, dry and wet behavior and saved style tests.
-- The first four stock types have fixed numeric slots. For another stock type, extend the ledger, packed ABI, inventory screens, guide prices and migration together. The 32-bit used-tool and customer masks also need widening before passing 32 distinct IDs.
+- The first four stock types have fixed numeric slots. For another stock type, extend the ledger, packed ABI, inventory screens, guide prices and migration together. The grade packs 32 used-tool bits. The loyalty masks cover 64 clients. Extend the respective record and its migration before passing either limit. The legacy customer mask covers only the first 32 IDs.
 
 ### Add furniture or a room
 

@@ -70,12 +70,15 @@ pub struct Lock {
     pub old: [math.Vec3; 17] = [math.Vec3.ZERO; 17]
     pub rest: [math.Vec3; 17] = [math.Vec3.ZERO; 17]
     pub chord: [f32; 17] = [0.0f32; 17]
+    pub held_node: u64 = 0
+    pub captured: math.Vec3 = math.Vec3.ZERO
     pub last: u32 = 0
     pub kick: math.Vec3 = math.Vec3.ZERO
 }
 
 pub struct Hair {
     pub posture: Posture = Posture {}
+    grip: Grip = Grip {}
     pub locks: Vec<Lock>
     pub pattern: Vec<u32>
     pub etched: bool = false
@@ -127,6 +130,7 @@ fn follicle(i: u64, seed: u32) -> (math.Vec3, math.Vec3, u32) {
 }
 
 pub fn Hair.reset(mut h: Hair, seed: u32, length: f32, curl: f32, color: math.Vec3, beard: f32, flaws: f32) {
+    h.grip = Grip {}
     h.locks.clear()
     h.pattern.clear()
     for _ in 0..DETAIL_WORDS { h.pattern.push(0) }

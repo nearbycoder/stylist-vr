@@ -238,6 +238,8 @@ export class Salon {
     'cash xp completed rep regulars tier stations staff training branches products decor theme sales expenses tips chair floor light active awards customers'
       .split(' ')
       .forEach((k, i) => (result[k] = values[i + 1]))
+    result.loyalty = values.slice(30)
+    result.exclusive = result.completed >= 9 && result.rep >= 80
     result.stock = values.slice(23, 27)
     result.designs = values.slice(27, 30)
     return result
@@ -313,8 +315,8 @@ export class Salon {
   settle() {
     this.api.salon_settle(this.h, ...this.at.input)
     this.updateViews()
-    const [score, service, tip, team, retail, xp, total, passed] = this.input
-    return { score, service, tip, team, retail, xp, total, passed: !!passed }
+    const [score, service, tip, team, retail, xp, total, passed, loyalty] = this.input
+    return { score, service, tip, team, retail, xp, total, loyalty, passed: !!passed }
   }
   camera() {
     const { canvas, x, focusY, centerX, centerY } = this
@@ -397,6 +399,8 @@ export class Salon {
     this.render()
   }
 }
+export const loadStudio = () =>
+  loadEngine(fetch(typeof __VELOUR_MODULE__ === 'string' ? __VELOUR_MODULE__ : 'velour.wasm'))
 export async function loadEngine(input) {
   return new Salon(await Experience.load(input))
 }

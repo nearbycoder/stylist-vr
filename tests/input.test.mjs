@@ -83,3 +83,69 @@ test('loose ends hang down in room space at both limits of chair recline', async
     assert.deepEqual(e.save(), initial)
   }
 })
+
+test('lift keeps the original bundle under tension off the silhouette, then releases it', async () => {
+  const e = await loadEngine(await readFile('public/velour.wasm'))
+  e.canvas = { width: 900, height: 900 }
+  e.clientStyle({ seed: 170, curl: 0.16, length: 0.43 })
+  const c = e.controls
+  c[0] = 0
+  c[9] = 0
+  c.set([20, -1, 0.029, 1, 0, 1], 14)
+  c[26] = 1
+  for (let frame = 0; frame < 60; frame++) e.step(1 / 90)
+  const origin = e.fibers.slice()
+  const start = e.save()
+  pointRay(e, 0.71, 0.62)
+  c[18] = 1
+  e.step(1 / 90)
+  const count = e.feedback[36]
+  assert.ok(count >= 1 && count < 120, 'a small bundle was captured: ' + count)
+  const touch = () =>
+    e.stroke({
+      tool: 20,
+      point: Array.from(e.feedback.slice(6, 9)),
+      drag: Array.from(e.feedback.slice(9, 12)),
+      serial: 319,
+    })
+  assert.equal(touch(), count)
+  for (let frame = 1; frame <= 16; frame++) {
+    pointRay(e, 0.71 + frame * 0.016, 0.62 - frame * 0.016)
+    e.step(1 / 90)
+    assert.equal(e.feedback[4], 1)
+    assert.equal(e.feedback[35], 1)
+    assert.equal(e.feedback[36], count)
+    touch()
+  }
+  const after = e.save()
+  const moved = []
+  for (let i = 0; i < 384; i++) {
+    assert.deepEqual(
+      e.fibers.slice(i * 84, i * 84 + 3),
+      origin.slice(i * 84, i * 84 + 3),
+      'roots must stay on the scalp',
+    )
+    const q = i * 25
+    if (start[q + 15] !== after[q + 15]) {
+      let shift = 0
+      for (let k = 1; k <= 16; k++) {
+        const j = i * 84 + k * 4
+        shift = Math.max(shift, e.fibers[j] - origin[j])
+        const length = Math.hypot(...e.fibers.slice(j, j + 3).map((v, a) => v - e.fibers[j - 4 + a]))
+        assert.ok(length < (start[q] / 16) * 1.35, 'grabbing cannot tear the chain: ' + length)
+      }
+      moved.push(shift)
+      assert.ok(after[q + 21] > 0.18, 'upward movement must create lasting lift')
+    } else assert.deepEqual(after.slice(q, q + 25), start.slice(q, q + 25))
+  }
+  assert.equal(moved.length, count)
+  assert.ok(
+    moved.some((x) => x > 0.048),
+    'captured nodes should follow the drag: ' + moved,
+  )
+  c[18] = 0
+  for (let i = 0; i < 90; i++) e.step(1 / 90)
+  assert.equal(e.feedback[36], 0)
+  assert.equal(e.feedback[4], 0)
+  assert.deepEqual(e.save(), after, 'releasing the bundle keeps the new style')
+})

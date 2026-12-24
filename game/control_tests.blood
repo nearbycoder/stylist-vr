@@ -47,3 +47,31 @@ test "a frontal gesture cannot grab a lock through the neck or the cape" {
     assert h.hit(v(0.0,-0.213,0.82),math.Vec3.NEG_Z,0.018,-1).zone == -1
     assert h.hit(v(0.0,-0.212,-0.82),math.Vec3.Z,0.018,-1).zone >= 0
 }
+
+test "a second hand works only through the bundle between the fingers" {
+    let h = Hair.new()
+    h.reset(32,0.43,0.13,rgb(0x411732),0.0,0.0)
+    let point = h.locks[5].pos[14]
+    let pose = bxr.input.Pose { pos: point.add(v(0.0,0.0,0.2)), rot: math.Quat.IDENTITY }
+    let pick = Pick { zone: 1,point,distance: 0.2 }
+    h.locks[6].style.clipped = true
+    h.grasp(pose,pick,0.032,-1)
+    assert h.grip.count > 0 && h.locks[6].held_node == 0
+    pose.pos.y += 0.041
+    let _ = h.follow(pose)
+    let ends = h.locks[5].pos[14]
+    let kept = h.grip.count
+    let eligible: u32 = 0
+    for l in h.locks {
+        if l.held_node > 0 { eligible += 1 }
+    }
+    assert kept == eligible
+    let n = h.touch(Stroke { tool: SHEARS,center: ends,radius: 0.109,length: 0.05 })
+    assert n > 0 && n <= kept.to_u64()
+    // The severed pieces fall free. Releasing a grip must also clear pins
+    // on any lock that did not enter the open blades.
+    assert h.locks[5].held_node == 0 && h.grip.count == kept - n.to_u32()
+    h.let_go()
+    for l in h.locks { assert l.held_node == 0 }
+    assert h.touch(Stroke { tool: SHEARS,center: ends,radius: 0.109,length: 0.05 }) > 0
+}

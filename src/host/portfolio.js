@@ -116,6 +116,21 @@ export const portfolio = {
   async all() {
     return (await transaction('getAll')).sort((a, b) => b.when - a.when)
   },
+  async merge(photos) {
+    const db = await connect()
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('portfolio', 'readwrite')
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+      const store = tx.objectStore('portfolio')
+      try {
+        for (const photo of photos) store.put(photo)
+      } catch (error) {
+        tx.abort()
+        reject(error)
+      }
+    })
+  },
   save: (photo) => transaction('put', photo),
   remove: (id) => transaction('delete', id),
 }

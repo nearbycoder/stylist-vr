@@ -22,13 +22,14 @@
     "test:android": "node native/check.mjs --android",
     "test:site": "node tests/site.mjs",
     "test:smoke": "node tests/smoke.mjs",
-    "test:browser": "npm run test:ui && npm run test:site && npm run test:xr",
+    "test:browser": "npm run test:ui && npm run test:restore && npm run test:site && npm run test:xr",
     "test:profile": "node tests/profile.mjs",
     "verify": "npm run check:binary && npm run check && npm run build:blood && npm test && npm run build && npm run test:smoke",
     "format": "prettier --write \"src/**/*.{js,css}\" \"scripts/*.{js,mjs,html}\" \"tests/*.mjs\" \"content/*.js\" \"public/*.html\" native/check.mjs",
     "gallery": "node scripts/capture.mjs gallery",
     "films": "node scripts/record.mjs velour && node scripts/record.mjs ritual",
-    "test:engine": "node scripts/blood.mjs engine && node --test vendor/blood-xr/host/xr/*.test.mjs"
+    "test:engine": "node scripts/blood.mjs engine && node --test vendor/blood-xr/host/xr/*.test.mjs",
+    "test:restore": "node tests/restore.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/cormorant-garamond": "5.3.1",

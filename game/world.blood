@@ -55,7 +55,11 @@ pub struct Game {
     grab_pos: math.Vec3 = math.Vec3.ZERO
     gripping: bool = false
     pointing_panel: bool = false
+    poking: bool = false
     buttons: u32 = 0
+    assistant_aim: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    second_hand: bool = false
+    second_down: bool = false
     wrist: f32 = 0.0
     action: f32 = 0.0
 }
@@ -69,7 +73,7 @@ fn setup(mut w: bxr.World) -> Game {
     loco.on_page = false
     let hair = Hair.new()
     hair.reset(17,0.38,0.38,rgb(0x853821),0.0,0.0)
-    let g = Game { hair,visit: offer(1,17,2,0,6,0), tracker: bxr.input.Tracker.new(), loco }
+    let g = Game { hair,visit: Ledger {}.offer(1,17,6,0), tracker: bxr.input.Tracker.new(), loco }
     let surfaces = w.material(bxr.Material { shade: 81, flags: bxr.abi.MATF_TWO_SIDED })
     let skin = w.material(bxr.Material { shade: 82, flags: bxr.abi.MATF_TWO_SIDED, texture: 4 })
     let strands = w.material(bxr.Material { shade: 83, flags: bxr.abi.MATF_TWO_SIDED, texture: 4 })
@@ -78,7 +82,7 @@ fn setup(mut w: bxr.World) -> Game {
     let glow = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT,
         color: v(4.5,2.45,1.14), flags: bxr.abi.MATF_TWO_SIDED })
     for i in 0..SLOTS {
-        let k = if i > HAIR && i <= HAIR + REFLECT { i - REFLECT } else if i == EXTRA_REFLECT { EXTRA } else { i }
+        let k = if i > HAIR && i <= HAIR + REFLECT { i - REFLECT } else if i == EXTRA_REFLECT { EXTRA } else if i == LEFT { CURSOR } else { i }
         let mat = if k == HAIR { strands } else if k == FACE { skin }
             else if k == PANEL { tablet } else if k == CURSOR { glow } else { surfaces }
         // The distant reflection uses fewer ribbons per lock but the same field.

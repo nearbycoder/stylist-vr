@@ -83,6 +83,25 @@ try {
   assert.ok(afterController > 0)
   console.log('Controller stroke recorded.', afterController)
   assert.ok((await page.evaluate(() => window.draws)) > draws)
+  // The controller grip is a temporary section lift, even with the brush selected.
+  const waitForCut = (on) =>
+    page.waitForFunction(
+      (wanted) => !!(JSON.parse(localStorage.getItem('velour/studio-v2')).slots[0].grade.used & 1) === wanted,
+      on,
+      { polling: 90, timeout: 5000 },
+    )
+  const setButton = async (side, id, value) =>
+    page.evaluate(([s, id, v]) => headset.controllers[s].updateButtonValue(id, v), [side, id, value])
+  await setButton('right', 'squeeze', 1)
+  await frames(5)
+  await aim([0.18, 1.32, -0.08], [0.163, 1.36, -0.42])
+  await snap('xr-lift')
+  await setButton('right', 'squeeze', 0)
+  await frames(8)
+  await page.waitForFunction(
+    () => JSON.parse(localStorage.getItem('velour/studio-v2')).slots[0].grade.used & (1 << 20),
+  )
+  console.log('Dominant grip lifted a section and released it.')
   // Tablet center is 40.6 cm to the left and 12.8 cm down. Compute the Tools tile in world space.
   const tabletPoint = (u, v) => {
     const x = (u - 0.5) * 0.36,
@@ -101,6 +120,31 @@ try {
   await aim([0.07, 1.19, -0.037], tabletPoint(0.27, 0.277))
   await press()
   assert.ok((await label('Fine trim')) || (await label('240 mm')), 'Could not choose scissors on tablet')
+  const tap = async (u, v) => {
+    await aim([0.07, 1.19, -0.037], tabletPoint(u, v))
+    await press()
+  }
+  const tile = (id) => tap(id % 2 === 0 ? 0.265 : 0.731, (288 + 131 * Math.floor(id / 2)) / 1024)
+  const home = () => tap(0.371, 0.92)
+  await home()
+  await aim([0.12, 1.24, -0.08], [0.089, 1.301, -0.42])
+  await setButton('right', 'squeeze', 1)
+  await frames(6)
+  await aim([0.145, 1.286, -0.08], [0.121, 1.328, -0.42])
+  await aim([-0.11, 1.22, -0.1], [0.12, 1.333, -0.42], 'controllers', 'left')
+  await setButton('left', 'trigger', 1)
+  await frames(6)
+  await snap('xr-snip')
+  await setButton('left', 'trigger', 0)
+  await frames(4)
+  await setButton('right', 'squeeze', 0)
+  await frames(12)
+  await waitForCut(true)
+  await tile(7)
+  await frames(6)
+  await waitForCut(false)
+  assert.ok((await state(page)).slots[0].grade.used & (1 << 20), 'undoing the cut should keep the lift')
+  console.log('Scissors in the free hand cut a held section. Tablet undo restored it.')
   await page.evaluate(() => {
     headset.primaryInputMode = 'hand'
   })
@@ -121,8 +165,38 @@ try {
   await page.waitForFunction(
     () => !(JSON.parse(localStorage.getItem('velour/studio-v2')).slots[0].grade.used & 1),
   )
-  assert.deepEqual(errors, [])
   console.log('XR exit returned to desktop. Undo passed.')
+  await page.evaluate(() => {
+    headset.primaryInputMode = 'controller'
+  })
+  await action(page, 'xr').click()
+  await page.waitForFunction(() => Boolean(headset.activeSession))
+  await frames(12)
+  await home()
+  for (let goal = 0; goal < 3; goal++) {
+    await tile(0)
+    await tile(goal)
+    await tile(4)
+  }
+  await tap(0.853, 0.92)
+  await tile(0)
+  await tile(0)
+  await frames(9)
+  const finished = (await state(page)).slots[0]
+  assert.equal(finished.grade.score, 100)
+  assert.ok(finished.receipt.total > 80)
+  console.log(
+    'Career visit completed from the world-space tablet with ' + finished.receipt.total + ' earned.',
+  )
+  await tile(1)
+  await frames(16)
+  await snap('xr-pay')
+  await tile(0)
+  await frames(6)
+  assert.notEqual((await state(page)).slots[0].visit.seed, finished.visit.seed, 'next client not seated')
+  await page.evaluate(() => headset.activeSession.end())
+  await frame(page)
+  assert.deepEqual(errors, [])
 } catch (error) {
   console.error('Tablet trace', await page.evaluate(() => window.tabletLabels?.slice(-25)))
   await snap('xr-failure').catch(() => {})

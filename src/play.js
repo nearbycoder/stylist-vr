@@ -492,7 +492,8 @@ try {
   const game = await Runtime.start($('view'), mode !== null && modes[Number(mode)] ? Number(mode) : null)
   const ui = new StudioUI(game)
   $('loading').hidden = true
-  if (!game.saved) game.notice('Browser storage is unavailable. This session is in memory only.')
+  if (game.saves?.message) game.notice(game.saves.message)
+  else if (!game.saved) game.notice('Browser storage is unavailable. This session is in memory only.')
 } catch (error) {
   console.error(error)
   $('loading').innerHTML =

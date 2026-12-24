@@ -17,6 +17,7 @@ Tapping an objective selects the tool and target values. It leaves the styling t
 | Action | Control |
 | --- | --- |
 | Use a tool | Press and drag on a lock. Hold to wash, dry or style with heat |
+| Pick up a section | Choose **Lift** and drag it out, up or sideways. Release to let it fall |
 | Turn or tilt | Drag outside the hair. Right drag or Shift-drag also works |
 | Zoom | Pinch with two fingers, mouse wheel or + and − |
 | Raise, lower or rotate | Chair controls or arrow keys |
@@ -35,6 +36,8 @@ For detailed work select **Fringe**, **Crown**, **Left side**, **Right side**, *
 Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR permission if prompted, and face your working position. If VR is unavailable, the flat studio remains playable. Everything needed for a booking is on the in-world tablet.
 
 - Point the tool hand at a lock and squeeze the trigger. With tracked hands, aim and pinch. Twist while using the curling iron to vary the curl. Holding the second controller's grip and moving it sideways or vertically turns or raises the chair.
+- Grip the tool controller to gather a small section. Pull away from the head, keeping the grip closed. Aim the other controller at the exposed hair and squeeze its trigger to work on the held locks. A cut frees the severed ends. Release the grip before selecting another section.
+- With hands, choose **Lift** and pinch to gather hair. You can also pinch near the head with the other hand first and use the preferred hand to work. Tap the tablet with an index fingertip, then withdraw it before tapping again.
 - Use **Tools** on the tablet to select an instrument. A or X cycles tools. B or Y hides or summons the tablet. **Brief** shows the reference and requested steps. Use **Chair** to work from another side.
 - In **Comfort**, set the tool hand, seated mode, precision assistance, reach and tablet size. Choose **Calibrate** while facing forward. You can work from a stationary seat. Switch to **Light** detail if the device needs more headroom.
 - By default, aim a teleport with a forward stick push and release to land. Use the right stick sideways to turn. Choose both movement types to use the left stick for continuous movement. Turn options include 30°, 45° and smooth.
@@ -56,8 +59,10 @@ Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR
 
 Start with $160 and one station. My salon lists the cost and prerequisites of every upgrade. Training unlocks tools and more demanding work. A second workstation makes room for the first employee. Staff training, new branches and a product line contribute to income at checkout. Each location remembers its own chair, flooring, lighting and wall choices. Practice modes keep a separate design and leave the career account alone.
 
+A career result of 80% or better brings that individual into your regular clientele. A successful return earns an extra $8 in tips. Your appointments can include exclusive clients after nine completed services while your reputation is at least 80%. See **My salon → Records** for visit counts and each client's best result.
+
 Barbershop emphasizes guarded cuts and facial hair. Makeover changes shape and color. Bridal Studio concentrates on pinned work. Fashion Week rewards a strong creative direction. Hair Emergency begins with damage. Daily Challenge uses the date in UTC and keeps your best score. ASMR hides the target. Competition starts timing on the first effective stroke and disables the section shortcut.
 
 ## Save and recover
 
-Each mode has an active chair. Switching modes saves the current style. A new client replaces the active visit within that mode. Save a photograph first if you want a reusable copy. The browser stores the account and appointments in localStorage, and photographs in IndexedDB. Neither follows you automatically to a new browser, device or site origin. From Settings use **Export save** for a JSON backup and **Import save** to restore it. A restore replaces the salon and merges the portfolio. Private browsing or a full storage quota can prevent saving.
+Each mode has an active chair. Switching modes saves the current style. A new client replaces the active visit within that mode. Save a photograph first if you want a reusable copy. The browser stores the account and appointments in localStorage, and photographs in IndexedDB. Neither follows you automatically to a new browser, device or site origin. From Settings use **Export save** for a JSON backup and **Import save** to restore it. A restore replaces the salon and merges the portfolio. When space permits, the salon keeps the previous valid autosave. If the current copy is unreadable, it keeps the damaged data separately and attempts to open the previous version. If another tab saves the same salon first, export your copy before reloading. Private browsing or a full storage quota can prevent saving.

@@ -54,7 +54,7 @@ export function appointments(app) {
     const r = recipes[job.recipe],
       p = clients[job.client],
       flags = p.vip ? ' · ' + p.age : ''
-    const count = s.data.clients[p.id]?.visits || 0
+    const count = g.career ? s.data.clients[p.id]?.visits || 0 : 0
     return (
       '<article class="ticket"><div class="metrics"><b>' +
       esc(p.name) +
@@ -67,7 +67,11 @@ export function appointments(app) {
       esc(r.request) +
       '</p><div class="metrics"><small>' +
       personalities[p.personality][0] +
-      (count ? ' · ' + count + ' prior visits' : '') +
+      (g.career && s.regular(p.id)
+        ? ' · Regular · +$8 at 80%'
+        : count
+          ? ' · ' + count + (count === 1 ? ' prior visit' : ' prior visits')
+          : '') +
       '</small>' +
       btn('take ' + i, 'Seat client', 'chair', 'btn') +
       '</div></article>'
@@ -235,7 +239,8 @@ export function receipt(app) {
     ? '<div class="payout">' +
       [
         ['Service', r.service],
-        ['Tip', r.tip],
+        ['Tip', r.tip - (r.loyalty || 0)],
+        ['Loyalty', r.loyalty],
         ['Team', r.team],
         ['Retail', r.retail],
       ]

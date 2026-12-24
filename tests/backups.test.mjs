@@ -61,3 +61,46 @@ test('invalid ledger, history, tasks, photos and preference values are rejected 
     assert.throws(() => validateBackup(copy, module), undefined, String(tamper))
   }
 })
+
+const memory = () => {
+  const items = new Map()
+  return {
+    getItem: (k) => items.get(k) ?? null,
+    setItem: (k, v) => items.set(k, String(v)),
+    removeItem: (k) => items.delete(k),
+  }
+}
+
+test('a malformed autosave cannot overwrite the previous valid visit or its own recovery copy', async () => {
+  const { SalonSaves, RECOVERED, PREVIOUS } = await import('../src/host/storage.js')
+  const { SAVE_KEY } = await import('../src/host/studio.js')
+  const { bundle, module } = await saved()
+  const browser = memory()
+  const first = new SalonSaves(browser)
+  assert.equal(first.read(module), null)
+  first.write(bundle.studio)
+  const changed = structuredClone(bundle.studio)
+  changed.brand = 'Test title'
+  first.write(changed)
+  assert.ok(browser.getItem(PREVIOUS))
+  browser.setItem(SAVE_KEY, '{"partial":true}')
+  const returning = new SalonSaves(browser)
+  assert.deepEqual(returning.read(module), bundle.studio)
+  returning.write(bundle.studio)
+  assert.equal(browser.getItem(RECOVERED), '{"partial":true}')
+  assert.deepEqual(JSON.parse(browser.getItem(SAVE_KEY)), bundle.studio)
+  assert.equal(JSON.parse(browser.getItem(PREVIOUS)).ledger[1], 172)
+})
+test('stale tabs cannot roll back the active booking', async () => {
+  const { SalonSaves } = await import('../src/host/storage.js')
+  const { bundle, module } = await saved()
+  const browser = memory()
+  const first = new SalonSaves(browser)
+  const other = new SalonSaves(browser)
+  first.read(module)
+  first.write(bundle.studio)
+  const copy = other.read(module)
+  first.write({ ...bundle.studio, brand: 'New studio' })
+  assert.throws(() => other.write(copy), /another tab/)
+  assert.equal(new SalonSaves(browser).read(module).brand, 'New studio')
+})

@@ -364,7 +364,15 @@ export class Tablet {
           action(c.name, go(s.offer(v.mode, null, c.id)), c.age + ' · ' + Math.round(c.length * 100) + ' cm'),
         )
       else {
-        items = s.queue().map((job) => action(clients[job.client].name, go(job), recipes[job.recipe].name))
+        items = s
+          .queue()
+          .map((job) =>
+            action(
+              clients[job.client].name + (g.career && s.regular(job.client) ? ' · Regular' : ''),
+              go(job),
+              recipes[job.recipe].name,
+            ),
+          )
         if (v.mode !== 7) items.push(action('Refresh', () => s.queue(true)))
       }
       return heading('Booking book', 'Choose your next client.', items)
@@ -501,6 +509,8 @@ export class Tablet {
       link('Turn', 'settings', 'Right stick'),
       link('Tablet', 'settings', 'B or Y to recall'),
       link('Cycle tools', 'tools', 'A or X'),
+      link('Lift a section', 'tools', 'Grip with your tool hand'),
+      link('Work held hair', 'tools', 'Other trigger while gripping'),
       link('Save looks', 'portfolio'),
     ])
   }

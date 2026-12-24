@@ -1,4 +1,4 @@
-import { Studio, validVisit, decodeStyle, SAVE_KEY } from './studio.js'
+import { Studio, validVisit, decodeStyle } from './studio.js'
 import { portfolio } from './portfolio.js'
 import { Experience } from '../../vendor/blood-xr/host/core.js'
 import { Salon } from './engine.js'
@@ -36,6 +36,7 @@ function receipt(r) {
     plain(r) &&
       bounded(r.score, 100) &&
       typeof r.passed === 'boolean' &&
+      (r.loyalty === undefined || bounded(r.loyalty, r.tip)) &&
       [r.service, r.tip, r.team, r.retail, r.xp, r.total].every(money) &&
       r.total === r.service + r.tip + r.team + r.retail,
   )
@@ -86,69 +87,75 @@ export function validateBackup(bundle, module) {
   requireValid(bundle?.game === 'Velour' && bundle.studio?.version === 2)
   const data = bundle.studio
   const e = new Salon(Experience.of(module))
-  requireValid(
-    Array.isArray(data.ledger) &&
-      e.ledger(data.ledger) &&
-      index(modes, data.mode) &&
-      plain(data.slots) &&
-      Object.hasOwn(data.slots, data.mode) &&
-      Array.isArray(data.pending) &&
-      data.pending.length <= 3,
-  )
-  requireValid(
-    plain(data.clients) &&
-      plain(data.best) &&
-      plain(data.daily) &&
-      plain(data.practice) &&
-      bounded(data.signatures, 1e9),
-  )
-  for (const name of ['brand', 'line'])
-    requireValid(typeof data[name] === 'string' && data[name].length <= 28)
-  for (const key of ['theme', 'chair', 'floor', 'light']) requireValid(bounded(data.practice[key], 3))
-  requireValid(
-    bounded(data.practice.stations, 5) &&
-      data.practice.stations >= 1 &&
-      bounded(data.practice.products, 4) &&
-      bounded(data.practice.active, 2),
-  )
-  for (const [key, item] of Object.entries(data.clients))
-    requireValid(id(clients, key) && bounded(item?.visits, 1000000) && bounded(item?.best, 100))
-  for (const [key, value] of Object.entries(data.best)) requireValid(id(modes, key) && bounded(value, 100))
-  for (const [key, value] of Object.entries(data.daily)) requireValid(day(key) && bounded(value, 100))
-  requireValid(Array.isArray(data.history) && data.history.length <= 100)
-  data.history.forEach(historyItem)
-  preferences(data.prefs, new Studio(e).prefs)
-  for (const job of data.pending) validateBooking(job)
-  for (const [mode, entry] of Object.entries(data.slots)) {
-    requireValid(id(modes, mode) && entry?.visit?.mode === Number(mode))
-    validateBooking(entry.visit)
-    validateGrade(entry.grade, entry.visit)
-    requireValid(index(accessories, entry.accessory) && entry.grade.paid === (entry.receipt != null))
-    if (entry.receipt) receipt(entry.receipt)
-    e.offer(entry.visit, true)
-    requireValid(e.resume(entry.visit, entry.grade) && e.restore(decodeStyle(entry.hair)))
-  }
-  requireValid(Array.isArray(bundle.photos))
-  const ids = new Set()
-  for (const p of bundle.photos) {
-    validateBooking(p.visit)
+  try {
     requireValid(
-      typeof p.name === 'string' &&
-        p.name.length <= 128 &&
-        typeof p.id === 'string' &&
-        p.id.length > 0 &&
-        p.id.length <= 128 &&
-        !ids.has(p.id) &&
-        number(p.when, 1e14) &&
-        bounded(p.score, 100) &&
-        index(accessories, p.accessory),
+      Array.isArray(data.ledger) &&
+        e.ledger(data.ledger) &&
+        index(modes, data.mode) &&
+        plain(data.slots) &&
+        Object.hasOwn(data.slots, data.mode) &&
+        Array.isArray(data.pending) &&
+        data.pending.length <= 3,
     )
-    ids.add(p.id)
-    requireValid(e.restore(decodeStyle(p.hair)))
-    for (const jpeg of [p.before, p.after])
-      requireValid(typeof jpeg === 'string' && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(jpeg))
+    requireValid(
+      plain(data.clients) &&
+        plain(data.best) &&
+        plain(data.daily) &&
+        plain(data.practice) &&
+        bounded(data.signatures, 1e9),
+    )
+    for (const name of ['brand', 'line'])
+      requireValid(typeof data[name] === 'string' && data[name].length <= 28)
+    for (const key of ['theme', 'chair', 'floor', 'light']) requireValid(bounded(data.practice[key], 3))
+    requireValid(
+      bounded(data.practice.stations, 5) &&
+        data.practice.stations >= 1 &&
+        bounded(data.practice.products, 4) &&
+        bounded(data.practice.active, 2),
+    )
+    for (const [key, item] of Object.entries(data.clients))
+      requireValid(id(clients, key) && bounded(item?.visits, 1000000) && bounded(item?.best, 100))
+    for (const [key, value] of Object.entries(data.best)) requireValid(id(modes, key) && bounded(value, 100))
+    for (const [key, value] of Object.entries(data.daily)) requireValid(day(key) && bounded(value, 100))
+    requireValid(Array.isArray(data.history) && data.history.length <= 100)
+    data.history.forEach(historyItem)
+    preferences(data.prefs, new Studio(e).prefs)
+    for (const job of data.pending) validateBooking(job)
+    for (const [mode, entry] of Object.entries(data.slots)) {
+      requireValid(id(modes, mode) && entry?.visit?.mode === Number(mode))
+      validateBooking(entry.visit)
+      validateGrade(entry.grade, entry.visit)
+      requireValid(index(accessories, entry.accessory) && entry.grade.paid === (entry.receipt != null))
+      if (entry.receipt) receipt(entry.receipt)
+      e.offer(entry.visit, true)
+      requireValid(e.resume(entry.visit, entry.grade) && e.restore(decodeStyle(entry.hair)))
+    }
+    requireValid(Array.isArray(bundle.photos))
+    const ids = new Set()
+    for (const p of bundle.photos) {
+      validateBooking(p.visit)
+      requireValid(
+        typeof p.name === 'string' &&
+          p.name.length <= 128 &&
+          typeof p.id === 'string' &&
+          p.id.length > 0 &&
+          p.id.length <= 128 &&
+          !ids.has(p.id) &&
+          number(p.when, 1e14) &&
+          bounded(p.score, 100) &&
+          index(accessories, p.accessory),
+      )
+      ids.add(p.id)
+      requireValid(e.restore(decodeStyle(p.hair)))
+      for (const jpeg of [p.before, p.after])
+        requireValid(
+          typeof jpeg === 'string' && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(jpeg),
+        )
+    }
+    return data
+  } finally {
+    e.x.free()
   }
-  return data
 }
 
 export async function exportSave(g) {
@@ -166,8 +173,18 @@ export async function importSave(g, file) {
   const bundle = JSON.parse(await file.text())
   const data = validateBackup(bundle, g.e.x.module)
   if (!window.confirm('Replace this salon with the saved one and merge its portfolio?')) return
-  await Promise.all(bundle.photos.map((p) => portfolio.save(p)))
-  localStorage.setItem(SAVE_KEY, JSON.stringify(data))
+  const old = JSON.stringify(g.studio.record())
+  g.saves.write(data, true)
+  g.importing = true
+  try {
+    if (bundle.photos.length) await portfolio.merge(bundle.photos)
+  } catch (error) {
+    // IndexedDB aborts the entire group. Undo the switch of the local ledger
+    // too, unless another tab has opened a newer salon in the meantime.
+    g.importing = false
+    g.saves.write(JSON.parse(old))
+    throw error
+  }
   g.ready = false
   g.persist = () => {}
   window.location.replace('play.html')

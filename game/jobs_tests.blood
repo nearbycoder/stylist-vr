@@ -15,7 +15,7 @@ test "an even tint and foiled highlights are distinct requests" {
 test "the first appointment is playable with the starter kit and can only be paid once" {
     let book = Ledger {}
     let h = Hair.new()
-    let visit = offer(0,1,0,0,-1,-1)
+    let visit = book.offer(0,1,-1,-1)
     assert visit.client == 0 && visit.recipe == 0
     visit.seat(mut h)
     let before = book.cash
@@ -33,7 +33,7 @@ test "the first appointment is playable with the starter kit and can only be pai
 test "using color across sections consumes a single unit and a missed brush costs nothing" {
     let b = Ledger {}
     let h = Hair.new()
-    let visit = offer(0,1,0,0,-1,-1)
+    let visit = b.offer(0,1,-1,-1)
     visit.seat(mut h)
     assert visit.use_tool(mut h,mut b,Stroke { tool: TINT, center: v(2.0,2.0,0.0) }) == 0
     assert b.stock[0] == 4 && visit.work == 0
@@ -68,7 +68,7 @@ test "account round trip keeps per-location designs, team, spending and stock" {
 test "timer starts with the first style change and locks at the competition bell" {
     let b = Ledger {}
     let h = Hair.new()
-    let visit = offer(9,41,0,0,2,-1)
+    let visit = b.offer(9,41,2,-1)
     visit.seat(mut h)
     visit.tick(120.0)
     assert visit.seconds == 0.0
@@ -81,7 +81,7 @@ test "timer starts with the first style change and locks at the competition bell
 test "holding a brush still does not farm points or change the number of paid strokes" {
     let b = Ledger {}
     let h = Hair.new()
-    let visit = offer(0,1,0,0,-1,-1)
+    let visit = b.offer(0,1,-1,-1)
     visit.seat(mut h)
     let action = Stroke { tool: BRUSH,whole: true,serial: 5 }
     assert visit.use_tool(mut h,mut b,action) == 384

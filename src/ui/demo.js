@@ -1,5 +1,5 @@
 import { pixelRatio } from '../host/quality.js'
-import { loadEngine } from '../host/engine.js'
+import { loadStudio } from '../host/engine.js'
 import { clients, tools } from '../../content/catalog.js'
 import { looks, toolDemos } from '../../content/showcase.js'
 import { installStudio } from '../art/studio.js'
@@ -21,7 +21,7 @@ export function prepareLook(e, look, styled = true) {
 
 export class Showcase {
   static async mount(canvas) {
-    const e = await loadEngine(fetch('velour.wasm'))
+    const e = await loadStudio()
     await e.mount(canvas)
     stationKit(e)
     const view = new Showcase(e)

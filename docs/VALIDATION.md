@@ -2,13 +2,14 @@
 
 ## What was exercised
 
-The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 780M. Touch coverage uses a phone viewport and synthesized touch input. The headset suite injects the IWER Quest 3 profile into Chrome. It drives the WebXR API, starts a stereo session, uses a virtual controller to brush hair and choose scissors on the world-space tablet, performs a tracked-hand pinch cut, leaves the session and undoes the cut. A physical headset was unavailable.
+The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 780M. Touch coverage uses a phone viewport and synthesized touch input. The headset suite injects the IWER Quest 3 profile into Chrome. It drives the WebXR API, starts a stereo session, uses a virtual controller to brush hair and choose scissors on the world-space tablet, lifts a section, cuts it with the free hand, undoes the cut, performs a tracked-hand pinch cut, leaves the session and undoes that cut. It reenters VR, completes a client brief from the tablet, collects the $107 payment and takes the next booking. A physical headset was unavailable.
 
 | Command | Evidence |
 | --- | --- |
 | `npm run verify` | Compiler typecheck, fresh WebAssembly build, simulation and Node tests, site build and one Chrome appointment |
 | `npm run test:engine` | Upstream ABI, geometry, input, interaction, world, session and host tests |
 | `npm run test:ui` | Desktop and touch strokes, undo, guidance, perfect first payout, save and reload, portfolio, upgrade, interior, color, beard, mode and settings |
+| `npm run test:restore` | Download and import a backup with editable portfolio, recover a damaged local save |
 | `npm run test:site` | Responsive layout, campaign controls, both films with captions and seeking, WebGL looks, tools, rooms, comparison sliders, all mode links and launch |
 | `npm run test:xr` | Stereo emulator, controller, hand, virtual tablet and desktop return |
 | `npm run test:profile` | Workload report in `test-results/profile.json` |

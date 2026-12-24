@@ -59,7 +59,7 @@ export class StylistInput {
     const settings = game.settings
     if (!this.pressed) this.start()
     const now = performance.now()
-    const id = settings.tool
+    const id = b[35] ? 20 : settings.tool
     const dx = b[9],
       dy = b[10],
       dz = b[11]
@@ -72,9 +72,8 @@ export class StylistInput {
         0.038,
         0.72,
       )
-    const options = { ...settings, point, drag: [dx, dy, dz], force }
+    const options = { ...settings, tool: id, point, drag: [dx, dy, dz], force }
     if (id === 8) options.length = clamp(settings.length + b[20], 0.24, 1)
-    if (id === 20 && dy >= -0.001) options.drag[1] = Math.max(dy, Math.min(dt, 0.04) * 0.38)
     const n = game.studio.apply(options)
     if (n < 0) {
       this.rejected = true
@@ -84,12 +83,11 @@ export class StylistInput {
     if (n) {
       this.didWork = true
       this.lastHit = now
-      this.effect(Array.from(b.subarray(21, 24)), b[13], n)
+      this.effect(Array.from(b.subarray(21, 24)), b[13], n, id)
     }
   }
-  effect(position, hand, n) {
-    const { game, e } = this,
-      id = game.settings.tool
+  effect(position, hand, n, id = this.game.settings.tool) {
+    const { game, e } = this
     const tool = tools[id]
     game.sound.play(tool.sound, position, 0.61 + Math.min(0.22, n / 115))
     const now = performance.now()
@@ -124,6 +122,10 @@ export class StylistInput {
       if (b[17] === 2) game.togglePanel()
       if (b[18] || b[19]) game.chair(b[18], b[19])
       game.tablet?.point(b[14], b[15], !!b[16])
+      // One undo step per instrument, including a cut made by the free
+      // hand while a grip holds the hair away from the head.
+      if (this.pressed && this.second !== !!b[37]) this.end()
+      this.second = !!b[37]
       if (b[12] && b[4]) {
         this.use(dt)
       } else if (!b[12]) this.end()

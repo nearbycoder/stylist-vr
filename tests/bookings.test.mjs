@@ -73,3 +73,39 @@ test('reloading a paid career booking never creates a duplicate payout or stock'
   assert.equal(b.restore(damaged), false)
   assert.deepEqual(b.save(), hair)
 })
+
+test('regulars count distinct clients and their successful repeat appointments earn loyalty tips', async () => {
+  const a = await engine()
+  const earn = (e, id) => {
+    const v = e.offer({ mode: 0, recipe: 0, client: id, seed: 29 }, true)
+    for (const step of instructions(v)) e.stroke({ ...step, whole: true })
+    return e.settle()
+  }
+  const first = earn(a, 0)
+  assert.equal(first.total, 107)
+  assert.equal(a.account().regulars, 1)
+  const b = await engine()
+  assert.ok(b.ledger(a.ledger()))
+  const repeat = earn(b, 0)
+  assert.equal(b.account().regulars, 1)
+  assert.equal(repeat.loyalty, 8)
+  assert.equal(repeat.tip, first.tip + repeat.loyalty)
+  assert.equal(earn(b, 1).loyalty, 0)
+  assert.equal(b.account().regulars, 2)
+  assert.equal(b.account().completed, 3)
+  assert.equal(b.account().cash, 160 + first.total + repeat.total + 107)
+})
+test('exclusive career clients expect nine visits and an 80% reputation', async () => {
+  const s = await engine()
+  const eligible = (n, rep) => {
+    const b = s.ledger()
+    b[3] = n
+    b[4] = rep
+    assert.ok(s.ledger(b))
+    for (let seed = 10; seed < 510; seed++) if (clients[s.offer({ mode: 0, seed }).client].vip) return true
+    return false
+  }
+  assert.equal(eligible(8, 100), false)
+  assert.equal(eligible(9, 79), false)
+  assert.equal(eligible(9, 80), true)
+})

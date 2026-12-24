@@ -1,4 +1,5 @@
 import { build, context } from 'esbuild'
+import { createHash } from 'node:crypto'
 import { cp, copyFile, rm, writeFile, mkdir, readFile } from 'node:fs/promises'
 import { existsSync, watch } from 'node:fs'
 import { verify } from './release.mjs'
@@ -39,7 +40,17 @@ await writeFile(
   ),
 )
 await writeFile('dist/.nojekyll', '')
+// The entry modules, styles and Wasm have stable names for static hosts.
+// Version each reference by its contents. Shared chunks already carry hashes.
+const revision = async (name) =>
+  createHash('sha256')
+    .update(await readFile(dir + '/' + name))
+    .digest('hex')
+    .slice(0, 16)
 const config = {
+  define: {
+    __VELOUR_MODULE__: JSON.stringify('velour.wasm' + (dev ? '' : '?v=' + (await revision('velour.wasm')))),
+  },
   entryPoints: ['play', 'site']
     .filter((name) => existsSync('src/' + name + '.js'))
     .map((name) => 'src/' + name + '.js'),
@@ -64,4 +75,18 @@ if (dev) {
   })
   const { url } = await serve({ port: Number(process.env.PORT || 4179) })
   console.log('Velour is open at ' + url)
-} else await build(config)
+} else {
+  await build(config)
+  for (const [html, entry] of [
+    ['index', 'site'],
+    ['play', 'play'],
+  ]) {
+    const path = dir + '/' + html + '.html'
+    let page = await readFile(path, 'utf8')
+    for (const ext of ['css', 'js']) {
+      const file = entry + '.' + ext
+      page = page.replace('"' + file + '"', '"' + file + '?v=' + (await revision(file)) + '"')
+    }
+    await writeFile(path, page)
+  }
+}

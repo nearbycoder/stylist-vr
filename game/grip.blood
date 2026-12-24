@@ -1,0 +1,80 @@
+namespace velour
+
+/// The pinch constraint is transient. The sweep, detangling and lift applied
+/// during a drag are ordinary edits, so they survive release, undo and saving.
+@derive(Copy)
+struct Grip {
+    latched: bool = false
+    count: u32 = 0
+    start: Pick = Pick {}
+    handle: math.Vec3 = math.Vec3.ZERO
+    delta: math.Vec3 = math.Vec3.ZERO
+}
+
+fn Hair.let_go(mut h: Hair) {
+    if !h.grip.latched { return }
+    for l in mut h.locks { l.held_node = 0 }
+    h.grip = Grip {}
+}
+
+fn Hair.grasp(mut h: Hair, aim: bxr.input.Pose, pick: Pick, radius: f32, zone: i32) {
+    h.let_go()
+    let a = Stroke { tool: GATHER,center: pick.point,radius,zone }
+    h.grip.start = pick
+    h.grip.handle = aim.rot.conjugate().mul_vec3(pick.point.sub(aim.pos))
+    for l in mut h.locks {
+        if l.zone == 6 || l.style.length < 0.009 || l.style.braid != 0 || !applies(l,a) { continue }
+        let t = contact(l,a)
+        if t < 0.0 { continue }
+        let j = std.num.max(1u64,(t * STEPS.to_f32() + 0.5).to_u64())
+        l.held_node = j
+        l.captured = l.pos[j]
+        h.grip.latched = true
+        h.grip.count += 1
+    }
+}
+
+/// Project backwards from the pin, then forwards from the fixed follicle.
+/// Extra travel rolls onto the arc instead of stretching the guide. The
+/// part below the fingers swings freely. Dampen release velocity at the pin.
+fn Lock.pull(mut l: Lock, delta: math.Vec3, p: Posture) {
+    let pin = l.held_node
+    if pin == 0 { return }
+    let target = p.project(l.captured.add(delta),0.02)
+    let old = l.pos
+    let move_by = target.sub(l.pos[pin])
+    for j in 1..=STEPS {
+        l.pos[j] = l.pos[j].add(move_by.scale(sat(j.to_f32() / pin.to_f32())))
+    }
+    for _ in 0..3u32 {
+        l.pos[pin] = target
+        for k in 1..pin {
+            let j = pin - k
+            let next = l.pos[j+1]
+            let diff = l.pos[j].sub(next)
+            l.pos[j] = next.add(diff.normalize_or_zero().scale(l.chord[j+1]))
+        }
+        for j in 1..=STEPS {
+            let prev = l.pos[j-1]
+            let diff = l.pos[j].sub(prev)
+            let point = prev.add(diff.normalize_or_zero().scale(l.chord[j]))
+            l.pos[j] = p.project(point,0.022 * sat(j.to_f32() * l.style.length * 1.8))
+        }
+    }
+    for j in 1..=STEPS {
+        l.old[j] = l.pos[j].lerp(old[j],if j <= pin { 0.095 } else { 0.31 })
+    }
+}
+
+fn Hair.follow(mut h: Hair, aim: bxr.input.Pose) -> Pick {
+    let at = h.grip.start
+    let request = aim.point(h.grip.handle).sub(at.point)
+    let delta = request.scale(0.32 / std.f32.max(0.32,request.length()))
+    for l in mut h.locks {
+        if l.held_node != 0 { l.pull(delta,h.posture) }
+    }
+    h.grip.delta = delta
+    at.point = at.point.add(delta)
+    at.distance = at.point.distance(aim.pos)
+    at
+}

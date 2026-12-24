@@ -28,6 +28,7 @@ fn Game.xr_tools(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, fresh: bool)
         let yaw = if fresh { 0.0f32 } else { bxr.input.heading(f.head) }
         g.desk = bxr.input.Pose { pos: at,rot: math.Quat.from_rotation_y(yaw) }
         g.pointing_panel = false
+        g.poking = false
         g.gripping = false
     }
     let tablet = g.desk.compose(bxr.input.Pose {
@@ -38,6 +39,9 @@ fn Game.xr_tools(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, fresh: bool)
     place(mut w,g.items[FRAME],tablet,math.Vec3.splat(size),0.0,menus)
     let other = 1 - preferred
     let hand = actors[other]
+    let near_head = hand.pinch.distance(v(0.0,g.height,-g.distance)) < 0.26
+    let hold_hair = hand.active && hand.kind == bxr.abi.HAND_TRACKED_HAND && hand.select.held
+        && (if g.active { g.hand == other && g.hair.grip.latched } else { near_head })
     let gripping = hand.active && hand.grab.held && !hand.select.held
     if gripping && g.gripping {
         let drag = hand.pinch.sub(g.grab_pos)
@@ -56,20 +60,29 @@ fn Game.xr_tools(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, fresh: bool)
     if bits & bxr.abi.BTN_PRIMARY != 0 && g.buttons & bxr.abi.BTN_PRIMARY == 0 { g.feedback[17] = 1.0 }
     g.buttons = bits
     g.input = a.active
-    g.active = a.active && a.select.held
-    if !g.active { g.pointing_panel = false }
-    if !a.active { return }
-    g.aim = a.aim
     let bare = a.kind == bxr.abi.HAND_TRACKED_HAND
+    let lifting = (!bare && g.hand == preferred && a.grab.held) || (g.hand == other && hold_hair)
+    g.active = a.active && (a.select.held || lifting)
+    if !g.active { g.pointing_panel = false }
+    if !a.active {
+        g.poking = false
+        return
+    }
+    g.aim = a.aim
     let ray = a.aim.forward()
     let hover = panel_point(tablet,a.aim,size)
     let near = tablet.rot.conjugate().mul_vec3(a.tip.sub(tablet.pos)).scale(1.0 / size)
     let poke = bare && near.z.abs() < 0.023 && near.x.abs() < 0.18 && near.y.abs() < 0.24
-    if menus && (poke || hover.x >= 0.0) && (!g.active || a.select.down || g.pointing_panel) {
+    // Require a withdrawal before another fingertip activation. A page
+    // transition under a resting finger must never confirm another action.
+    let actuated = a.select.down && !g.poking
+    let tap = menus && poke && near.z.abs() <= 0.006 && !g.poking && !g.active
+    g.poking = (g.poking && bare && near.z.abs() < 0.026) || tap || (poke && a.select.down)
+    if menus && (poke || hover.x >= 0.0) && (!g.active || a.select.down || g.pointing_panel) && !lifting {
         g.feedback[14] = if poke { near.x / 0.36 + 0.5 } else { hover.x }
         g.feedback[15] = if poke { 0.5 - near.y / 0.48 } else { hover.y }
-        if a.select.down { g.feedback[16] = 1.0
-            g.pointing_panel = true }
+        if tap || actuated { g.feedback[16] = 1.0 }
+        if a.select.down { g.pointing_panel = true }
         let center = if poke { a.tip.add(tablet.rot.mul_vec3(v(0.0,0.0,0.006))) }
             else { a.aim.pos.add(ray.scale(hover.z - 0.005)) }
         let marker = bxr.input.Pose { pos: center,rot: tablet.rot }
@@ -83,17 +96,27 @@ fn Game.xr_tools(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, fresh: bool)
     let twist = a.aim.rot.mul_vec3(math.Vec3.Y)
     if a.select.down { g.wrist = twist.x }
     if a.select.held { g.feedback[20] = std.f32.clamp((twist.x - g.wrist) * 0.21,-0.24,0.24) }
-    if bare && a.pinch.distance(v(0.0,g.height,-g.distance)) < 0.267 {
+    if bare && (a.pinch.distance(v(0.0,g.height,-g.distance)) < 0.267 || g.hair.grip.count > 0 && g.hair.grip.start.distance < 0.13) {
         g.aim.pos = a.pinch.sub(ray.scale(0.012))
     }
-    if !bare && a.grab.held {
+    if lifting {
         g.feedback[35] = 1.0
+        let second = actors[1 - g.hand]
+        g.second_hand = second.active && !gripping && c[14].to_u32() != GATHER
+        g.second_down = g.second_hand && second.select.held
+        g.assistant_aim = second.aim
+        if second.kind == bxr.abi.HAND_TRACKED_HAND && second.pinch.distance(v(0.0,g.height,-g.distance)) < 0.32 {
+            g.assistant_aim.pos = second.pinch.sub(second.aim.forward().scale(0.012))
+        }
     }
 }
 
 fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.input.Pose, fresh: bool) {
     let c = g.config
     let was = g.active
+    let prior_second = g.second_down
+    g.second_hand = false
+    g.second_down = false
     g.feedback = [0.0f32;64]
     g.feedback[0] = g.yaw
     g.feedback[1] = g.height
@@ -106,9 +129,12 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
     put3(mut g.feedback,29,f.head.forward())
     put3(mut g.feedback,32,f.head.rot.mul_vec3(math.Vec3.Y))
     g.action = sat(g.action - f.dt * 5.5)
-    for i in [TOOL,JOINT,CURSOR,PANEL,FRAME,BEAM,FX] { w.set_shown(g.items[i],false) }
-    if c[19] < 0.5 { g.active = false
-            return }
+    for i in [TOOL,JOINT,CURSOR,PANEL,FRAME,BEAM,FX,LEFT] { w.set_shown(g.items[i],false) }
+    if fresh || c[19] < 0.5 || c[40] > 0.5 { g.hair.let_go() }
+    if c[19] < 0.5 {
+        g.active = false
+        return
+    }
     if g.xr {
         g.xr_tools(mut w,f,fresh)
     } else {
@@ -118,20 +144,60 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
         g.hand = if c[27] > 0.5 { 0 } else { 1 }
     }
     g.feedback[13] = g.hand.to_f32()
+    let squeeze = g.feedback[35] > 0.5
+    let tool = if squeeze { GATHER } else { c[14].to_u32() }
+    let lifting = g.active && tool == GATHER && c[40] < 0.5
+    if !g.input || !lifting { g.hair.let_go() }
     if !g.input { return }
-    let tool = c[14].to_u32()
     let zone = c[15].to_i32()
-    let radius = std.f32.clamp(c[16],0.003,0.125)
+    let radius = if squeeze { 0.029f32 } else { std.f32.clamp(c[16],0.003,0.125) }
     let local = head.relative(g.aim)
     let dir = local.forward()
     let assisted = c[26] > 0.5
     let tolerance = if assisted { 0.013 + radius * 0.31 } else { 0.0085 }
-    let pick = g.hair.hit(local.pos,dir,tolerance,zone)
+    let pick = if g.hair.grip.latched { g.hair.grip.start } else { g.hair.hit(local.pos,dir,tolerance,zone) }
     if tool == RAZOR && pick.zone >= 0 && pick.zone != 6 {
         pick.point = razor_point(local.pos,dir,pick)
     }
     let reach = if !g.xr { 6.0f32 } else if assisted { 1.0 + c[31] } else { c[31] + 0.14 }
     let hit = pick.zone >= 0 && pick.distance <= reach
+    if lifting {
+        if hit && !g.hair.grip.latched { g.hair.grasp(local,pick,radius,zone) }
+        hit = g.hair.grip.count > 0
+        if hit {
+            pick = g.hair.follow(local)
+            g.feedback[35] = 1.0
+            g.feedback[36] = g.hair.grip.count.to_f32()
+            if g.second_hand {
+                let aim = head.relative(g.assistant_aim)
+                let size = std.f32.clamp(c[16],0.003,0.125)
+                let width = if assisted { 0.013 + size * 0.31 } else { 0.0085 }
+                let shears = g.hair.hit(aim.pos,aim.forward(),width,zone)
+                let on = shears.zone >= 0 && shears.distance <= reach
+                if on || g.second_down {
+                    let ring = if g.second_down { pick } else { shears }
+                    let pose = if g.second_down { g.aim } else { g.assistant_aim }
+                    let marker = bxr.input.Pose {
+                        pos: head.point(ring.point).sub(pose.forward().scale(0.007))
+                        rot: pose.rot
+                    }
+                    place(mut w,g.items[LEFT],marker,math.Vec3.splat(if g.second_down { 0.018 } else { size }),0.0,true)
+                }
+                if g.second_down {
+                    g.aim = g.assistant_aim
+                    local = aim
+                    dir = aim.forward()
+                    pick = shears
+                    tool = c[14].to_u32()
+                    radius = size
+                    hit = on
+                    g.feedback[13] = (1 - g.hand).to_f32()
+                    g.feedback[35] = 0.0
+                    g.feedback[37] = 1.0
+                }
+            }
+        }
+    }
     // Keep an instrument in view on a continuous flat-screen gesture when it
     // briefly crosses open air between locks. A miss never applies the blade.
     let across_gap = !g.xr && g.active
@@ -141,7 +207,7 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
     g.feedback[4] = if hit { 1.0 } else { 0.0 }
     g.feedback[5] = if hit { pick.zone.to_f32() } else { -1.0 }
     put3(mut g.feedback,6,at)
-    if hit && g.active && was && at.distance(g.last) < 0.115 {
+    if hit && g.active && was && prior_second == g.second_down && at.distance(g.last) < 0.115 {
         put3(mut g.feedback,9,at.sub(g.last))
     }
     g.last = at
@@ -157,8 +223,8 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
         place(mut w,g.items[BEAM],g.aim,v(1.0,1.0,pick.distance),0.0,true)
     }
     let draw = (g.xr || hit || across_gap) && c[40] < 0.5
-    if !draw { return }
-    let hand: f32 = if g.hand == 1 { 1.0 } else { -1.0 }
+    if !draw || (squeeze && g.feedback[37] == 0.0 && c[14].to_u32() != GATHER) { return }
+    let hand: f32 = if g.feedback[13] > 0.5 { 1.0 } else { -1.0 }
     let swing = std.f32.sin(g.action * std.f32.PI)
     let brusher = tool == COMB || tool == BRUSH || tool == GATHER
     let roll = if brusher { -0.59 + swing * 0.27 } else { -0.31 + 0.045 * swing }
