@@ -13,6 +13,7 @@ import {
 } from './visits.js'
 import { management, nameForm } from './shop.js'
 import { brief } from './appointment.js'
+import { formulaSheet, formulaEdit } from './formulas.js'
 import { settingsSheet, accessorySheet } from './workbench.js'
 import { btn, compact, title, text, row, disabled, $ } from './dom.js'
 import { icon, esc } from './icons.js'
@@ -116,6 +117,10 @@ function content(app, key) {
     case 'rename':
     case 'line':
       return [key === 'rename' ? 'Name your salon' : 'Name your line', nameForm(app, key)]
+    case 'formulas':
+      return ['Formula book', formulaSheet(g)]
+    case 'formulaEdit':
+      return ['Edit formula', formulaEdit(app)]
     case 'options':
       return [g.tool.name, settingsSheet(app)]
     case 'accessories':
@@ -195,8 +200,7 @@ export function show(app, key, keepScroll = false) {
     g = app.game
   if (g.xr) return
   if (key === 'options' && app.sheet !== 'options') {
-    if (!app.mix || app.mix.color !== g.settings.color)
-      app.mix = { a: g.settings.color, b: 0xf0d399, active: 0, ratio: 0 }
+    app.bucket = 0
   }
   if (key === 'portfolio' && !keepScroll) {
     app.error = false

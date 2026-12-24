@@ -1,0 +1,93 @@
+/// A seated mixing station takes the place of the drawers on request.
+/// The last point is stored in bowl space. Re-entry starts a fresh arc.
+namespace velour
+
+const BOWL: u64 = 46
+const CREAM: u64 = 47
+const STREAK_A: u64 = 48
+const STREAK_B: u64 = 49
+const INDICATOR: u64 = 50
+
+@derive(Copy)
+struct Mixer {
+    held: bool = false
+    on: bool = false
+    ratio: f32 = 0.0
+    last: math.Vec3 = math.Vec3.ZERO
+}
+
+fn bowl_point(bowl: bxr.input.Pose, a: bxr.interact.Actor) -> RackHit {
+    if !a.active { return RackHit {} }
+    let p = bowl.rot.conjugate().mul_vec3(a.pinch.sub(bowl.pos))
+    let direct = p.z> -0.032 && p.z<0.069 && p.x*p.x+p.y*p.y<0.012
+    if !direct {
+        let aim = bowl.relative(a.aim)
+        let d = aim.forward()
+        if d.z> -0.015 || aim.pos.z<0.0 { return RackHit {} }
+        let t = -aim.pos.z/d.z
+        if t>2.4 { return RackHit {} }
+        p = aim.pos.add(d.scale(t))
+        if p.x*p.x+p.y*p.y>0.012 { return RackHit {} }
+    }
+    RackHit { id:0, direct, point:v(p.x,p.y,0.0) }
+}
+
+fn bowl_turn(a: math.Vec3, b: math.Vec3) -> f32 {
+    stir_delta(a.x*10.0,-a.y*10.0,b.x*10.0,-b.y*10.0)
+}
+
+fn Game.stirring(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, side: f32, f: bxr.input.Frame) -> bool {
+    let c = g.config
+    let pose = rack_pose(g.desk,side)
+    let mix = g.mixer
+    if !a.active || !(a.grab.held || a.select.held) || c[39]>0.5 {
+        mix = Mixer { ratio:c[51] }
+    }
+    let hit = if g.pointing_panel { RackHit {} } else { bowl_point(pose,a) }
+    let near = hit.id >= 0
+    if near && (a.select.down || a.grab.down) {
+        mix.held = true
+        mix.ratio = c[51]
+    }
+    if near {
+        let surface = pose.point(hit.point)
+        let point = surface.add(pose.rot.mul_vec3(v(0.0,0.0,0.006)))
+        g.feedback[57] = if mix.held { 2.0 } else { 1.0 }
+        put3(mut g.feedback,49,point)
+        if mix.held {
+            if mix.on {
+                let delta = bowl_turn(mix.last,hit.point)
+                mix.ratio = std.f32.clamp(mix.ratio+delta,0.0,100.0)
+                g.feedback[58] = delta
+            }
+            mix.last = hit.point
+            g.display_tool(mut w,a.aim,surface,c[14].to_u32(),f.time,g.hand.to_f32())
+        }
+        let cursor = bxr.input.Pose { pos:point,rot:pose.rot }
+        place(mut w,g.items[CURSOR],cursor,math.Vec3.splat(0.007),0.0,true)
+        if !hit.direct {
+            place(mut w,g.items[BEAM],a.aim,v(1.0,1.0,point.distance(a.aim.pos)),0.0,true)
+        }
+    }
+    mix.on = mix.held && near
+    g.mixer = mix
+    if mix.held { g.feedback[57] = 2.0 }
+    let ratio = if mix.held { mix.ratio } else { c[51] }
+    g.feedback[59] = ratio
+    let turn = -ratio*0.01*std.f32.TAU
+    let whirl = bxr.input.Pose { pos:pose.pos,rot:pose.rot.mul(math.Quat.from_rotation_z(turn)) }
+    place(mut w,g.items[BOWL],pose,math.Vec3.ONE,c[13],true)
+    place(mut w,g.items[INDICATOR],whirl,math.Vec3.ONE,c[13],true)
+    // Three meshes share a pose. In the last few percent the minority
+    // pigment sinks into the surface, leaving a single pure shade.
+    for j in 0..3u64 {
+        let entity = g.items[CREAM+j]
+        let tint = rgb(c[52+j].to_u32())
+        let amount = if j==0 {1.0f32} else if j==1 {sat((100.0-ratio)/12.0)} else {sat(ratio/12.0)}
+        w.set_color(entity,bxr.rgba(tint.x,tint.y,tint.z,1.0))
+        let bed = whirl
+        bed.pos = pose.point(v(0.0,0.0,(amount-1.0)*0.004))
+        place(mut w,entity,bed,math.Vec3.ONE,c[13],amount>0.0)
+    }
+    near || mix.held
+}

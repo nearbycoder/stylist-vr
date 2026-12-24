@@ -1,3 +1,4 @@
+import { validShelf } from './formulas.js'
 import { Studio, validVisit, decodeStyle } from './studio.js'
 import { portfolio } from './portfolio.js'
 import { Experience } from '../../vendor/blood-xr/host/core.js'
@@ -117,6 +118,8 @@ export function validateBackup(bundle, module) {
         bounded(data.practice.products, 4) &&
         bounded(data.practice.active, 2),
     )
+    if (data.formulas === undefined) data.formulas = []
+    requireValid(validShelf(data.formulas))
     if (data.handwork !== undefined) {
       requireValid(plain(data.handwork))
       for (const [key, count] of Object.entries(data.handwork))

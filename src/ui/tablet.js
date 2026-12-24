@@ -27,7 +27,8 @@ import { decorPicks } from '../../content/interiors.js'
 import { strokeCue, practiceHint, progressLine, marked } from '../../content/practice.js'
 import { ornaments, prizeFor, prizeLabel } from '../../content/ornaments.js'
 import { eventsFor, partyRole } from '../../content/events.js'
-import { clamp, blend } from '../art/mesh.js'
+import { ratios, maxFormulas } from '../host/formulas.js'
+import { clamp } from '../art/mesh.js'
 import { angles, suggestedAngle, portfolio } from '../host/portfolio.js'
 import { money, hex } from './icons.js'
 import { response } from './appointment.js'
@@ -59,9 +60,6 @@ export class Tablet {
     this.photos = []
     this.known = new Map()
     this.last = 0
-    this.colorA = 0xb35b32
-    this.colorB = 0xe5bd7f
-    this.blend = 0
     this.bucket = 0
     this.pages = []
   }
@@ -371,6 +369,8 @@ export class Tablet {
       if (id === 10 || id === 22)
         patternNames(id).forEach((name, i) => items.push(style(name, { variant: i }, t.variant === i)))
       if (id === 17 || id === 18) {
+        const blend = g.formula,
+          book = s.formulas
         items.push(
           action(
             'First shade',
@@ -378,9 +378,9 @@ export class Tablet {
               this.bucket = 0
               this.navigate('colors')
             },
-            colorName(t.color),
+            colorName(blend.a),
             false,
-            t.color,
+            blend.a,
           ),
           action(
             'Second shade',
@@ -388,20 +388,22 @@ export class Tablet {
               this.bucket = 1
               this.navigate('colors')
             },
-            colorName(this.colorB),
+            colorName(blend.b),
             false,
-            this.colorB,
+            blend.b,
           ),
-          ...step(
-            'Mix',
-            (n) => {
-              this.blend = clamp(this.blend + n)
-              g.sound.play('mix', null, 0.6)
-              update({ color: blend(this.colorA, this.colorB, this.blend) })
+          link('Stir by hand', 'stir', 'Use the bowl beside you'),
+          ...step('Mix', (n) => g.mixFormula({ ratio: blend.ratio + n }), 5, blend.ratio + '%'),
+          action(
+            'Save formula',
+            () => {
+              if (g.saveFormula() >= 0) this.navigate('formulas')
             },
-            0.1,
-            pct(this.blend),
+            colorName(t.color),
+            book.find(blend) >= 0,
+            t.color,
           ),
+          link('Formula book', 'formulas', book.entries.length + ' / ' + maxFormulas),
         )
         techniques.forEach((name, i) => items.push(style(name, { variant: i }, t.variant === i)))
       }
@@ -419,26 +421,129 @@ export class Tablet {
       )
       return heading(g.tool.name, g.tool.tip, items)
     }
+    if (this.page === 'stir') {
+      const blend = g.formula
+      return heading('Mixing bowl', 'Hold over the bowl. Stir clockwise to add more of the second shade.', [
+        action(
+          'First shade',
+          () => {
+            this.bucket = 0
+            this.navigate('colors')
+          },
+          colorName(blend.a),
+          false,
+          blend.a,
+        ),
+        action(
+          'Second shade',
+          () => {
+            this.bucket = 1
+            this.navigate('colors')
+          },
+          colorName(blend.b),
+          false,
+          blend.b,
+        ),
+        ...step('Mix', (n) => g.mixFormula({ ratio: blend.ratio + n }), 1, blend.ratio + '%'),
+        action(
+          'Save formula',
+          () => {
+            if (g.saveFormula() >= 0) this.navigate('formulas')
+          },
+          colorName(t.color),
+          s.formulas.find(blend) >= 0,
+          t.color,
+        ),
+        link('Formula book', 'formulas', s.formulas.entries.length + ' saved'),
+        action('Reset mix', () => g.mixFormula({ ratio: 0 }), 'Use first shade'),
+        action('Ready', () => this.back(), ratios(blend), true, t.color),
+      ])
+    }
+    if (this.page === 'formulas') {
+      const book = s.formulas
+      const items = book.entries.map((f, i) =>
+        action(
+          f.name,
+          () => {
+            this.formulaIndex = i
+            this.navigate('formula')
+          },
+          ratios(f) + ' · ' + techniques[f.variant],
+          book.find(g.formula) === i,
+          book.color(f),
+        ),
+      )
+      return heading(
+        'Formula book',
+        items.length
+          ? 'Choose a saved shade to check its proportions.'
+          : 'Save your first mixture from the tool settings.',
+        items,
+      )
+    }
+    if (this.page === 'formula' || this.page === 'forgetFormula') {
+      const book = s.formulas
+      const f = book.entries[this.formulaIndex]
+      if (this.page === 'forgetFormula')
+        return heading('Remove formula?', f.name + ' · Saved hair keeps its color.', [
+          action('Go back', () => this.back()),
+          action('Remove', () => {
+            if (book.remove(this.formulaIndex)) g.persist()
+            this.back()
+            this.back()
+            this.index = 0
+          }),
+        ])
+      return heading(f.name, ratios(f) + ' · ' + techniques[f.variant], [
+        action(
+          'Fill bowl',
+          () => {
+            g.mixFormula(f)
+            this.back()
+            this.back()
+          },
+          colorName(book.color(f)),
+          false,
+          book.color(f),
+        ),
+        action(
+          colorName(f.a),
+          () => {
+            g.mixFormula({ ...f, ratio: 0 })
+            this.back()
+            this.back()
+          },
+          100 - f.ratio + '% · Use alone',
+          false,
+          f.a,
+        ),
+        action(
+          colorName(f.b),
+          () => {
+            g.mixFormula({ ...f, ratio: 100 })
+            this.back()
+            this.back()
+          },
+          f.ratio + '% · Use alone',
+          false,
+          f.b,
+        ),
+        link('Remove formula', 'forgetFormula'),
+      ])
+    }
     if (this.page === 'colors')
       return heading(
         'Color bowl',
-        'Select a pigment. Adjust how much to blend in tool settings.',
+        'Choose the ' + (this.bucket ? 'second' : 'first') + ' pigment. Adjust the mix in tool settings.',
         colors.map((c) =>
           action(
             c.name,
             () => {
-              if (this.bucket) {
-                this.colorB = c.hex
-                this.blend = 0.5
-              } else {
-                this.colorA = c.hex
-                this.blend = 0
-              }
-              update({ color: blend(this.colorA, this.colorB, this.blend) })
+              g.mixFormula(this.bucket ? { b: c.hex, ratio: g.formula.ratio || 50 } : { a: c.hex })
               this.back()
             },
             '',
-            t.color === c.hex,
+            (this.bucket ? g.formula.b : g.formula.a) === c.hex,
             c.hex,
           ),
         ),

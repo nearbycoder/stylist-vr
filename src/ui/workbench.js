@@ -19,7 +19,8 @@ import {
   lengthName,
 } from '../../content/techniques.js'
 import { icon, esc, hex } from './icons.js'
-import { blend, clamp } from '../art/mesh.js'
+import { bowlMarkup } from './formulas.js'
+import { clamp } from '../art/mesh.js'
 import { ornaments, prizeLabel } from '../../content/ornaments.js'
 import { btn, compact, swatch, slider, title, text, tabGroup, disabled } from './dom.js'
 
@@ -214,8 +215,8 @@ export function settingsSheet(app) {
 
 function pigments(app) {
   const { settings: s } = app.game
-  const mix = app.mix
-  const active = mix.active === 1 ? mix.b : mix.a
+  const mix = app.game.formula
+  const active = app.bucket === 1 ? mix.b : mix.a
   const choice = colors
     .map((c) =>
       btn(
@@ -232,30 +233,14 @@ function pigments(app) {
     title('Mixing bowl') +
     '<div class="mix">' +
     [mix.a, mix.b]
-      .map((c, i) => btn('pigmentSide ' + i, swatch(c) + colorName(c), '', mix.active === i ? 'on' : ''))
+      .map((c, i) => btn('pigmentSide ' + i, swatch(c) + colorName(c), '', app.bucket === i ? 'on' : ''))
       .join('<span>+</span>') +
     '<label class="custom" title="Custom color">' +
     icon('color', 21) +
     '<input type="color" data-color value="' +
     hex(active) +
     '" aria-label="Custom color"></label></div>'
-  content +=
-    '<div class="swatches">' + choice + '</div>' + slider('ratio', 'Second shade', mix.ratio, 0, 100, 1, '%')
-  content +=
-    '<div class="result">' +
-    swatch(s.color) +
-    '<span id="mixture">' +
-    esc(colorName(s.color)) +
-    '</span><span class="spacer"></span>' +
-    btn('clearMix', 'Use one color', 'rotate', 'text-btn') +
-    '</div>'
-  return content
-}
-
-export function applyMix(app) {
-  const { a, b, ratio } = app.mix
-  app.game.sound.play('mix', null, 0.6)
-  app.game.changeTool({ color: blend(a, b, ratio / 100) })
+  return content + '<div class="swatches">' + choice + '</div>' + bowlMarkup(app.game)
 }
 
 export function accessorySheet(g) {

@@ -1,0 +1,45 @@
+/// Blend two tints in a common pale cream base. A dark pigment absorbs
+/// more light in its own channels than a pale pigment gives back. Use a
+/// two-flux approximation with a small linear contribution for sheen.
+/// This is a virtual color model. It does not prescribe real hair products.
+namespace velour
+
+@inline
+fn absorption(c: f32) -> f32 {
+    let r = 0.074 + c * 0.926
+    (1.0-r) * (1.0-r) / (2.0*r)
+}
+
+fn mixed_band(a: f32, b: f32, wa: f32, wb: f32) -> f32 {
+    if a == b { return a }
+    let k = (wa*absorption(a)+wb*absorption(b))*0.01
+    let scattered = 1.0/(1.0+k+std.f32.sqrt(k*(k+2.0)))
+    let cream = (scattered-0.074)/0.926
+    sat(cream*0.76+(wa*a+wb*b)*0.0024)
+}
+
+@export("salon_pigment")
+pub fn salon_pigment(first: u32, second: u32, percent: u32) -> u32 {
+    if percent == 0 || first == second { return first & 0x00ff_ffff }
+    if percent >= 100 { return second & 0x00ff_ffff }
+    let a = rgb(first)
+    let b = rgb(second)
+    let wa = (100-percent).to_f32()
+    let wb = percent.to_f32()
+    hex_color(v(mixed_band(a.x,b.x,wa,wb),
+        mixed_band(a.y,b.y,wa,wb),mixed_band(a.z,b.z,wa,wb)))
+}
+
+/// Signed turns around the rim, in hundredths of a revolution. Normalized
+/// bowl coordinates have +Y down. Ignore the centre and jumps across it.
+fn stir_delta(ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
+    let a = ax*ax+ay*ay
+    let b = bx*bx+by*by
+    if a<0.024 || b<0.024 || a>1.39 || b>1.39 { return 0.0 }
+    let x = ax*bx+ay*by
+    let y = ax*by-ay*bx
+    if x< -0.15*std.f32.sqrt(a*b) { return 0.0 }
+    std.f32.atan2(y,x)*100.0/std.f32.TAU
+}
+@export("salon_stir")
+pub fn salon_stir(ax: f32, ay: f32, bx: f32, by: f32) -> f32 { stir_delta(ax,ay,bx,by) }

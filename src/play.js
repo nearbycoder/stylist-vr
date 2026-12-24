@@ -3,7 +3,8 @@ import './play.css'
 import { Runtime } from './host/runtime.js'
 import { portfolio } from './host/portfolio.js'
 import { exportSave, importSave } from './host/backup.js'
-import { kitBar, applyMix, setToolAttribute } from './ui/workbench.js'
+import { setupBowl, updateBowl } from './ui/formulas.js'
+import { kitBar, setToolAttribute } from './ui/workbench.js'
 import { header, brief, mini, actions, hint, tasks, rating } from './ui/appointment.js'
 import { show, hide } from './ui/sheets.js'
 import { Tablet } from './ui/tablet.js'
@@ -29,6 +30,7 @@ const dialogs = [
   'rename',
   'line',
   'renameLook',
+  'formulas',
   'deleteLook',
 ]
 const activeEl = (e) => e.target.closest('button[data-action]')
@@ -195,6 +197,7 @@ class StudioUI {
     else this.dispatch('go')
   }
   connect() {
+    setupBowl(this)
     document.addEventListener('click', (e) => {
       const key = activeEl(e)?.dataset.action
       if (key) this.dispatch(key)
@@ -226,7 +229,10 @@ class StudioUI {
         ?.trim()
         .slice(0, field === 'photo' ? 50 : 28)
       if (!name) return
-      if (field === 'photo') {
+      if (field === 'formula') {
+        if (this.game.studio.formulas.rename(this.formulaIndex, name)) this.game.persist()
+        this.show('formulas')
+      } else if (field === 'photo') {
         this.photo.name = name
         await portfolio.save(this.photo)
         this.show('look')
@@ -255,14 +261,8 @@ class StudioUI {
     else if (key === 'tilt') c[2] = (-value * Math.PI) / 180
     else if (key === 'zoom') g.zoom(value / 100)
     else if (key === 'ratio') {
-      this.mix.ratio = value
-      applyMix(this)
-      this.mix.color = g.settings.color
-      $('mixture').previousElementSibling.style.setProperty(
-        '--swatch',
-        '#' + g.settings.color.toString(16).padStart(6, '0'),
-      )
-      $('mixture').textContent = '#' + g.settings.color.toString(16).padStart(6, '0').toUpperCase()
+      g.mixFormula({ ratio: value })
+      updateBowl(g)
     } else if (key.startsWith('pref-')) g.preference(key.slice(5), value / 100)
     else if (['reach', 'panelSize'].includes(key)) g.preference(key, value / 100)
     else setToolAttribute(g, key, value)
@@ -383,28 +383,39 @@ class StudioUI {
         break
       case 'defaultTool':
         g.choose(toolDefault(g.tool.id))
-        this.mix = { a: g.settings.color, b: 0xf0d399, active: 0, ratio: 0 }
+        this.bucket = 0
         this.redraw()
         break
       case 'pigmentSide':
-        this.mix.active = id
+        this.bucket = id
         this.redraw()
         break
       case 'pigment':
-        if (this.mix.active === 1) {
-          this.mix.b = id
-          if (!this.mix.ratio) this.mix.ratio = 50
-        } else this.mix.a = id
-        applyMix(this)
-        this.mix.color = g.settings.color
+        g.mixFormula(this.bucket ? { b: id, ratio: g.formula.ratio || 50 } : { a: id })
         this.redraw()
         break
       case 'clearMix':
-        this.mix.active = 0
-        this.mix.ratio = 0
-        applyMix(this)
-        this.mix.color = g.settings.color
+        this.bucket = 0
+        g.mixFormula({ ratio: 0 })
         this.redraw()
+        break
+      case 'saveFormula':
+        if (g.saveFormula() < 0) this.sheetNotice('Your book is full. Remove a shade to make space.')
+        else this.show('formulas')
+        break
+      case 'formulaEdit':
+        this.formulaIndex = id
+        this.show('formulaEdit')
+        break
+      case 'formulaRemove':
+        if (window.confirm('Remove this formula from your book? Saved looks will keep their colors.')) {
+          if (s.formulas.remove(this.formulaIndex)) g.persist()
+          this.show('formulas')
+        }
+        break
+      case 'pour':
+        g.mixFormula(s.formulas.entries[id])
+        this.show('options')
         break
       case 'wear':
         g.wear(id)

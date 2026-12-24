@@ -179,6 +179,12 @@ export class Salon {
     this.updateViews()
     return count
   }
+  pigment(a, b, ratio) {
+    return this.api.salon_pigment(a, b, Math.max(0, Math.min(100, Math.round(ratio))))
+  }
+  stir(ax, ay, bx, by) {
+    return this.api.salon_stir(ax, ay, bx, by)
+  }
   handwork(serial) {
     return this.api.salon_handwork(this.h, serial) - 1
   }

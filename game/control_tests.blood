@@ -190,3 +190,26 @@ test "hand technique needs a real continuous stroke in the stylist's viewing pla
     }
     assert t.result(44) == SHEARS + 1
 }
+test "the color bowl turns either way from a seated ray or a fingertip in the cream" {
+    for side in [-1.0f32,1.0f32] {
+        let desk=bxr.input.Pose { pos:v(-0.81,1.76,0.31), rot:math.Quat.from_rotation_y(0.13) }
+        let pose=rack_pose(desk,side)
+        let a=bxr.interact.Actor { active:true }
+        a.aim=pose.compose(bxr.input.Pose { pos:v(0.0,0.078,0.42),rot:math.Quat.IDENTITY })
+        a.pinch=a.aim.pos
+        let first=bowl_point(pose,a)
+        assert first.id==0 && !first.direct
+        a.pinch=pose.point(v(0.086,0.0,0.005))
+        let second=bowl_point(pose,a)
+        assert second.id==0 && second.direct
+        let turn=bowl_turn(first.point,second.point)
+        assert (turn-25.0).abs()<0.005
+        assert (turn+bowl_turn(second.point,first.point)).abs()<0.001
+        a.pinch=pose.point(v(0.21,0.0,0.0))
+        a.aim=pose.compose(bxr.input.Pose { pos:v(0.21,0.0,0.3),rot:math.Quat.IDENTITY })
+        assert bowl_point(pose,a).id<0
+        a.active=false
+        a.pinch=pose.point(v(0.086,0.0,0.005))
+        assert bowl_point(pose,a).id<0
+    }
+}

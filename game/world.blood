@@ -34,10 +34,11 @@ pub const TULLE: u64 = 42
 pub const TULLE_REFLECT: u64 = 43
 pub const BEAD: u64 = 44
 pub const TRACER: u64 = 45
-pub const SLOTS: u64 = 46
+pub const SLOTS: u64 = 51
 const MIRROR_Z: f32 = -1.57
 
 pub struct Game {
+    mixer: Mixer = Mixer {}
     hair: Hair
     book: Ledger = Ledger {}
     visit: Visit

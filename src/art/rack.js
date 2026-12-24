@@ -1,6 +1,7 @@
 // The tray uses exactly the same instruments as the moving hand. Only the
 // six meshes in the open drawer are resident on the GPU, even after cycling.
 import { Mesh, M, PI, rot } from './mesh.js'
+import { mixingKit } from './bowl.js'
 import { equipment } from './tools.js'
 import { toolDefault, toolSummary } from '../../content/techniques.js'
 import { tools } from '../../content/catalog.js'
@@ -45,6 +46,7 @@ export function drawerModel(settings) {
 }
 
 export function rackKit(engine) {
+  mixingKit(engine)
   const body = new Mesh(),
     dot = new Mesh(),
     frame = new Mesh(),

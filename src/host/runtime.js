@@ -363,6 +363,53 @@ export class Runtime {
     if (!left) return 'Section complete · ' + this.tool.name
     return 'In gold · ' + left + (left === 1 ? ' lock' : ' locks') + ' left'
   }
+  get formula() {
+    const s = this.settings
+    return { ...(s.bowl || { a: s.color, b: 0xe5bd7f, ratio: 0 }), variant: s.variant }
+  }
+  mixFormula(change) {
+    if (![17, 18].includes(this.settings.tool)) return
+    const { a, b, ratio, variant } = { ...this.formula, ...change }
+    const bowl = { a, b, ratio: Math.round(Math.max(0, Math.min(100, ratio))) }
+    const color = this.studio.formulas.color(bowl)
+    this.sound.play('mix', null, 0.58)
+    this.changeTool({ color, bowl, variant })
+  }
+  // The liquid color and meter are instance data. Rebuild the brush and
+  // drawer once on release instead of uploading geometry on every degree.
+  stirBowl(now) {
+    const b = this.e.feedback
+    if (b[57] === 2 && this.e.controls[50]) {
+      const ratio = Math.round(b[59])
+      if (ratio === this.formula.ratio) return
+      const { a, b: second } = this.formula
+      const bowl = { a, b: second, ratio }
+      const color = this.studio.formulas.color(bowl)
+      Object.assign(this.settings, { color, bowl })
+      this.stirred = true
+      this.sound.play('mix', Array.from(b.subarray(49, 52)), 0.6)
+      if (now - (this.lastSwirl || 0) > 65) {
+        this.lastSwirl = now
+        const power = this.prefs.haptics
+        if (power) this.e.xrInput?.pulse(b[13], power * 0.16, 14)
+        this.tablet?.refresh()
+      }
+    } else if (this.stirred) {
+      this.stirred = false
+      equip(this.e, this.settings)
+      this.rack?.sync()
+      this.emit('tool')
+    }
+  }
+  saveFormula() {
+    const book = this.studio.formulas
+    const index = book.save(this.formula)
+    if (index >= 0) {
+      this.persist()
+      this.notice('Formula saved · ' + book.entries[index].name)
+    } else this.notice('Formula book full. Remove a shade to make space.')
+    return index
+  }
   changeTool(patch) {
     this.choose({ ...this.settings, ...patch })
   }
@@ -574,7 +621,7 @@ export class Runtime {
     const holder = document.getElementById('studio')
     if (holder && holder.firstElementChild !== this.e.canvas) holder.prepend(this.e.canvas)
     this.xr = null
-    this.e.controls[43] = 0
+    this.e.controls[43] = this.e.controls[50] = 0
     this.quality = null
     this.lastFrame = 0
     this.e.controls.set(this.flatPose, 0)
@@ -599,7 +646,18 @@ export class Runtime {
     if (this.prefs.lowMotion) e.controls[9] = 1
     e.controls[19] = Number(!this.blocked || !!xr)
     e.controls[40] = Number(this.booked || (!xr && this.blocked))
+    const mixing =
+      xr && this.tablet?.page === 'stir' && (this.settings.tool === 17 || this.settings.tool === 18)
+    e.controls[50] = mixing ? 1 : 0
+    if (mixing) {
+      const { a, b, ratio } = this.formula
+      e.controls[51] = ratio
+      e.controls[52] = this.settings.color
+      e.controls[53] = a
+      e.controls[54] = b
+    }
     e.step(dt, pose, frame)
+    if (mixing || this.stirred) this.stirBowl(now)
     if (xr && this.waitingForHeight) {
       this.waitingForHeight = false
       this.calibrate()

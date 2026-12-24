@@ -1,3 +1,4 @@
+import { FormulaBook } from './formulas.js'
 import { clients, recipes, modes } from '../../content/catalog.js'
 import { ornaments } from '../../content/ornaments.js'
 import { occasions, eventsFor, validParty, milestone } from '../../content/events.js'
@@ -20,6 +21,7 @@ const initial = () => ({
   daily: {},
   shows: {},
   handwork: {},
+  formulas: [],
   best: {},
   records: [],
   prefs: {
@@ -102,6 +104,7 @@ export class Studio {
   constructor(engine) {
     this.engine = engine
     this.data = initial()
+    this.formulas = new FormulaBook(this)
     this.serial = 0
     this.undo = []
     this.redo = []

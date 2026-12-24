@@ -66,7 +66,19 @@ fn Game.xr_tools(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, fresh: bool)
     let lifting = (!bare && g.hand == preferred && a.grab.held) || (g.hand == other && hold_hair)
     g.active = a.active && (a.select.held || lifting)
     if !g.active { g.pointing_panel = false }
-    if g.rack_controls(mut w,a,side,f,was) {
+    let mixing = c[50]>0.5 && menus && c[40]<0.5 && (c[14].to_u32()==TINT || c[14].to_u32()==FOIL)
+    if mixing {
+        g.rack.captured = false
+        g.rack.carrying = -1
+        if g.stirring(mut w,a,side,f) {
+            g.input = false
+            g.active = g.mixer.held
+            return
+        }
+    } else {
+        g.mixer = Mixer {}
+    }
+    if !mixing && g.rack_controls(mut w,a,side,f,was) {
         g.input = false
         g.active = a.active && g.rack.captured
         if g.hand == other {
@@ -103,7 +115,7 @@ fn Game.xr_tools(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, fresh: bool)
         g.input = false
         return
     }
-    if g.pointing_panel { g.input = false
+    if g.pointing_panel || mixing { g.input = false
             return }
     let twist = a.aim.rot.mul_vec3(math.Vec3.Y)
     if a.select.down { g.wrist = twist.x }
@@ -143,6 +155,7 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
     g.action = sat(g.action - f.dt * 5.5)
     for i in [TOOL,JOINT,CURSOR,PANEL,FRAME,BEAM,FX,LEFT] { w.set_shown(g.items[i],false) }
     for i in RACK..=RACK_FACE { w.set_shown(g.items[i],false) }
+    for i in BOWL..=INDICATOR { w.set_shown(g.items[i],false) }
     if fresh || c[19] < 0.5 || c[40] > 0.5 { g.hair.let_go() }
     if c[19] < 0.5 {
         g.active = false
