@@ -203,9 +203,12 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
         s.health = sat(s.health - f * (sat(s.heat - 0.72) * 0.21 + s.wet * 0.08))
         s.wet = sat(s.wet - 0.35 * gain)
     } else if tool == CLIP {
+        if !s.clipped && (l.zone == 6 || s.length < l.root.distance(clip_pose(l.zone).pos) * 1.08 + 0.023) { return false }
         s.clipped = !s.clipped
     } else if tool == BRAID || tool == PIN {
-        s.braid = if tool == PIN { 3 } else { 1 + std.num.min(a.variant,1) }
+        s.braid = if tool == PIN { 3 + std.num.min(a.variant,4) }
+            else if a.variant >= 2 { 8 + std.num.min(a.variant-2,1) }
+            else { 1 + a.variant }
         if !l.can_weave(i,s.braid,s.length) { return false }
         s.knots = 0.0
     } else if tool == UNPIN {

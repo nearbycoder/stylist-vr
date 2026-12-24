@@ -10,14 +10,14 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | `npm run test:layout` | Check nine in-game dialogs at six viewport sizes with standard and large text. Included in `verify` |
 | `npm run test:graphics` | Interrupt and restore WebGL, compare the image and saved cut, exercise the razor and relight the client. Included in `verify` |
 | `npm run test:engine` | Upstream ABI, geometry, input, interaction, world, session and host tests |
-| `npm run test:ui` | Desktop and touch strokes, undo, guidance, perfect first payout, save and reload, portfolio, upgrade, interior, color, beard, mode and settings |
+| `npm run test:ui` | Desktop and touch strokes, undo, guidance, reference angles, a same-angle comparison, perfect first payout, save and reload, portfolio, upgrade, interior, color, beard, mode and settings |
 | `npm run test:restore` | Download and import a backup with editable portfolio, recover a damaged local save |
 | `npm run test:site` | Responsive layout, campaign controls, both films with captions and seeking, WebGL looks, tools, rooms, comparison sliders, all mode links and launch |
-| `npm run test:xr` | Stereo emulator, controller, hand, virtual tablet and desktop return |
+| `npm run test:xr` | Stereo emulator, controller, hand, virtual tablet, camera picture checks, payment and desktop return |
 | `npm run test:profile` | Workload report in `test-results/profile.json` |
 | `npm run test:native` and `npm run test:android` | See [native evidence](NATIVE.md) |
 
-The booking sweep runs each of the initial 28 recipes with seven seeds. The tests also check that an unrelated zone is protected, a partial stroke cannot masquerade as the requested entire style, wet services work, styling survives a mode change, a timer cannot be rewound and a duplicate receipt cannot pay twice. [The suites](../tests) run against the same module used by the browser. Test-only browser control is injected by the harness.
+The booking sweep runs each of the 36 recipes with seven seeds. The tests also check that an unrelated zone is protected, a partial stroke cannot masquerade as the requested entire style, wet services work, styling survives a mode change, a timer cannot be rewound and a duplicate receipt cannot pay twice. [The suites](../tests) run against the same module used by the browser. Test-only browser control is injected by the harness.
 
 The [manual competition sweep](../tests/handwork.test.mjs) plays every timed brief at the highest target of 93 with simulated rays, a 73 mm tool radius and reduced motion. It makes three overlapping strokes per chair angle, with no section shortcuts, guide coordinates or direct style edits. Separate tests check the auto-release iron, density stop, rinse penalty, selective inspection and display-only highlights.
 

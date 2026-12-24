@@ -33,7 +33,7 @@ The raw objective format is `[kind, zone, value, variant]`. Zone −1 means the 
 | 1 | curl percentage | 0 straight, 24 to 100 heated curl |
 | 2 | palette index | 0 solid, 1 highlights, 2 balayage, 3 ombré, 4 root melt |
 | 3–6 | use the helpers | wash, comb, dry, repair |
-| 7 | 1, 2 or 3 | single plait, twin plaits, chignon |
+| 7 | 1–9 | single plait, twin plaits, chignon, high ponytail, low ponytail, double buns, topknot, rope twist, crown braid |
 | 8 | density percentage | a typical thinning pass targets 79 |
 | 9 | guard in mm | 0 even, 1 fade, 2 taper |
 | 10 | minimum lift percentage | root lift |

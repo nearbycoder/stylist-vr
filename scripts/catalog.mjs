@@ -61,6 +61,7 @@ table('rule', recipes, 'Rule', (r) => {
         variant <= 4 &&
         Number.isInteger(value),
     )
+    if (kind === 7) assert(value >= 1 && value <= 9, r.name + ' has an unknown gathered style')
     let omit = 0,
       skip = false
     if (zone === -1)

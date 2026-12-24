@@ -73,6 +73,7 @@ pub struct Lock {
     pub old: [math.Vec3; 17] = [math.Vec3.ZERO; 17]
     pub rest: [math.Vec3; 17] = [math.Vec3.ZERO; 17]
     pub chord: [f32; 17] = [0.0f32; 17]
+    binding: u64 = 0
     pub held_node: u64 = 0
     pub captured: math.Vec3 = math.Vec3.ZERO
     pub last: u32 = 0
@@ -242,6 +243,7 @@ fn outside(p: math.Vec3, extra: f32) -> math.Vec3 {
 /// function in the hot path. Each step uses its natural arc length.
 pub fn Lock.shape(mut l: Lock, i: u64, snap: bool) {
     l.bath = 2.0
+    l.binding = 0
     l.comb_x = 0.0
     l.comb_y = 0.0
     let s = l.style
@@ -275,7 +277,7 @@ pub fn Lock.shape(mut l: Lock, i: u64, snap: bool) {
     let close = if s.trim == 2 { 0.0f32 } else { sat((0.193 - s.length) * 16.0) }
     let top_lock = sat((l.root.y - 0.019) * 21.0) * sat((l.normal.z + 0.44) * 2.2)
     let ridge = if l.part > 0.0 { -1.0f32 } else { 1.0 }
-    if s.braid > 0 && !s.clipped && !facial {
+    if (s.braid > 0 || s.clipped) && !facial {
         l.arrange(i)
         l.ready(snap)
         return
@@ -347,9 +349,6 @@ pub fn Lock.shape(mut l: Lock, i: u64, snap: bool) {
                 dir = if i >= 504 { v(side * (0.37 + t * 0.64),-1.0,0.24 - t * 0.28) } else {
                     v(-side * 0.2,-1.0,-0.17).add(l.normal.scale(0.48 * (1.0 - t) + wave))
                 }
-            } else if s.clipped {
-                let target = v(side * 0.043,0.155,-0.038)
-                dir = target.sub(p).normalize_or_zero().add(along.scale(t * 0.65))
             }
             p = p.add(dir.normalize_or_zero().scale(ds * 0.25))
             if !facial {
@@ -400,6 +399,12 @@ fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32, posture: P
         let q = l.old[j]
         l.old[j] = p
         target = if posture.sine == 0.0 { l.rest[j] } else { l.drape(posture,j,target) }
+        if l.binding > 0 && (j == l.binding || j == l.binding + 1) {
+            target = l.rest[j]
+            l.old[j] = target
+            l.pos[j] = target
+            continue
+        }
         let drift = v(-p.z * yaw, (p.z + 0.017) * pitch, p.x * yaw - (p.y + 0.107) * pitch)
         // Scalp support tapers off along the first few centimetres. A
         // constant free-fall offset here would bend the very first particle
@@ -408,14 +413,16 @@ fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32, posture: P
         let ballistic = p.sub(q).scale(damping)
             .add(drift.scale(0.5 * t)).add(grab.scale(k * t))
             .add(gravity.scale(1.0 - support))
-        l.pos[j] = p.add(ballistic).lerp(target, std.f32.min(spring + 0.19 * support * k * k, 0.9))
+        let restoring = if l.binding > 0 && j > l.binding + 1 { spring * 0.18 } else { spring }
+        l.pos[j] = p.add(ballistic).lerp(target, std.f32.min(restoring + 0.19 * support * k * k, 0.9))
     }
     for pass in 0..passes {
         for j in 1..=STEPS {
+            if l.binding > 0 && (j == l.binding || j == l.binding + 1) { continue }
             let p = l.pos[j - 1]
             let delta = l.pos[j].sub(p)
             let adjust = delta.scale(1.0 - l.chord[j] / std.f32.sqrt(std.f32.max(0.0000000001,delta.length_sq())))
-            let share: f32 = if j == 1 || pass + 1 == passes { 0.0 } else { 0.42 }
+            let share: f32 = if j == 1 || pass + 1 == passes || (l.binding > 0 && j == l.binding + 2) { 0.0 } else { 0.42 }
             if share > 0.0 { l.pos[j - 1] = p.add(adjust.scale(share)) }
             let next = l.pos[j].sub(adjust.scale(1.0 - share))
             let extra = 0.025 * sat(j.to_f32() * ds * 30.0)

@@ -214,10 +214,9 @@ export class Runtime {
     const { e, studio } = this
     const score = studio.grade.score
     e.controls[11] = this.booked ? clamp((score - 30) / 61) : 0.13 + score * 0.0032
-    const clip = studio.stats[0].clips > 0.01
-    const look = studio.accessory + ':' + clip
+    const look = studio.accessory
     if (look !== this.adorned) {
-      decorate(e, studio.accessory, clip)
+      decorate(e, studio.accessory)
       this.adorned = look
     }
   }
@@ -408,11 +407,11 @@ export class Runtime {
     this.emit('finish', receipt)
     return receipt
   }
-  async photograph(label = '') {
+  async photograph(label = '', side = null) {
     this.input.cancel()
     this.sound.play('shutter')
     this.emit('flash')
-    const photo = this.photographer.session(label)
+    const photo = this.photographer.session(label, side)
     try {
       await portfolio.save(photo)
       this.studio.data.signatures++

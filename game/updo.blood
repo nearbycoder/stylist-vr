@@ -1,15 +1,58 @@
 namespace velour
 
+fn rolled(style: u32) -> bool {
+    style == 3 || style == 6 || style == 7 || style == 9
+}
+
 fn anchor_for(i: u64, kind: u32) -> math.Vec3 {
     let side: f32 = if i % 32 >= 16 { -1.0 } else { 1.0 }
-    if kind == 3 { v(0.0,0.072,-0.118) } else if kind == 2 { v(0.077 * side,-0.035,-0.101) }
-    else { v(0.0,-0.035,-0.124) }
+    match kind {
+        2 => v(0.077 * side,-0.035,-0.101)
+        3 => v(0.0,0.072,-0.118)
+        4 => v(0.0,0.089,-0.089)
+        5 => v(0.0,-0.042,-0.118)
+        6 => v(0.079 * side,0.081,-0.05)
+        7 => v(0.0,0.124,-0.028)
+        _ => v(0.0,-0.035,-0.124)
+    }
 }
 
 // Each lock needs enough length to reach the anchor with a short tail
 // left for the first crossing. Beard guides never join a scalp braid.
 fn Lock.can_weave(l: Lock, i: u64, kind: u32, length: f32) -> bool {
+    if kind == 9 { return i < SCALP && length >= 0.248 }
     i < SCALP && length >= std.f32.max(0.115, l.root.distance(anchor_for(i,kind)) * 1.14 + 0.034)
+}
+
+// A loose tail flares out under its tie. Each lock follows its own wave
+// phase. A tight curl contracts the fall, while a wet tail hangs longer.
+fn Lock.tail(l: Lock, anchor: math.Vec3, through: f32, variation: f32, layer: f32) -> math.Vec3 {
+    let high = l.style.braid == 4
+    let curl = l.style.curl * (1.0 - 0.57 * l.style.wet)
+    let splay = 1.0 - std.f32.exp(-through * 14.0)
+    let fan = (0.009 + 0.037 * splay + 0.012 * curl) * (1.0 - 0.24 * l.style.wet)
+    let ring = (0.003 + 0.019 * curl) * splay
+    let spin = 0.7 * l.phase + through * (22.0 + 32.0 * curl)
+    let fall = through * (1.0 - 0.28 * curl)
+    let drop = if high { fall * (0.55 + 0.45 * splay) - 0.021 * std.f32.sin(splay * 3.5) } else { fall }
+    let back = if high { 0.071f32 } else { 0.038f32 }
+    let x = variation * fan + ring * std.f32.sin(spin) + 0.035 * l.style.sweep * splay
+    let z = 0.0 - back * splay + 0.59 * fan * layer + ring * std.f32.cos(spin)
+    anchor.add(v(x,-drop,z))
+}
+
+// Around the crown, each strand joins the ring near its own azimuth.
+// Crossings share the ring angle so the braid stays continuous at 2π.
+fn halo(angle: f32, phase: f32, radial: f32, layer: f32) -> math.Vec3 {
+    let face = std.f32.cos(angle)
+    let y = 0.042 + 0.046 * face
+    let u = y / 0.12
+    let wrap = std.f32.sqrt(std.f32.max(0.0,1.0-u*u))
+    let q = 4.0 * angle + phase
+    let thick = 0.006 + 0.015 * std.f32.sin(q * 2.0) + 0.0028 * radial
+    let up = 0.019 * std.f32.sin(q) + 0.0028 * layer
+    v((0.097 * wrap + thick) * std.f32.sin(angle),y + up,
+        (0.109 * wrap + thick) * face - 0.009)
 }
 
 /// Gather along an arc on the scalp, then weave in a shared frame. A free
@@ -17,10 +60,15 @@ fn Lock.can_weave(l: Lock, i: u64, kind: u32, length: f32) -> bool {
 /// instead meet at the same crossings, regardless of where each lock started.
 fn Lock.arrange(mut l: Lock, i: u64) {
     let s = l.style
-    let bun = s.braid == 3
-    let twin = s.braid == 2
+    let bun = s.braid == 3 || s.braid == 6 || s.braid == 7
+    let twin = s.braid == 2 || s.braid == 6
+    let pony = !s.clipped && (s.braid == 4 || s.braid == 5)
+    let tie = if pony { tie_pose(if s.braid == 4 { 6 } else { 7 }) } else { bxr.input.Pose.IDENTITY }
+    let crown = s.braid == 9
     let side: f32 = if i % 32 >= 16 { -1.0 } else { 1.0 }
-    let anchor = anchor_for(i,s.braid)
+    let azimuth = if crown { std.f32.atan2(l.normal.x,l.normal.z) } else { 0.0f32 }
+    let fastener = if s.clipped { clip_pose(l.zone) } else { bxr.input.Pose.IDENTITY }
+    let anchor = if s.clipped { fastener.pos } else if crown { halo(azimuth,0.0,0.0,0.0) } else { anchor_for(i,s.braid) }
     let axis = anchor.sub(v(0.0,0.001,-0.009)).mul(v(11.62,8.7,10.2)).normalize_or_zero()
     let dot = std.f32.clamp(axis.dot(l.normal),-1.0,1.0)
     let angle = std.f32.acos(dot)
@@ -32,11 +80,14 @@ fn Lock.arrange(mut l: Lock, i: u64) {
     let layer = std.f32.cos(l.phase * 3.29)
     let offset = v(variation,0.0,layer).scale(if twin { 0.0046 } else { 0.0071 })
     let ds = s.length / STEPS.to_f32()
+    // Reserve two samples for the inside edges of a real band. A loose
+    // curve sampled uniformly can leap straight across a 14 mm cuff.
+    if pony { l.binding = std.num.max(2u64,std.num.min(13u64,(travel / ds + 0.5).to_u64())) }
     let step = if twin { 52.0f32 } else { 43.0 }
     l.rest[0] = l.root
     for j in 1..=STEPS {
         let arc = j.to_f32() * ds
-        let t = sat(arc / travel)
+        let t = if pony { sat(j.to_f32()/l.binding.to_f32()) } else { sat(arc / travel) }
         let through = std.f32.max(0.0, arc - travel)
         let a = t * angle
         let spread = std.f32.sin(t * std.f32.PI)
@@ -47,18 +98,43 @@ fn Lock.arrange(mut l: Lock, i: u64) {
             .add(radial.scale(volume))
         let gather = sat((t - 0.65) * 2.86)
         let tail = anchor
-        if bun {
+        if s.clipped {
+            // Wind the rest around the local jaw of the clip. The entire
+            // coil moves with the original section instead of a fixed side.
+            let turn = through * 56.0 + 0.26 * l.phase
+            let width = 0.014 + 0.006 * variation
+            tail = fastener.point(v(width * std.f32.sin(turn),0.012 * std.f32.cos(turn) + 0.004 * layer,-0.002 + 0.003 * std.f32.sin(turn * 3.0)))
+        } else if pony {
+            if j <= l.binding + 1 {
+                let edge = if j > l.binding { 0.012f32 } else { -0.012f32 }
+                tail = tie.point(v(variation * 0.009,edge,layer * 0.007))
+            } else {
+                let u = (j-l.binding-1).to_f32() / (STEPS-l.binding-1).to_f32()
+                tail = l.tail(tie.point(v(0.0,0.012,0.0)),u*std.f32.max(0.019,s.length-travel-0.024),variation,layer)
+            }
+        } else if crown {
+            tail = halo(azimuth + through / 0.134,band,variation,layer)
+            // Tuck the last few centimetres below the next crossing.
+            let tuck = sat(1.0 - (s.length - arc) * 14.0)
+            tail = tail.scale(1.0 - 0.15 * tuck * tuck)
+        } else if bun {
             // Vary the coil radius and depth so locks roll over one another
             // around a hollow centre, with a small tuck underneath the pin.
             let spin = 0.48 * l.phase + through * 25.5 + band
             let wrap = sat(through * 17.0)
             let radius = 0.038 + 0.012 * variation + 0.003 * std.f32.sin(spin * 2.0)
             let roll = 0.013 * std.f32.sin(spin * 1.3 + l.phase)
-            tail = anchor.add(v(
-                std.f32.cos(spin) * radius * 1.1,
-                std.f32.sin(spin) * radius,
-                -0.03 + roll + 0.015 * std.f32.sin(spin) + 0.011 * layer
-            ).scale(wrap))
+            let x = std.f32.cos(spin) * radius
+            let y = std.f32.sin(spin) * radius
+            let z = 0.03 - roll - 0.015 * std.f32.sin(spin) - 0.011 * layer
+            let twist = if s.braid == 7 { v(x * 1.12,z * 0.94,y) }
+                else if twin { v(x * 0.81 + side * z * 0.45,y * 0.79 + 0.009,-z * 0.86) }
+                else { v(x * 1.1,y,-z) }
+            tail = anchor.add(twist.scale(wrap))
+        } else if s.braid == 8 {
+            let q = through * 38.0 + (i%2).to_f32() * std.f32.PI
+            let depth = 0.067 * sat((through - 0.083) * 7.4)
+            tail = anchor.add(v(0.016 * std.f32.sin(q),-through * 0.781,0.016 * std.f32.cos(q) - depth)).add(offset)
         } else {
             // Figure-eight cross section. Every half-turn the outside bundle
             // passes over the centre while the previous one passes underneath.

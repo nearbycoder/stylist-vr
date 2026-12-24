@@ -36,7 +36,7 @@ pub fn profile(id: u32) -> Profile {
     }
 }
 
-pub const RULE_COUNT: u32 = 28
+pub const RULE_COUNT: u32 = 36
 pub fn rule(id: u32) -> Rule {
     match id {
         0 => Rule { modes: 137, tier: 0, count: 3, tasks: [
@@ -201,11 +201,59 @@ pub fn rule(id: u32) -> Rule {
             Task { kind: 1, zone: -1, value: 0, variant: 0, omit: 0, skip_roots: false },
             Task {}
         ] }
-        _ => Rule { modes: 145, tier: 2, count: 3, tasks: [
+        27 => Rule { modes: 145, tier: 2, count: 3, tasks: [
             Task { kind: 1, zone: -1, value: 54, variant: 0, omit: 0, skip_roots: false },
             Task { kind: 2, zone: -1, value: 13932884, variant: 3, omit: 0, skip_roots: false },
             Task { kind: 7, zone: 1, value: 1, variant: 0, omit: 0, skip_roots: false },
             Task {}
+        ] }
+        28 => Rule { modes: 185, tier: 2, count: 3, tasks: [
+            Task { kind: 1, zone: -1, value: 45, variant: 0, omit: 0, skip_roots: false },
+            Task { kind: 2, zone: -1, value: 15782809, variant: 3, omit: 0, skip_roots: false },
+            Task { kind: 7, zone: -1, value: 4, variant: 0, omit: 0, skip_roots: false },
+            Task {}
+        ] }
+        29 => Rule { modes: 145, tier: 2, count: 3, tasks: [
+            Task { kind: 1, zone: -1, value: 0, variant: 0, omit: 0, skip_roots: false },
+            Task { kind: 2, zone: -1, value: 3613217, variant: 0, omit: 0, skip_roots: false },
+            Task { kind: 7, zone: -1, value: 5, variant: 0, omit: 0, skip_roots: false },
+            Task {}
+        ] }
+        30 => Rule { modes: 41, tier: 2, count: 3, tasks: [
+            Task { kind: 2, zone: -1, value: 15572138, variant: 0, omit: 1, skip_roots: false },
+            Task { kind: 2, zone: 0, value: 12493291, variant: 0, omit: 0, skip_roots: false },
+            Task { kind: 7, zone: -1, value: 6, variant: 0, omit: 0, skip_roots: false },
+            Task {}
+        ] }
+        31 => Rule { modes: 177, tier: 2, count: 3, tasks: [
+            Task { kind: 4, zone: -1, value: 100, variant: 0, omit: 0, skip_roots: false },
+            Task { kind: 2, zone: -1, value: 12039605, variant: 1, omit: 0, skip_roots: false },
+            Task { kind: 7, zone: -1, value: 7, variant: 0, omit: 0, skip_roots: false },
+            Task {}
+        ] }
+        32 => Rule { modes: 49, tier: 2, count: 3, tasks: [
+            Task { kind: 12, zone: -1, value: 477, variant: 0, omit: 0, skip_roots: false },
+            Task { kind: 2, zone: -1, value: 15056255, variant: 1, omit: 0, skip_roots: false },
+            Task { kind: 7, zone: -1, value: 8, variant: 0, omit: 0, skip_roots: false },
+            Task {}
+        ] }
+        33 => Rule { modes: 145, tier: 2, count: 3, tasks: [
+            Task { kind: 4, zone: -1, value: 100, variant: 0, omit: 0, skip_roots: false },
+            Task { kind: 2, zone: -1, value: 13932884, variant: 1, omit: 0, skip_roots: false },
+            Task { kind: 7, zone: -1, value: 9, variant: 0, omit: 0, skip_roots: false },
+            Task {}
+        ] }
+        34 => Rule { modes: 25, tier: 2, count: 2, tasks: [
+            Task { kind: 1, zone: -1, value: 56, variant: 0, omit: 0, skip_roots: false },
+            Task { kind: 7, zone: 1, value: 4, variant: 0, omit: 0, skip_roots: false },
+            Task {},
+            Task {}
+        ] }
+        _ => Rule { modes: 33, tier: 2, count: 4, tasks: [
+            Task { kind: 4, zone: -1, value: 100, variant: 0, omit: 0, skip_roots: false },
+            Task { kind: 2, zone: -1, value: 16050903, variant: 0, omit: 0, skip_roots: true },
+            Task { kind: 2, zone: -1, value: 2169117, variant: 4, omit: 0, skip_roots: false },
+            Task { kind: 7, zone: -1, value: 8, variant: 0, omit: 0, skip_roots: false }
         ] }
     }
 }

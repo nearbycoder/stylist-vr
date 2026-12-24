@@ -107,7 +107,10 @@ pub fn Ledger.offer(b: Ledger, mode: u32, seed: u32, requested: i32, person: i32
         }
         if task.kind == 2 && task.value == p.color { colored = true }
         if task.kind == 6 { flaws = 1.0 }
-        if task.kind == 7 && length < 0.38 && !requires_extensions(brief) { length = 0.38 }
+        if task.kind == 7 && !requires_extensions(brief) {
+            let stock: f32 = if task.value > 3 { 0.433 } else { 0.38 }
+            length = std.f32.max(length,stock)
+        }
         if task.kind == 9 { length = std.f32.max(length,0.16) }
         if task.kind == 12 { length = std.f32.min(length,0.295) }
     }
@@ -160,7 +163,7 @@ pub fn Visit.grade(vs: Visit, h: Hair) -> Grade {
     // Shaping the silhouette and blending a fade are creative changes too.
     // A barber can satisfy a brief without adding a color the guest never asked for.
     let shape = sat((r.length - vs.length).abs() * 9.0 + (1.0-r.density).abs() * 3.0)
-    let line = if (vs.used & (1u32 << CLIPPERS)) != 0 && (vs.used & (1u32 << DETAIL)) != 0 { 1.0f32 } else { 0.0f32 }
+    let line = if (vs.used & (1u32 << CLIPPERS)) != 0 && (vs.used & (1u32 << DETAIL)) != 0 { sat(coverage * 2.0) } else { 0.0f32 }
     let visible = sat(r.color.distance(rgb(vs.color)) * 2.6 + (r.curl - vs.curl).abs() * 2.8 + r.braid * 2.0 + shape)
     let variety_points = std.f32.max(diversity,0.72 * line)
     g.creativity = 0.54 * variety_points + 0.26 * coverage + 0.2 * std.f32.max(visible,line * coverage)

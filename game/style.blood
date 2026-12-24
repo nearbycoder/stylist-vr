@@ -52,7 +52,7 @@ pub fn valid_style(b: [f32]) -> bool {
         for j in 0..LOCK_WORDS {
             let x = b[at + j]
             if !std.f32.is_finite(x) || x < (if j == 20 { -1.0 } else { 0.0 }) { return false }
-            if x > (if j == 18 { 3.0 } else if j == 19 { 1.15 } else if j == 24 { 4.0 } else { 1.0 }) { return false }
+            if x > (if j == 18 { 9.0 } else if j == 19 { 1.15 } else if j == 24 { 4.0 } else { 1.0 }) { return false }
             if (j == 17 || j == 18 || j == 22 || j == 24) && x != std.f32.floor(x) { return false }
         }
         if b[at] > 0.64 || (i < SCALP && b[at] <= 0.0) || b[at + 24] < 1.0 { return false }

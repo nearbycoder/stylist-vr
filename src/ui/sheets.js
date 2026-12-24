@@ -1,4 +1,6 @@
 import {
+  cameraViews,
+  comparison,
   appointments,
   gameModes,
   guide,
@@ -15,18 +17,21 @@ import { btn, compact, title, text, row, disabled, $ } from './dom.js'
 import { icon, esc } from './icons.js'
 import { clients, recipes, services, personalities } from '../../content/catalog.js'
 import { taskName } from '../../content/techniques.js'
-import { portfolio } from '../host/portfolio.js'
+import { portfolio, suggestedAngle } from '../host/portfolio.js'
 
-function reference(g) {
+function reference(app) {
+  const g = app.game
   const v = g.visit,
     p = clients[v.client],
     r = recipes[v.recipe]
   return (
-    '<div class="reference"><img src="' +
-    g.portrait +
-    '" alt="3D style reference for ' +
-    esc(p.name) +
-    '"><div><p class="eyebrow">' +
+    '<div class="reference"><div class="view-finder">' +
+    (app.overlay
+      ? comparison(app.study, 'My work', 'Request')
+      : '<img src="' + app.study.after + '" alt="3D style reference for ' + esc(p.name) + '">') +
+    cameraViews(app.study.side) +
+    btn('referenceCompare', app.overlay ? 'Show request' : 'Compare my work', 'eye', 'btn wide') +
+    '</div><div><p class="eyebrow">' +
     esc(p.name) +
     ' · ' +
     personalities[p.personality][0] +
@@ -77,7 +82,7 @@ function content(app, key) {
     case 'brief':
       return ['Appointment', brief(g, true)]
     case 'reference':
-      return [r.name, reference(g)]
+      return [r.name, reference(app)]
     case 'modes':
       return ['Game modes', gameModes(g)]
     case 'appointments': {
@@ -205,15 +210,13 @@ export function show(app, key, keepScroll = false) {
         if (app.sheet === 'portfolio') show(app, key, true)
       })
   }
-  if (key === 'receipt' && app.reveal?.visit !== g.visit) {
-    const camera = g.photographer,
-      options = { width: 510, height: 612, yaw: g.e.controls[0] }
-    app.reveal = {
-      visit: g.visit,
-      before: camera.capture('before', options),
-      after: camera.capture('after', options),
-    }
+  if (key === 'reference' && !keepScroll) {
+    const side = suggestedAngle(g.visit)
+    app.overlay = false
+    app.study = { side, after: g.photographer.study('target', side) }
   }
+  if (key === 'receipt' && app.reveal?.visit !== g.visit)
+    app.reveal = g.photographer.reveal(suggestedAngle(g.visit))
   const prev = keepScroll ? d.querySelector('article.sheet-content')?.scrollTop || 0 : 0
   if (!d.open) {
     g.input.cancel()

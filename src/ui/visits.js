@@ -3,6 +3,7 @@ import { taskName, instructions, toolSummary } from '../../content/techniques.js
 import { btn, row, text, slider, disabled, tabs, title, switcher, bar, pct, compact, clock } from './dom.js'
 import { icon, esc, money } from './icons.js'
 import { response } from './appointment.js'
+import { angles } from '../host/portfolio.js'
 
 export function appointments(app) {
   const g = app.game,
@@ -217,16 +218,36 @@ export function chair(g) {
   )
 }
 
-export function comparison({ before, after }) {
+export function cameraViews(side) {
+  return tabs(
+    'View angle',
+    angles.map((side) => side.label),
+    side,
+    (i) => 'viewAngle ' + i,
+  )
+}
+export function comparison({ before, after }, left = 'Before', right = 'After') {
   return (
-    '<figure class="compare"><img alt="After styling" src="' +
+    '<figure class="compare"><img alt="' +
+    esc(right) +
+    '" src="' +
     after +
-    '"><img class="original" alt="Before styling" src="' +
+    '"><img class="original" alt="' +
+    esc(left) +
+    '" src="' +
     before +
-    '"><span>Before</span><span>After</span><i>' +
+    '"><span>' +
+    esc(left) +
+    '</span><span>' +
+    esc(right) +
+    '</span><i>' +
     icon('left', 15) +
     icon('right', 15) +
-    '</i><input type="range" min="0" max="100" value="45" aria-label="Compare before and after" data-range="compare"></figure>'
+    '</i><input type="range" min="0" max="100" value="45" aria-label="Compare ' +
+    esc(left) +
+    ' and ' +
+    esc(right) +
+    '" data-range="compare"></figure>'
   )
 }
 
@@ -278,7 +299,10 @@ export function receipt(app) {
       '</div>'
   return (
     '<div class="reveal">' +
+    '<div class="view-finder">' +
     comparison(app.reveal) +
+    cameraViews(app.reveal.side) +
+    '</div>' +
     '<div class="receipt-detail">' +
     scores +
     '<p class="request">“' +

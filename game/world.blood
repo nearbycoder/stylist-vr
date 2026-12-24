@@ -58,6 +58,7 @@ pub struct Game {
     grab_pos: math.Vec3 = math.Vec3.ZERO
     gripping: bool = false
     inspection: Inspection = Inspection {}
+    pins: Pins = Pins {}
     rack: Rack = Rack {}
     pointing_panel: bool = false
     poking: bool = false
@@ -101,6 +102,7 @@ fn setup(mut w: bxr.World) -> Game {
         g.items.push(e)
     }
     g.spray.install(mut w,w.mesh_of(g.items[FX]),surfaces)
+    g.pins.install(mut w,w.mesh_of(g.items[CLIPS]),w.mesh_of(g.items[FASTENER]),surfaces)
     w.env.sky_top = v(0.14,0.045,0.06)
     w.env.sky_horizon = v(0.12,0.035,0.038)
     w.env.sky_ground = v(0.052,0.028,0.021)
@@ -194,7 +196,10 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     let stand = bxr.input.Pose { pos: v(0.0,0.0,-g.distance),rot: math.Quat.IDENTITY }
     place(mut w,g.items[BASE],stand,v(1.0,std.f32.max(0.18,g.height-0.79),1.0),c[13],scene == 0)
     place(mut w,g.items[BASIN],chair,math.Vec3.ONE,c[13],scene == 0 && c[38] > 0.5)
+    if g.hair.dirty { g.pins.match_hair(g.hair) }
+    g.pins.place_on(mut w,head,c[13],face,mirror)
     g.interact(mut w,f,head,fresh)
+    g.feedback[54] = g.pins.mask.to_f32()
     if !g.active { g.hair.finish_comb() }
     g.debris(mut w,chair,f.dt,mirror)
     g.feedback[39] = expression.look.x

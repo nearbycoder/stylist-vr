@@ -1,0 +1,73 @@
+/// Tools left in the hair are world objects. Clips face away from the
+/// scalp. Ties wrap around the fall of a ponytail or base of a topknot.
+namespace velour
+
+fn clip_pose(zone: u32) -> bxr.input.Pose {
+    let (at,yaw,pitch,roll) = match zone {
+        0 => (v(0.0f32,0.116f32,0.053f32),0.0f32,-1.01f32,0.28f32)
+        1 => (v(0.0f32,0.136f32,-0.025f32),0.0f32,-1.67f32,-0.28f32)
+        2 => (v(-0.089f32,0.061f32,-0.022f32),-1.73f32,-0.49f32,0.38f32)
+        3 => (v(0.089f32,0.061f32,-0.022f32),1.73f32,-0.49f32,-0.38f32)
+        4 => (v(0.0f32,0.057f32,-0.117f32),3.14159f32,-0.45f32,-0.25f32)
+        _ => (v(0.0f32,-0.018f32,-0.126f32),3.14159f32,0.14f32,0.26f32)
+    }
+    bxr.input.Pose { pos: at,rot: math.Quat.from_euler(.Yxz,yaw,pitch,roll) }
+}
+
+fn tie_pose(index: u64) -> bxr.input.Pose {
+    let (pos,angle) = match index {
+        6 => (v(0.0,0.09,-0.105),-1.61f32)
+        7 => (v(0.0,-0.053,-0.125),-2.64f32)
+        _ => (v(0.0,0.123,-0.026),-0.17f32)
+    }
+    bxr.input.Pose { pos,rot: math.Quat.from_rotation_x(angle) }
+}
+
+struct Pins {
+    mask: u32 = 0
+    fullness: [f32;9] = [0.0f32;9]
+    models: Vec<bxr.Entity> = []
+}
+
+fn Pins.install(mut pins: Pins, mut w: bxr.World, clip: bxr.MeshId, cuff: bxr.MeshId, mat: bxr.MaterialId) {
+    for i in 0..18u64 {
+        let e = w.spawn(if i < 12 { clip } else { cuff },mat,math.Vec3.ZERO)
+        w.set_shown(e,false)
+        pins.models.push(e)
+    }
+}
+
+fn Pins.match_hair(mut pins: Pins, h: Hair) {
+    let count = [0u32;9]
+    for i in 0..SCALP {
+        let l = h.locks[i]
+        if l.style.clipped { count[l.zone.to_u64()] += 1 }
+        else if l.style.braid == 4 { count[6] += 1 }
+        else if l.style.braid == 5 { count[7] += 1 }
+        else if l.style.braid == 7 { count[8] += 1 }
+    }
+    pins.mask = 0
+    for i in 0..9u64 {
+        if count[i] > 0 {
+            pins.mask |= 1u32 << i.to_u32()
+            pins.fullness[i] = sat(count[i].to_f32() / (if i < 6 { 18.0f32 } else { 185.0f32 }))
+        }
+    }
+}
+
+fn Pins.place_on(pins: Pins, mut w: bxr.World, head: bxr.input.Pose, light: f32, live: bool, mirror: bool) {
+    for i in 0..9u64 {
+        let e = pins.models[2*i]
+        let m = pins.models[2*i+1]
+        if !live || pins.mask & (1u32 << i.to_u32()) == 0 {
+            w.set_shown(e,false)
+            w.set_shown(m,false)
+            continue
+        }
+        let p = head.compose(if i < 6 { clip_pose(i.to_u32()) } else { tie_pose(i) })
+        let size = 0.72 + 0.28 * pins.fullness[i]
+        let scale = if i == 6 { v(1.16,1.08,0.96) } else if i == 8 { v(1.37,0.78,1.15) } else { math.Vec3.ONE }
+        place(mut w,e,p,scale.scale(size),light,true)
+        place(mut w,m,reflect(p),scale.mul(v(size,size,-size)),light,mirror)
+    }
+}

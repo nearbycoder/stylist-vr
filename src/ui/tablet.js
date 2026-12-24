@@ -17,14 +17,14 @@ import {
   cuts,
   guards,
   temperatures,
-  plaits,
+  patternNames,
   toolDefault,
 } from '../../content/techniques.js'
 import { investments, priceText, furniture } from '../../content/management.js'
 import { decorPicks } from '../../content/interiors.js'
 import { accessories } from '../art/tools.js'
 import { clamp, blend } from '../art/mesh.js'
-import { portfolio } from '../host/portfolio.js'
+import { angles, suggestedAngle, portfolio } from '../host/portfolio.js'
 import { money, hex } from './icons.js'
 import { response } from './appointment.js'
 import { clock } from './dom.js'
@@ -95,6 +95,13 @@ export class Tablet {
     this.until = performance.now() + 2500
     this.pending = true
   }
+  study(which, side) {
+    const { g } = this
+    this.side = side ?? suggestedAngle(g.visit)
+    this.which = which ?? (g.booked || g.freedom ? 'after' : 'target')
+    this.still = g.photographer.study(this.which, this.side)
+    if (this.page !== 'study') this.navigate('study')
+  }
   link(label, page, subtitle = '') {
     return action(label, () => this.navigate(page), subtitle)
   }
@@ -115,7 +122,13 @@ export class Tablet {
       if (s.grade.work && !g.booked) this.navigate('confirm')
       else g.next(job)
     }
-    const heading = (title, subtitle, items, image = null) => ({ title, subtitle, items, image })
+    const heading = (title, subtitle, items, image = null, large = false) => ({
+      title,
+      subtitle,
+      items,
+      image,
+      large,
+    })
     const link = this.link.bind(this)
     const style = (name, patch, on = false, desc = '') => action(name, () => g.changeTool(patch), desc, on)
     const grade = s.grade
@@ -140,6 +153,7 @@ export class Tablet {
             link('My salon', 'salon'),
             link('Settings', 'settings'),
             action('Exit VR', () => g.xr.end()),
+            action('Before & after', () => this.study(), 'Five camera angles'),
           ]
         : [
             link('Brief', 'brief', info),
@@ -228,6 +242,7 @@ export class Tablet {
             g.inspecting,
           ),
         )
+      items.push(action('Study look', () => this.study(), 'Five camera angles'))
       for (const step of instructions(v))
         items.push(
           action(
@@ -240,6 +255,24 @@ export class Tablet {
           ),
         )
       return heading(recipes[v.recipe].name, recipes[v.recipe].request, items, g.portrait)
+    }
+    if (this.page === 'study') {
+      const { which, side, still } = this
+      const orbit = (delta) => () => this.study(which, (side + delta + angles.length) % angles.length)
+      const titles = { after: g.booked ? 'After' : 'My work', target: 'Request', before: 'Before' }
+      const other = which !== 'after' ? 'after' : g.booked || g.freedom ? 'before' : 'target'
+      return heading(
+        titles[which] + ' · ' + angles[side].label,
+        clients[v.client].name + '  /  ' + recipes[v.recipe].name,
+        [
+          action('Previous view', orbit(-1)),
+          action('Next view', orbit(1)),
+          action(titles[other], () => this.study(other, side), 'Compare this angle', true),
+          action('Save my work', () => g.photograph('', side), angles[side].label + ' portrait'),
+        ],
+        still,
+        true,
+      )
     }
     if (this.page === 'adjust') {
       const id = t.tool
@@ -290,8 +323,8 @@ export class Tablet {
         )
       if (id === 8 || id === 9)
         temperatures.forEach((name, i) => items.push(style(name, { variant: i }, t.variant === i, 'Heat')))
-      if (id === 10)
-        plaits.slice(0, 2).forEach((name, i) => items.push(style(name, { variant: i }, t.variant === i)))
+      if (id === 10 || id === 22)
+        patternNames(id).forEach((name, i) => items.push(style(name, { variant: i }, t.variant === i)))
       if (id === 17 || id === 18) {
         items.push(
           action(
@@ -530,6 +563,7 @@ export class Tablet {
             p.name,
             () => {
               this.photo = p
+              this.original = false
               this.navigate('photo')
             },
             new Date(p.when).toLocaleDateString(),
@@ -547,6 +581,7 @@ export class Tablet {
           }),
         ],
         this.original ? this.photo.before : this.photo.after,
+        true,
       )
     return heading('How to play', 'Select a tool. Pinch or pull the trigger on hair. Next page for more.', [
       link('Prepare a tool', 'brief', 'Tap a requested step'),
@@ -640,11 +675,12 @@ export class Tablet {
     ctx.fillRect(0, 0, W, H)
     this.text('V E L O U R     /     H A I R   S T U D I O', 36, 55, 22, gold, 554, 600)
     if (timed) this.text(clock(Math.ceil(g.visit.limit - g.studio.grade.seconds)), 627, 54, 29, gold, 121)
-    this.text(state.title, 36, 116, 42, paper, state.image ? 482 : 698, 590)
+    const small = state.image && !state.large
+    this.text(state.title, 36, 116, 42, paper, small ? 482 : 698, 590)
     const info = this.message || state.subtitle
-    const width = state.image ? 472 : 694
-    const line = info.lastIndexOf(' ', state.image ? 37 : 54)
-    const split = info.length > (state.image ? 37 : 54) && line > 10 ? line : info.length
+    const width = small ? 472 : 694
+    const line = info.lastIndexOf(' ', small ? 37 : 54)
+    const split = info.length > (small ? 37 : 54) && line > 10 ? line : info.length
     this.text(info.slice(0, split), 36, 164, 25, this.message ? gold : dim, width)
     this.text(info.slice(split).trim(), 36, 199, 25, this.message ? gold : dim, width)
     if (state.image) {
@@ -658,12 +694,21 @@ export class Tablet {
         this.known.set(state.image, img)
       }
       const img = this.known.get(state.image)
-      if (img.complete && img.naturalWidth) ctx.drawImage(img, 605, 51, 126, 151)
+      if (img.complete && img.naturalWidth) {
+        if (state.large) ctx.drawImage(img, 220, 215, 328, 394)
+        else {
+          this.box(601, 47, 134, 159, this.hot === this.buttons.length ? paper : gold, null, 5)
+          this.buttons.push({ x: 601, y: 47, w: 134, h: 159, run: () => this.study() })
+          ctx.drawImage(img, 605, 51, 126, 151)
+        }
+      }
     }
     const begin = this.index * 10
     state.items
       .slice(begin, begin + 10)
-      .forEach((entry, i) => this.button(entry, 34 + (i % 2) * 356, 231 + Math.floor(i / 2) * 131, 344, 115))
+      .forEach((entry, i) =>
+        this.button(entry, 34 + (i % 2) * 356, (state.large ? 630 : 231) + Math.floor(i / 2) * 131, 344, 115),
+      )
     this.button(
       action(this.page === 'home' ? 'Tools' : 'Back', () =>
         this.page === 'home' ? this.navigate('tools') : this.back(),

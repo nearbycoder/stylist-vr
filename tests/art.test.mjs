@@ -65,7 +65,7 @@ test('all procedural equipment, studio themes and guide meshes are valid at buil
   }
   for (const [id, label] of accessories.entries()) {
     probe.asset = label
-    decorate(probe, id, true)
+    decorate(probe, id)
   }
   probe.asset = 'Equipment'
   stationKit(probe)

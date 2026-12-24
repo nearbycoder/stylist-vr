@@ -8,7 +8,7 @@ import {
   colorName,
   clients,
 } from '../../content/catalog.js'
-import { cuts, guards, temperatures, plaits, curlName, lengthName } from '../../content/techniques.js'
+import { cuts, guards, temperatures, patternNames, curlName, lengthName } from '../../content/techniques.js'
 import { icon, esc, hex } from './icons.js'
 import { blend, clamp } from '../art/mesh.js'
 import { accessories } from '../art/tools.js'
@@ -92,7 +92,7 @@ export function context(g) {
   if (s.tool === 8)
     info = adjust(curlName(Math.round(s.length * 100)) + ' · ' + Math.round(s.length * 100) + '%')
   if (s.tool === 9) info = choices('Heat', temperatures, s.variant, 'variant')
-  if (s.tool === 10) info = choices('Braid', plaits.slice(0, 2), s.variant, 'variant')
+  if (s.tool === 10 || s.tool === 22) info = choices('Pattern', patternNames(s.tool), s.variant, 'variant')
   if (s.tool === 19 || s.tool === 21) info = adjust(lengthName(mm))
   if (s.tool === 17 || s.tool === 18)
     info = adjust(colorName(s.color) + ' · ' + techniques[s.variant], swatch(s.color))
@@ -163,7 +163,18 @@ export function settingsSheet(app) {
         : 'The plates stay hot for the entire stroke. Keep moving to avoid heat damage.',
     )
   }
-  if (id === 10) content += title('Pattern') + tabGroup('Plait', plaits.slice(0, 2), s.variant, 'variant')
+  if (id === 10 || id === 22) {
+    content +=
+      title('Pattern') +
+      '<div class="pills wrap">' +
+      patternNames(id)
+        .map((name, n) => btn('variant ' + n, name, '', n === s.variant ? 'on' : ''))
+        .join('') +
+      '</div>'
+    content += text(
+      'A lock needs enough length to reach the tie. If short pieces escape, add extensions or leave them loose to frame the face.',
+    )
+  }
   if (id === 17 || id === 18) content += pigments(app)
   content += slider('radius', 'Tool radius', Math.round(s.radius * 1000), 3, 115, 1, ' mm')
   if (id !== 21) {

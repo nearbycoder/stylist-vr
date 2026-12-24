@@ -28,6 +28,20 @@ async function play(mobile) {
     assert.equal(first.slots[0].visit.client, 0)
     assert.equal(first.ledger[1], 160)
     console.log(tag, 'ready')
+    if (mobile) await click('brief')
+    await click('reference')
+    const preview = () => page.locator('.view-finder img').first().getAttribute('src')
+    const frontal = await preview()
+    await click('viewAngle 2')
+    const rear = await preview()
+    assert.notEqual(rear, frontal)
+    await click('referenceCompare')
+    assert.equal(await page.locator('.reference .compare input').count(), 1)
+    await click('viewAngle 4')
+    assert.notEqual(await preview(), rear)
+    await snap(tag + '-reference')
+    await click('close')
+    assert.equal((await state(page)).slots[0].hair, first.slots[0].hair)
     if (mobile) {
       await page.touchscreen.tap(239, 348)
     } else {
@@ -94,6 +108,12 @@ async function play(mobile) {
     await page.waitForSelector('.sheet-receipt .payout')
     assert.equal((await state(page)).ledger[1], 267)
     await snap(tag + '-reveal')
+    const atCheckout = (await state(page)).slots[0].hair
+    const frontResult = await preview()
+    await click('viewAngle 1')
+    assert.notEqual(frontResult, await preview())
+    assert.ok((await state(page)).slots[0].hair === atCheckout, 'Changing view changed the checkout record')
+    await click('viewAngle 0')
     const bounds = await page.locator('.sheet-receipt').evaluate((popup) => {
       const { left, right } = popup.getBoundingClientRect()
       const body = popup.querySelector('.sheet-content')

@@ -55,6 +55,24 @@ try {
       if (this.canvas.width === 656 && this.canvas.height === 708) window.drawers.push(text)
       return original.call(this, text, ...args)
     }
+    // Inspect actual camera pixels, not only the labels drawn around them.
+    window.stills = new Set()
+    const picture = CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+      picture.call(this, source, ...args)
+      if (this.canvas.width === 768 && args[2] === 328 && source.naturalWidth) {
+        const rgba = this.getImageData(245, 243, 275, 337).data
+        let min = 255,
+          max = 0,
+          hash = 0
+        for (let i = 0; i < rgba.length; i += 124) {
+          min = Math.min(min, rgba[i])
+          max = Math.max(max, rgba[i])
+          hash = (hash * 31 + rgba[i]) | 0
+        }
+        if (max - min > 80) window.stills.add(hash)
+      }
+    }
     window.draws = 0
     const draw = WebGL2RenderingContext.prototype.drawElementsInstanced
     WebGL2RenderingContext.prototype.drawElementsInstanced = function (...args) {
@@ -243,6 +261,22 @@ try {
   await page.waitForFunction(() => Boolean(headset.activeSession))
   await frames(12)
   await home()
+  await tile(0)
+  await tile(4)
+  assert.ok(await label('Next view'), 'Missing reference camera')
+  await tap(0.73, 0.67)
+  await frames(6)
+  assert.ok(await label('Request · Left'), 'Camera did not orbit')
+  await tap(0.26, 0.8)
+  await frames(6)
+  assert.ok(await label('My work · Left'), 'Camera moved while comparing')
+  await page.waitForFunction(() => window.stills.size >= 3)
+  await page.evaluate(() => headset.quaternion.set(0, Math.sin(0.35), 0, Math.cos(0.35)))
+  await frames(7)
+  await snap('xr-study')
+  await page.evaluate(() => headset.quaternion.set(0, 0, 0, 1))
+  await frames(6)
+  await home()
   for (let goal = 0; goal < 3; goal++) {
     await tile(0)
     await tile(goal)
@@ -261,6 +295,10 @@ try {
   await tile(1)
   await frames(16)
   await snap('xr-pay')
+  await tile(7)
+  await tap(0.26, 0.8)
+  assert.ok(await label('Before · Front'), 'No before-and-after view in the headset')
+  await home()
   await tile(0)
   await frames(6)
   assert.notEqual((await state(page)).slots[0].visit.seed, finished.visit.seed, 'next client not seated')

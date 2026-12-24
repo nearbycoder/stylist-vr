@@ -455,7 +455,7 @@ function fragments(engine) {
 }
 
 export const accessories = ['None', 'Pearl band', 'Gold barrette', 'Flowers', 'Bridal veil', 'Ribbon']
-export function ornament(id, clip = false) {
+export function ornament(id) {
   const m = new Mesh()
   if (id === 1 || id === 4) {
     m.loop([0, 0.013, -0.004], 0.11, 0.137, 0.0026, gold, M.gold, [-0.31, 0, 0], 36, 0, PI)
@@ -484,9 +484,9 @@ export function ornament(id, clip = false) {
       }
     }
   }
-  if (id === 2 || clip) {
-    const at = clip ? [0.066, 0.118, -0.046] : [0.115, 0.057, 0.021]
-    const angles = clip ? [0.45, 0.14, 0.67] : [0.11, 1.13, 0.12]
+  if (id === 2) {
+    const at = [0.111, 0.057, 0.021]
+    const angles = [0.11, 1.13, 0.12]
     m.box(at, [0.078, 0.009, 0.004], gold, M.gold, angles)
     m.loop(at, 0.038, 0.0056, 0.0014, gold, M.gold, angles, 20)
     for (let i = -2; i <= 2; i++)
@@ -520,8 +520,57 @@ export function ornament(id, clip = false) {
   return m.finish()
 }
 
+// Instanced by Blood in every section with clipped or gathered hair.
+function fasteners(engine) {
+  const pin = new Mesh()
+  for (const side of [-1, 1]) {
+    pin.tube(
+      curve(
+        [-0.034, 0, 0],
+        [-0.022, side * 0.007, side * 0.012],
+        [0.024, side * 0.005, side * 0.012],
+        [0.032, 0, side * 0.016],
+        12,
+      ),
+      0.0026,
+      side === 1 ? gold : wine,
+      M.gold,
+      7,
+    )
+    for (let i = 0; i < 7; i++) {
+      pin.box([-0.028 + i * 0.005, 0.002 * side, 0.004 * side], [0.00165, 0.004, 0.006], rose, M.gold)
+    }
+  }
+  pin.cylinder([0.013, 0, 0.007], 0.004, 0.014, gold, M.gold, 12, up)
+  pin.cylinder([0.013, 0, 0.014], 0.002, 0.001, rose, M.gold, 12, up)
+  pin.box([0.019, 0, 0.012], [0.026, 0.008, 0.003], wine, M.leather, [0, -0.19, 0])
+  pin.box([0.02, 0, 0.014], [0.015, 0.001, 0.001], gold, M.gold, [0, -0.19, 0])
+  const tie = new Mesh()
+  tie.turn(
+    [0, 0, 0],
+    [
+      [0.021, -0.007],
+      [0.024, -0.007],
+      [0.025, -0.006],
+      [0.024, 0],
+      [0.025, 0.006],
+      [0.024, 0.007],
+      [0.021, 0.007],
+      [0.021, -0.007],
+    ],
+    wine,
+    M.velvet,
+    26,
+  )
+  for (const k of [-1, 1]) tie.loop([0, k * 0.006, 0], 0.0245, 0.0245, 0.00115, gold, M.gold, up, 24)
+  tie.loop([0, 0, 0], 0.024, 0.024, 0.0005, chrome, M.silver, up, 24)
+  engine.mesh(20, pin.finish())
+  engine.mesh(21, tie.finish())
+}
+
 export function stationKit(engine) {
   fragments(engine)
+  fasteners(engine)
   const marker = new Mesh(),
     beam = new Mesh(),
     tablet = new Mesh(),
@@ -628,7 +677,7 @@ export function equip(engine, settings) {
   engine.controls[35] = 1
   engine.controls[41] = Number(Boolean(joint))
 }
-export function decorate(engine, id, clip = false) {
-  if (id || clip) engine.mesh(26, ornament(id, clip))
-  engine.controls[37] = Number(Boolean(id || clip))
+export function decorate(engine, id) {
+  if (id) engine.mesh(26, ornament(id))
+  engine.controls[37] = Number(Boolean(id))
 }

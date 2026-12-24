@@ -62,7 +62,9 @@ Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR
 
 **Color.** Use the mixing bowl to choose two pigments and their ratio. Solid color reaches all three parts of a lock. Highlights leave neighboring locks untouched. Balayage varies the blend through the mid-lengths. Ombré leaves the roots and shades the ends. Root melt works in the opposite direction. Foils isolate a painted section. Release foils or rinse before finishing.
 
-**Shape and finish.** Draw the brush through a knot. A stroke through the length detangles more than a tap. With supported controllers, resistance eases as the section smooths. Lift at the roots and sweep a part sideways. Sectioning clips protect the selected hair until released. Work a single or twin braid, pin a chignon, or add a finishing piece. Comb to undo a braid. Remove clips before the final photograph.
+**Shape and finish.** Draw the brush through a knot. A stroke through the length detangles more than a tap. With supported controllers, resistance eases as the section smooths. Lift at the roots and sweep a part sideways. Sectioning clips protect the selected hair until released. Choose a single, twin or crown braid or a rope twist. The updo tool offers a chignon, high or low ponytail, double buns or a topknot. Work just the crown for a half-up style. Long hair reaches the tie and falls from the cuff. Short hair may need extensions first. Comb through a section to undo the shape. Remove sectioning clips before the final photograph.
+
+**Check the silhouette.** Open the request picture and select **Compare my work**. Choose front, left, back, right or top, then drag the divider. In VR, tap the photo on **Brief** or choose **Study look**. Use **Next view** and switch between the request and your work. After checkout, **Before & after** compares your client's arrival to the final cut. Saving a view records both portraits from that angle and keeps the editable hairstyle.
 
 ## Career and challenges
 

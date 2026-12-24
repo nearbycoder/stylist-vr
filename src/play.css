@@ -1199,9 +1199,34 @@ input[name] {
   gap: 28px;
   align-items: center;
 }
-.reference img {
+.view-finder {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.view-finder img {
   width: 100%;
+  display: block;
   border-radius: 17px;
+}
+.view-finder .pills {
+  width: 100%;
+  padding: 3px;
+  gap: 2px;
+}
+.view-finder .pills button {
+  min-width: 0;
+  padding: 8px 2px;
+  flex: 1;
+  font-size: 0.8em;
+}
+.view-finder .compare {
+  width: 100%;
+  margin: 0;
+}
+.view-finder > .btn {
+  min-height: 37px;
+  font-size: 0.87em;
 }
 .score-blurb {
   gap: 14px;
@@ -1744,11 +1769,15 @@ input[name] {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .reference img,
-  .reveal .compare {
+  .sheet-content .view-finder {
+    width: min(100%, 300px);
+    margin-inline: auto;
+  }
+  .view-finder > img,
+  .view-finder .compare {
     margin: auto;
-    max-width: 260px;
-    width: 64%;
+    max-width: 239px;
+    width: min(100%, 30vh);
   }
   .receipt-detail .request {
     margin-block: 7px 14px;

@@ -411,8 +411,22 @@ class StudioUI {
       case 'undo':
         g.travel(-1)
         break
+      case 'referenceCompare':
+        this.overlay = !this.overlay
+        if (this.overlay && !this.study.before)
+          this.study.before = g.photographer.study('after', this.study.side)
+        this.redraw()
+        break
+      case 'viewAngle':
+        if (this.sheet === 'receipt') this.reveal = g.photographer.reveal(id)
+        else {
+          this.study = { side: id, after: g.photographer.study('target', id) }
+          if (this.overlay) this.study.before = g.photographer.study('after', id)
+        }
+        this.redraw()
+        break
       case 'photo':
-        await g.photograph()
+        await g.photograph('', this.sheet === 'receipt' ? this.reveal.side : null)
         if (this.sheet === 'receipt') this.show('portfolio')
         break
       case 'look':

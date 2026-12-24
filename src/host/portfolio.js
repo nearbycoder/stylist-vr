@@ -3,6 +3,19 @@ import { Salon } from './engine.js'
 import { encodeStyle } from './studio.js'
 import { clients, recipes } from '../../content/catalog.js'
 
+export const angles = [
+  { label: 'Front', yaw: 0, tilt: 0 },
+  { label: 'Left', yaw: Math.PI / 2, tilt: 0 },
+  { label: 'Back', yaw: Math.PI, tilt: 0 },
+  { label: 'Right', yaw: -Math.PI / 2, tilt: 0 },
+  { label: 'Top', yaw: -0.23, tilt: 0.76 },
+]
+export function suggestedAngle(visit) {
+  if (visit.tasks.some((t) => t.kind === 7 && t.value !== 9)) return 2
+  if (visit.tasks.some((t) => t.kind === 9)) return 1
+  return 0
+}
+
 // A second Blood world shares the already uploaded geometry, textures, GL
 // context and shader programs. It never changes the tracking rig or the live
 // client's guide velocities. We re-render the live view after a capture.
@@ -69,14 +82,36 @@ export class Photographer {
     if (!live.xrInput) live.render()
     return canvas.toDataURL('image/jpeg', quality)
   }
+  study(which, side) {
+    return this.capture(which, { ...angles[side], width: 510, height: 612 })
+  }
+  reveal(side) {
+    return {
+      visit: this.studio.visit,
+      side,
+      before: this.study('before', side),
+      after: this.study('after', side),
+    }
+  }
   reference() {
     if (this.studio.visit.tasks[0].kind === 11) return null
-    return this.capture('target', { width: 308, height: 370, quality: 0.87 })
+    return this.capture('target', {
+      width: 308,
+      height: 370,
+      quality: 0.87,
+      yaw: [-0.52, 1.33, 2.57][suggestedAngle(this.studio.visit)],
+    })
   }
-  session(label = '') {
+  session(label = '', side = null) {
     const { studio } = this
     const v = studio.visit,
-      fmt = { yaw: this.live.controls[0], tilt: this.live.controls[2], width: 800, height: 960 }
+      fmt = {
+        yaw: this.live.controls[0],
+        tilt: this.live.controls[2],
+        ...angles[side],
+        width: 800,
+        height: 960,
+      }
     return {
       id: globalThis.crypto.randomUUID(),
       when: Date.now(),

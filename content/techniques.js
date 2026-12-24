@@ -16,7 +16,22 @@ export const curlName = (v) =>
 export const cuts = ['Even', 'Layers', 'Graduated', 'Blunt bob'],
   guards = ['Even', 'Fade', 'Taper'],
   temperatures = ['Low', 'Medium', 'High']
-export const plaits = ['Single braid', 'Twin braids', 'Chignon']
+export const plaits = [
+  'Single braid',
+  'Twin braids',
+  'Chignon',
+  'High ponytail',
+  'Low ponytail',
+  'Double buns',
+  'Topknot',
+  'Rope twist',
+  'Crown braid',
+]
+export const patterns = {
+  10: [1, 2, 8, 9],
+  22: [3, 4, 5, 6, 7],
+}
+export const patternNames = (tool) => patterns[tool].map((id) => plaits[id - 1])
 export const toolDefault = (id) => ({
   tool: id,
   zone: id === 21 ? 6 : -1,
@@ -92,7 +107,10 @@ export function instructions(visit) {
           if (!visit.tasks.some((t) => t.kind === 5)) add(6)
           break
         case 7:
-          add(v === 3 ? 22 : 10, { variant: v === 2 ? 1 : 0 })
+          for (const tool of [10, 22]) {
+            const variant = patterns[tool].indexOf(v)
+            if (variant !== -1) add(tool, { variant })
+          }
           break
         case 8:
           add(1, { length: v / 100 })
@@ -144,7 +162,7 @@ export function toolSummary({ tool, length, variant, color, zone }) {
     summary = (tool === 2 ? guards[variant] + ' · ' : '') + lengthName(Math.round(length * 1000))
   if (tool === 8) summary = curlName(Math.round(length * 100)) + ' · ' + Math.round(length * 100) + '%'
   if (tool === 9) summary = temperatures[variant] + ' heat'
-  if (tool === 10) summary = plaits[variant]
+  if (patterns[tool]) summary = patternNames(tool)[variant]
   if ([17, 18].includes(tool)) summary = colorName(color) + ' · ' + techniques[variant]
   return summary + ' · ' + zoneName(zone)
 }

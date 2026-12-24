@@ -288,6 +288,7 @@ void main(){
     crop+=(.017*sheen+.016*r+.015*brushed*fiber)*vec3(.86,.91,1.);
     float grit=(.61+.68*grain+.14*seed);
     crop*=1.-.28*coating.x;
+    crop*=mix(1.,.54+.08*grain,smoothstep(.029,.065,roots.w));
     crop+=vec3(.37,.41,.5)*sheen*coating.x;
     float foam=sat(.77*coating.y-.51*min(0.,coating.z)+max(0.,coating.z));
     crop=mix(crop,vec3(.65,.61,.58)*(.38+.51*light+.28*grain+.27*seed)+.18*sheen,foam);
@@ -420,7 +421,14 @@ void main(){
   vec3 B=.5*(a-2.*b+c);
   vec3 D=(3.*(b-c)+d-a)/6.;
   localPos=(a+4.*b+c)/6.+u*(U+u*(B+u*D));
-  if(i<384)localPos*=1.+.011*(1.-smoothstep(0.,.062,t));
+  if(i<384){
+    // Sink the start of a ribbon just into the scalp. The thinner fibres
+    // use different emergence lengths to feather the hairline.
+    float base=t*cut;
+    float entry=1.-smoothstep(0.,.011+.012*a_uv.x,base);
+    if(i<224&&info.y<1.5)entry=0.;
+    localPos*=1.+.011*(1.-smoothstep(0.,.062,t))-(wisp?.014:.033)*entry;
+  }
   else{
     // Distribute facial hairs along the local jaw tangent so the individual
     // whiskers remain attached as the viewer circles the chair.
@@ -479,6 +487,7 @@ void main(){
   if(i<384){
     diameter*=mix(.025,1.,smoothstep(.021,.054,cut));
     diameter*=mix(.6,1.,nearRoot);
+    if(i>=224 || tied>.5)diameter*=mix(.27,1.,smoothstep(0.,.018,t*cut));
   }else diameter*=mix(.74,1.01,seed);
   float offset=(a_normal.x*1.32+wave)*mix(.51,1.,nearRoot)*(1.-facial);
   float twist=seed*23.4+t*cut*(56.+curl*84.);
@@ -556,7 +565,11 @@ void main(){
   float phase=across*(12.+6.*seed)+seed*27.+.55*sin(here.y*14.+seed*20.);
   float AA=1.-smoothstep(1.75,5.8,fwidth(phase));
   float strand=.51+(.31*sin(phase*1.58)+.15*sin(phase*2.76+3.)+.19*sin(phase*.64))*AA;
-  if (abs(across)>.9+strand*.136) discard;
+  float taper=(1.-smoothstep(.0,.092,here.y))*(1.-smoothstep(.065,.109,localPos.y));
+  // The leading fibres start at slightly different heights in each tuft.
+  // This jitter uses the same lock-local coordinates for both eyes.
+  if (abs(across)>.9+strand*.136 ||
+      (taper>.07 && .25*seed + .43*strand + .17*abs(across)+taper > 1.255)) discard;
   vec3 side=normalize(cross(T,V));
   vec3 dome=normalize(envelope);
   vec3 N=normalize(mix(cross(side,T),dome,.56)+side*across*.38);

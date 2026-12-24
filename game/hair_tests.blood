@@ -142,3 +142,27 @@ test "a precision line on a short crop is narrower than one guide and survives a
     assert clone.touch(stroke) == 0
     assert clone.touch(Stroke { tool: RAZOR,radius: 0.004,center: h.locks[174].root }) > 0
 }
+
+test "a ponytail stays inside its band through chair turns and can be undone" {
+    let h = Hair.new()
+    h.reset(143,0.45,0.4,rgb(0x732819),0.0,0.0)
+    for variant in [1u32,2u32] {
+        let cuff = tie_pose(if variant == 1 { 6 } else { 7 })
+        assert h.touch(Stroke { tool: PIN,variant,whole:true }) == SCALP
+        for _ in 0..40u32 { h.advance(0.011,0.027,0.008,1) }
+        let free: u32 = 0
+        for l in h.locks {
+            if l.zone == 6 { continue }
+            assert l.binding >= 2 && l.binding <= 13
+            for j in l.binding..=l.binding+1 {
+                let p = cuff.rot.conjugate().mul_vec3(l.pos[j].sub(cuff.pos))
+                assert p.y.abs() > 0.009 && p.y.abs() < 0.016
+                assert p.x * p.x + p.z * p.z < 0.00019
+            }
+            if l.pos[16].distance(l.rest[16]) > 0.002 { free += 1 }
+        }
+        assert free >= 180
+        assert h.touch(Stroke { tool: UNPIN,whole:true }) == SCALP
+        for l in h.locks { assert l.binding == 0 }
+    }
+}
