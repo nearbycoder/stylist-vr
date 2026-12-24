@@ -97,7 +97,7 @@ pub fn Hair.match_mood(h: Hair, mood: u32, base: math.Vec3, length: f32, curl: f
             let wave = sat(1.45 - (r.curl - 0.47).abs() / 0.24)
             0.60 * std.f32.max(wave,0.82 * woven) + 0.24 * neat + 0.10 * sat(r.health * 1.15) + 0.12 * sat(1.4 - dyed * 1.5)
         }
-        2 => 0.62 * std.f32.max(sat(1.5 - r.curl / 0.15),woven) + 0.30 * neat + 0.12 * sat(r.health * 1.15)
+        2 => 0.62 * std.f32.max(sat(1.25 - r.curl / 0.16),woven) + 0.30 * neat + 0.12 * sat(r.health * 1.15)
         _ => 0.60 * (sat(dyed * 3.0) + cropped + turned + woven)
     }
     sat(got) * finish

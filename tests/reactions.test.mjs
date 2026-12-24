@@ -25,10 +25,12 @@ const load = async () => {
   return s
 }
 const mood = (id) => recipes.findIndex((r) => r.tasks[0][0] === 13 && r.tasks[0][2] === id)
-const seat = (s, recipe, client = 0, seed = 4711) => s.next(s.offer(0, seed, client, recipe))
+// Makeover has every tool. A new salon would refuse some of these answers.
+const seat = (s, recipe, client = 0, seed = 4711) => s.next(s.offer(3, seed, client, recipe))
 
 test('an open brief rewards many answers and is not met by doing nothing or by one stroke', async () => {
   const s = await load()
+  s.change(3)
   const answers = {
     0: [
       [{ tool: 17, color: 0x2758a8 }],
@@ -43,7 +45,7 @@ test('an open brief rewards many answers and is not met by doing nothing or by o
     ],
     2: [
       [{ tool: 5 }, { tool: 9, variant: 1 }],
-      [{ tool: 5 }, { tool: 5 }, { tool: 22, variant: 0 }],
+      [{ tool: 5 }, { tool: 22, variant: 0 }],
     ],
     3: [
       [
@@ -66,6 +68,9 @@ test('an open brief rewards many answers and is not met by doing nothing or by o
     for (const step of instructions(s.visit)) s.whole(step)
     assert.ok(s.grade.score >= 90, 'mood ' + id + ' example ' + s.grade.score)
   }
+  seat(s, mood(2))
+  s.whole({ tool: 5 })
+  assert.ok(s.grade.tasks[0] < 0.8, 'brushing alone is not sleek')
   seat(s, mood(0))
   s.whole({ tool: 17, color: 0x2758a8 })
   const dry = s.grade.tasks[0]
