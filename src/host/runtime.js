@@ -2,6 +2,7 @@ import { openSession, supportedModes } from '../../vendor/blood-xr/host/xr/sessi
 import { createXRInput } from '../../vendor/blood-xr/host/xr/input.js'
 import { createQuality } from '../../vendor/blood-xr/host/xr/adapt.js'
 import { clients, tools, groups, zoneName, recipes } from '../../content/catalog.js'
+import { guideMessage, handPrizes, practiceHint } from '../../content/practice.js'
 import { toolDefault, toolSummary, instructions, nextStep } from '../../content/techniques.js'
 import { installStudio } from '../art/studio.js'
 import { stationKit, equip, decorate, accessories } from '../art/tools.js'
@@ -176,6 +177,8 @@ export class Runtime {
     c[31] = p.reach
     c[32] = p.panelSize
     c[36] = +p.lowMotion
+    c[48] = +p.coaching
+    c[49] = +p.lowMotion
     this.rack?.sync()
     if (e.quality !== p.quality) e.setQuality(p.quality)
     this.sound.mix()
@@ -320,6 +323,35 @@ export class Runtime {
           ? 'Gold marks the locks that need work.'
           : 'Gold marks the selected section.'
         : 'Studio light restored.',
+    )
+  }
+  get coaching() {
+    return this.prefs.coaching && !this.booked
+  }
+  get shortCue() {
+    return guideMessage(this.settings.tool, this.e.feedback[55], false, true)
+  }
+  get coachLabel() {
+    return guideMessage(this.settings.tool, this.e.feedback[55], !!this.xr)
+  }
+  rehearse(id) {
+    const reason = practiceHint(this, id)
+    if (reason) {
+      this.notice(reason)
+      return
+    }
+    if (!this.prefs.coaching) this.preference('coaching', true)
+    const ready = instructions(this.visit).find((a) => a.tool === id)
+    this.choose(ready || id)
+  }
+  markTechnique(id) {
+    if (!this.coaching || this.relaxed) return
+    const n = this.studio.techniques
+    const prize = handPrizes.find((x) => x.minimum === n)
+    this.notice(
+      prize
+        ? 'Earned · ' + prize.name
+        : tools[id].name + ' · ' + n + ' of ' + tools.length + ' tools practiced',
     )
   }
   get inspectionLabel() {
@@ -585,6 +617,10 @@ export class Runtime {
       this.lamp = e.feedback[52]
       this.lampCount = e.feedback[53]
       this.emit('lampCount')
+    }
+    if (this.prefs.coaching && this.lastCoach !== e.feedback[55]) {
+      this.lastCoach = e.feedback[55]
+      this.emit('strokeGuide')
     }
     if (xr) this.tablet?.paint(now)
     this.sound.follow(e.feedback)

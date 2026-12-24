@@ -18,6 +18,7 @@ const dialogs = [
   'restoreLook',
   'reference',
   'guide',
+  'journal',
   'options',
   'brief',
   'chair',
@@ -116,6 +117,7 @@ class StudioUI {
         'redraw',
         'lamp',
         'lampCount',
+        'strokeGuide',
       ].includes(key)
     )
       g.tablet?.refresh(key)
@@ -147,8 +149,11 @@ class StudioUI {
         if (status) status.textContent = g.inspectionLabel
       }
       this.tip()
+    } else if (key === 'strokeGuide') {
+      this.tip()
+      $('mini').innerHTML = mini(g)
     } else if (key === 'tool') {
-      if (g.inspecting) {
+      if (g.inspecting || g.coaching) {
         this.tip()
         $('mini').innerHTML = mini(g)
       }
@@ -288,6 +293,7 @@ class StudioUI {
     else if (key === '0') g.resetChair()
     else if (key === 'p') this.dispatch('photo')
     else if (key === 'i' && !e.repeat) this.dispatch('inspect')
+    else if (key === 'g' && !e.repeat) this.dispatch('coach')
     else if (key === 'm') this.dispatch('mirror')
     else if (key === '?') this.dispatch('guide')
     else if (key === '[' || key === ']') g.cycle(key === '[' ? -1 : 1)
@@ -481,6 +487,17 @@ class StudioUI {
       case 'resetChair':
         g.resetChair()
         this.redraw()
+        break
+      case 'rehearse':
+        this.close()
+        g.rehearse(id)
+        break
+      case 'coach':
+        if (!g.booked) {
+          this.close()
+          g.preference('coaching', !g.prefs.coaching)
+          if (!g.coaching) g.notice('Stroke guide off')
+        }
         break
       case 'inspect':
         g.inspect()

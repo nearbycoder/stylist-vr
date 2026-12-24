@@ -11,7 +11,7 @@ import {
 import { cuts, guards, temperatures, patternNames, curlName, lengthName } from '../../content/techniques.js'
 import { icon, esc, hex } from './icons.js'
 import { blend, clamp } from '../art/mesh.js'
-import { ornaments } from '../../content/ornaments.js'
+import { ornaments, prizeLabel } from '../../content/ornaments.js'
 import { btn, compact, swatch, slider, title, text, tabGroup, disabled } from './dom.js'
 
 const choices = (label, items, selected, action) =>
@@ -245,14 +245,14 @@ export function accessorySheet(g) {
     text('Finish a look with a hair ornament. Each piece travels with the saved style.') +
     '<div class="decor-grid">' +
     ornaments
-      .map(({ id, name, icon: shape, prize }) => {
+      .map(({ id, name, icon: shape }) => {
         const open = g.studio.canWear(id)
         return btn(
           'wear ' + id,
           icon(open ? shape : 'lock', 26) +
             '<span>' +
             name +
-            (open ? '' : '<small>' + (prize === 4 ? 'Win a wedding' : 'Win a show') + '</small>') +
+            (open ? '' : '<small>' + prizeLabel(ornaments[id]) + '</small>') +
             '</span>',
           '',
           'tile' + (g.studio.accessory === id ? ' on' : ''),

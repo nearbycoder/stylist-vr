@@ -32,7 +32,9 @@ pub const BUBBLE: u64 = 30
 pub const STEAM: u64 = 31
 pub const TULLE: u64 = 42
 pub const TULLE_REFLECT: u64 = 43
-pub const SLOTS: u64 = 44
+pub const BEAD: u64 = 44
+pub const TRACER: u64 = 45
+pub const SLOTS: u64 = 46
 const MIRROR_Z: f32 = -1.57
 
 pub struct Game {
@@ -64,6 +66,8 @@ pub struct Game {
     fit: OrnamentFit = OrnamentFit {}
     garnish: u32 = 0
     rack: Rack = Rack {}
+    coach: Coach = Coach {}
+    practice: Handwork = Handwork {}
     pointing_panel: bool = false
     poking: bool = false
     buttons: u32 = 0
@@ -107,6 +111,7 @@ fn setup(mut w: bxr.World) -> Game {
         w.set_shown(e, false)
         g.items.push(e)
     }
+    g.coach.install(mut w,w.mesh_of(g.items[BEAD]),surfaces)
     g.spray.install(mut w,w.mesh_of(g.items[FX]),surfaces)
     g.pins.install(mut w,w.mesh_of(g.items[CLIPS]),w.mesh_of(g.items[FASTENER]),surfaces)
     w.env.sky_top = v(0.14,0.045,0.06)
@@ -202,7 +207,9 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     place(mut w,g.items[BASIN],chair,math.Vec3.ONE,c[13],scene == 0 && c[38] > 0.5)
     if g.hair.dirty { g.pins.match_hair(g.hair) }
     g.pins.place_on(mut w,head,c[13],face,mirror)
+    g.practice.view = f.head.rot.conjugate().mul(head.rot)
     g.interact(mut w,f,head,fresh)
+    g.demonstrate(mut w,f,head)
     g.feedback[54] = g.pins.mask.to_f32()
     if !g.active { g.hair.finish_comb() }
     g.debris(mut w,chair,f.dt,mirror)

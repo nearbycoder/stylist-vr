@@ -145,7 +145,13 @@ export function rating(g) {
 export function mini(g) {
   const v = g.visit,
     person = clients[v.client]
-  const text = g.inspecting ? g.inspectionLabel : g.relaxed ? 'Quiet session' : recipes[v.recipe].name
+  const text = g.inspecting
+    ? g.inspectionLabel
+    : g.coaching
+      ? g.shortCue
+      : g.relaxed
+        ? 'Quiet session'
+        : recipes[v.recipe].name
   return (
     btn(
       'brief',
@@ -199,12 +205,13 @@ export function actions(g) {
     button('photo', 'Save transformation', 'camera') +
     button('hide', 'Hide controls', 'expand') +
     '</div><div class="glass tool-col guide-col">' +
-    button('guide', 'Styling guide', 'guide') +
+    button('guide', 'Styling guide', 'guide', g.coaching ? 'on' : '') +
     '</div>'
   )
 }
 export function hint(g) {
   if (g.inspecting) return '<span class="lit">' + icon('eye', 16) + esc(g.inspectionLabel) + '</span>'
+  if (g.coaching) return '<span class="lit">' + icon('guide', 16) + esc(g.coachLabel) + '</span>'
   const h = g.studio.stats[0]
   const alerts = []
   if (h.wet > 0.05) alerts.push(icon('drop', 14) + pct(h.wet) + ' wet')

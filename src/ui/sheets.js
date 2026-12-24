@@ -4,6 +4,7 @@ import {
   appointments,
   gameModes,
   guide,
+  journal,
   preferences,
   chair,
   receipt,
@@ -123,6 +124,8 @@ function content(app, key) {
       return ['Settings', preferences(g)]
     case 'chair':
       return ['Salon chair', chair(g)]
+    case 'journal':
+      return ['Technique journal', journal(g)]
     case 'guide':
       return ['Styling guide', guide(g)]
     case 'portfolio':

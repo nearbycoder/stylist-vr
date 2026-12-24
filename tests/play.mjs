@@ -7,7 +7,8 @@ async function play(mobile) {
   const { page, goto, snap, errors } = b
   const key = (k) => action(page, k)
   const click = async (k) => {
-    const el = key(k)
+    const dialog = page.locator('dialog[open]')
+    const el = (await dialog.count()) ? action(dialog, k) : key(k)
     if (mobile) await el.tap()
     else await el.click()
   }
@@ -42,8 +43,23 @@ async function play(mobile) {
     await snap(tag + '-reference')
     await click('close')
     assert.equal((await state(page)).slots[0].hair, first.slots[0].hair)
+    await click('guide')
+    await click('journal')
+    assert.equal(await page.locator('.sheet-journal [data-action^="rehearse "]').count(), 24)
+    await snap(tag + '-journal')
+    await click('rehearse 5')
+    await frame(page)
+    assert.match(await page.locator('#tip').innerText(), /stroke down/)
+    await snap(tag + '-coaching')
     if (mobile) {
-      await page.touchscreen.tap(239, 348)
+      // A stationary tap is enough for a small initial dose, but a
+      // technique mark needs travel from the real pointer samples.
+      const touch = await page.context().newCDPSession(page)
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 239, y: 306 }] })
+      for (let y = 312; y < 423; y += 10)
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 239, y }] })
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await touch.detach()
     } else {
       await page.mouse.move(833, 249)
       await page.mouse.down()
@@ -51,6 +67,16 @@ async function play(mobile) {
       await page.mouse.up()
     }
     await waitForSave(0, 1)
+    await page.waitForFunction(
+      () => JSON.parse(localStorage.getItem('velour/studio-v2')).handwork?.[5] === 1,
+      null,
+      { timeout: 3500 },
+    )
+    await click('guide')
+    await click('journal')
+    assert.match(await key('rehearse 5').innerText(), /1 pass/)
+    await click('guide')
+    await click('coach')
     const worked = (await state(page)).slots[0].grade.work
     const style = decodeStyle((await state(page)).slots[0].hair)
     const brushed = style.filter((v, i) => i % 25 === 15 && i < 384 * 25 && v < 0.001).length
@@ -100,6 +126,7 @@ async function play(mobile) {
     await waitForSave(0, 1152)
     await page.waitForSelector('#loading[hidden]', { state: 'attached' })
     const returned = await state(page)
+    assert.deepEqual(returned.handwork, { 5: 1 })
     const cooled = decodeStyle(returned.slots[0].hair),
       hot = decodeStyle(dressed.hair)
     // The last pagehide persists heat that has dissipated since the previous autosave.

@@ -1,0 +1,61 @@
+/// Technique marks accumulate across appointments but never substitute
+/// for a client's requested result. A section shortcut cannot earn one.
+namespace velour
+
+pub struct Handwork {
+    serial: u32 = 0
+    tool: u32 = 0
+    view: math.Quat = math.Quat.IDENTITY
+    start: math.Vec3 = math.Vec3.ZERO
+    last: math.Vec3 = math.Vec3.ZERO
+    walked: f32 = 0.0
+    samples: u32 = 0
+    changed: bool = false
+    earned: bool = false
+}
+
+fn Handwork.begin(mut t: Handwork,a: Stroke) {
+    t.serial = a.serial
+    t.tool = a.tool
+    t.start = a.center
+    t.last = a.center
+    t.walked = 0.0
+    t.samples = 0
+    t.changed = false
+    t.earned = false
+}
+
+fn Handwork.record(mut t: Handwork,a: Stroke,n: i32) {
+    if a.whole || a.serial == 0 || n < 0 {
+        t.serial = 0
+        return
+    }
+    if t.serial != a.serial || t.tool != a.tool { t.begin(a) }
+    if t.earned { return }
+    let step = t.view.mul_vec3(a.center.sub(t.last))
+    let distance = std.f32.sqrt(step.x*step.x + step.y*step.y)
+    if distance > 0.083 || step.z.abs() > 0.112 {
+        // Crossing open air is not a single continuous pass.
+        t.begin(a)
+    } else if distance >= 0.00025 {
+        t.walked += distance
+        t.samples += 1
+    }
+    t.last = a.center
+    t.changed = t.changed || n > 0
+    if !t.changed { return }
+    if point_pass(a.tool) { t.earned = true
+        return }
+    if t.samples < 2 { return }
+    let delta = t.view.mul_vec3(a.center.sub(t.start))
+    let up = a.tool == CLIPPERS || a.tool == GATHER
+    let cut = cross_pass(a.tool)
+    let span = if cut { delta.x.abs() } else if up { delta.y } else { -delta.y }
+    let required = if a.zone == 6 || a.tool == RAZOR || a.tool == DETAIL {0.012f32}
+        else if cut || a.tool == GATHER || a.zone == 0 {0.021} else {0.034}
+    t.earned = span >= required && span > t.walked * (if a.tool == CURLER {0.42f32} else {0.58})
+}
+
+fn Handwork.result(t: Handwork, serial: u32) -> u32 {
+    if serial>0 && t.serial==serial && t.earned {t.tool+1} else {0}
+}

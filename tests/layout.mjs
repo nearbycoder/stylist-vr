@@ -57,8 +57,16 @@ try {
         ]) {
           open(key)
           check(key)
+          if (key === 'guide') {
+            open('journal')
+            check('journal')
+          }
           close()
         }
+        open('group Finish')
+        open('accessories')
+        check('accessories')
+        close()
         larger()
       }
       return cases
@@ -67,7 +75,7 @@ try {
   }
   assert.deepEqual(b.errors, [])
   assert.deepEqual(failures, [], JSON.stringify(failures))
-  console.log('Nine salon dialogs fit six portrait and landscape sizes in both text sizes.')
+  console.log('Eleven salon dialogs fit six portrait and landscape sizes in both text sizes.')
 } finally {
   await b.close()
 }

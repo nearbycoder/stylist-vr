@@ -1,4 +1,5 @@
-import { modes, recipes, tools, clients, personalities, locations } from '../../content/catalog.js'
+import { strokeCue, practiceHint, progressLine, marked } from '../../content/practice.js'
+import { groups, modes, recipes, tools, clients, personalities, locations } from '../../content/catalog.js'
 import { eventsFor, partyRole } from '../../content/events.js'
 import { prizeFor } from '../../content/ornaments.js'
 import { taskName, instructions, toolSummary } from '../../content/techniques.js'
@@ -179,6 +180,46 @@ export function gameModes(g) {
   )
 }
 
+export function journal(g) {
+  const s = g.studio
+  const n = s.techniques
+  return (
+    '<article class="ticket scorecard"><div class="metrics"><b>Tools practiced</b><strong>' +
+    n +
+    ' / ' +
+    tools.length +
+    '</strong></div>' +
+    bar(n / tools.length) +
+    '<small>' +
+    progressLine(n) +
+    '</small></article>' +
+    text(
+      'Choose a tool to follow its motion on this client. Work by hand and change the hair to record a pass. Your journal stays with you across modes. Try Creative for unrestricted practice.',
+    ) +
+    groups
+      .map(
+        (category) =>
+          title(category) +
+          tools
+            .filter((t) => t.category === category)
+            .map(({ id, name, icon }) => {
+              const reason = practiceHint(g, id)
+              return row(
+                'rehearse ' + id,
+                esc(name),
+                esc(reason || strokeCue(id)),
+                icon,
+                marked(s, id),
+                !!marked(s, id),
+                disabled(!!reason),
+              )
+            })
+            .join(''),
+      )
+      .join('') +
+    btn('guide', 'Styling guide', 'guide', 'btn wide')
+  )
+}
 export function guide(g) {
   const s = g.studio,
     h = s.stats[0],
@@ -202,11 +243,28 @@ export function guide(g) {
     esc(k.name) +
     '</h3>' +
     text(k.tip) +
+    (!g.booked
+      ? row(
+          'coach',
+          g.coaching ? 'Hide stroke guide' : 'Show stroke guide',
+          g.coaching ? g.coachLabel : 'Watch the tool motion on a real lock, then follow the dots.',
+          'guide',
+          g.coaching ? 'On' : '',
+          '',
+        )
+      : '') +
     '<div class="shop-numbers inspect">' +
     props
       .map(([name, value]) => '<div><strong>' + value + '</strong><span>' + name + '</span></div>')
       .join('') +
     '</div>' +
+    row(
+      'journal',
+      'Technique journal',
+      progressLine(s.techniques),
+      'album',
+      s.techniques + ' / ' + tools.length,
+    ) +
     title('Suggested order') +
     guide +
     title('Pointer & touch') +
@@ -236,6 +294,7 @@ export function preferences(g) {
     title(caption) + tabs(caption, list, p[key], (i) => 'set ' + key + ' ' + i)
   return (
     toggle('guide', 'Guided styling', 'Prepare the first tool in each appointment.') +
+    toggle('coaching', 'Stroke guide', 'Demonstrate the selected tool on the hair. Press G to toggle.') +
     toggle('precision', 'Precision assistance', 'Wider contact and remote tools in a headset.') +
     toggle('mirror', 'Live reflection', 'Show the client’s back in the studio mirror.') +
     pick('quality', 'Hair detail', ['Light', 'Balanced', 'High']) +

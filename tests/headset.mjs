@@ -277,6 +277,20 @@ try {
   await page.evaluate(() => headset.quaternion.set(0, 0, 0, 1))
   await frames(6)
   await home()
+  await tile(0)
+  await tile(6)
+  const practiced = Object.keys((await state(page)).handwork)
+  assert.ok(
+    await label('Technique journal · ' + practiced.length + '/24'),
+    'Tablet and saved journal disagree',
+  )
+  console.log('Journal after previous hand and controller strokes', practiced)
+  await tile(5)
+  await frames(7)
+  assert.ok(await label('Start at the large dot and stroke down'))
+  await snap('xr-coach')
+  await tile(0)
+  await tile(5)
   for (let goal = 0; goal < 3; goal++) {
     await tile(0)
     await tile(goal)

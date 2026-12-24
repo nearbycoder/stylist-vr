@@ -1,0 +1,195 @@
+/// An opt-in in-world demonstration. Sample the same lock representation
+/// that accepts the tool, then project a short practice motion onto the
+/// visible surface. No synthetic stroke is ever sent to the salon.
+namespace velour
+
+const BEADS: u64 = 9
+
+pub struct Coach {
+    dots: Vec<bxr.Entity> = []
+    path: [math.Vec3;9] = [math.Vec3.ZERO;9]
+    look: math.Vec3 = math.Vec3.ZERO
+    key: math.Vec3 = math.Vec3.ZERO
+    aim: f32 = 0.0
+    fresh: bool = true
+    seed: u32 = 0
+    variant: f32 = 0.0
+    work: u32 = 0
+    status: u32 = 0
+    guide: u64 = 0
+    clock: f32 = 0.0
+    held: bool = false
+}
+
+fn Coach.install(mut coach: Coach, mut w: bxr.World, bead: bxr.MeshId, mat: bxr.MaterialId) {
+    for _ in 0..BEADS {
+        let e=w.spawn(bead,mat,math.Vec3.ZERO)
+        w.set_shown(e,false)
+        coach.dots.push(e)
+    }
+}
+
+fn cross_pass(tool: u32) -> bool {
+    tool == SHEARS || tool == THIN || tool == DETAIL || tool == RAZOR
+}
+
+fn point_pass(tool: u32) -> bool {
+    tool == CLIP || tool == PIN || tool == UNPIN || tool == BRAID || tool == EXTEND || tool == FOIL || tool == MIST
+}
+
+fn Coach.choose_lock(mut guide: Coach, h: Hair, vs: Visit, eye: bxr.input.Pose, c: [f32]) {
+    let zone=c[15].to_i32()
+    let tool=c[14].to_u32()
+    let n=c[47].to_u64()
+    let target = n>0 && n<=vs.brief.count
+    let task=if target { vs.brief.tasks[n-1] } else { Task {} }
+    let base=rgb(vs.color)
+    let right=eye.rot.mul_vec3(math.Vec3.X)
+    let up=eye.rot.mul_vec3(math.Vec3.Y)
+    let front=eye.pos.normalize_or_zero()
+    let blade=cross_pass(tool)
+    let tapping=point_pass(tool)
+    let origin=math.Vec3.ZERO
+    let best: f32 = -1000.0
+    let found=false
+    let missed=false
+    let clipped=false
+    let short=false
+    let release=false
+    for i in 0..h.locks.len() {
+        let l=h.locks[i]
+        if (zone >= 0 && l.zone.to_i32()!=zone) || (zone<0 && l.zone==6) || l.style.length<=0.0 { continue }
+        let need=if target && task.kind!=11 { remaining(l,i,task,tool,base) } else { 1.0f32 }
+        if need<0.0 { continue }
+        found=true
+        if need<=0.018 { continue }
+        missed=true
+        if tool == UNPIN && !l.style.clipped && !l.style.foil && l.style.braid==0 {
+            release=true
+            continue
+        }
+        if (tool==SHEARS && c[34]==0.0 || tool==DETAIL || tool==CLIPPERS) && c[33]>=l.style.length {
+            short=true
+            continue
+        }
+        if (l.style.clipped && tool!=CLIP && tool!=UNPIN) || (l.style.foil && tool!=FOIL && tool!=UNPIN && tool!=RINSE) {
+            clipped=true
+            continue
+        }
+        let t=if blade && c[33]>0.0 { std.f32.clamp(c[33]/l.style.length,0.06,0.94) }
+            else if tapping { 0.22 } else { 0.325 }
+        let at=t*16.0
+        let j=at.to_u64()
+        let pos=l.pos[j].lerp(l.pos[j+1],at-j.to_f32())
+        let ray=pos.sub(eye.pos)
+        let d=ray.length()
+        if d<0.012 || d>occlusion(eye.pos,ray.scale(1.0/d),v(0.0,0.001,-0.01),v(13.4,9.3,11.8))+0.003 { continue }
+        // Favor the near surface and points in easy reach while giving the
+        // unworked locks precedence over well-matched neighbours.
+        let height=pos.dot(up)
+        let side=pos.dot(right)
+        let depth=pos.dot(front)
+        if depth < -0.013 && side.abs() < 0.088 { continue }
+        let rank=depth*3.0 + need*0.23 - (height-0.009).abs()*1.7 - (side.abs()-0.081).abs()*0.9
+        if rank>best {
+            guide.guide=i
+            origin=pos
+            best=rank
+        }
+    }
+    if best < -999.0 {
+        guide.status=if clipped {4} else if found && !missed {3} else if short {6} else if release {5} else {2}
+        return
+    }
+    guide.status=1
+    let rise=tool==GATHER || tool==CLIPPERS
+    let span=if zone==6 || tool==RAZOR {0.048f32} else if zone==0 {0.065} else {0.104}
+    let path=[math.Vec3.ZERO;13]
+    let first=0u64
+    let count=0u64
+    let run=0u64
+    let samples=if blade {13u64} else if tapping {1} else {9}
+    for j in 0..samples {
+        let t=if blade { (j.to_f32()-6.0)*0.125 } else {j.to_f32()/8.0-0.5}
+        let bend=if tool==CURLER {0.021f32} else {0.004}
+        if origin.dot(right)>0.0 { bend = -bend }
+        let delta=if blade { right.scale(t*span*0.81) }
+            else if tapping { math.Vec3.ZERO }
+            else { up.scale(t*span*(if rise {1.0f32} else {-1.0})).add(right.scale(bend*(1.0-t*t*4.0))) }
+        let sample=origin.add(delta)
+        let ray=sample.sub(eye.pos).normalize_or_zero()
+        let pick=h.hit(eye.pos,ray,0.008,zone)
+        if pick.zone<0 || pick.point.distance(sample)>0.097 {
+            run=0
+            continue
+        }
+        // A marker must clear the flyaways. Keep the longest continuous
+        // run on this surface so a scissor pass stops at the silhouette.
+        path[j]=eye.pos.add(ray.scale(pick.distance-0.013))
+        if run>0 && path[j-1].distance(path[j])>0.065 { run=0 }
+        run+=1
+        if run>count {
+            count=run
+            first=j+1-run
+        }
+    }
+    if count==0 { guide.status=2
+        return }
+    for i in 0..BEADS {
+        let at=i.to_f32()*(count-1).to_f32()*0.125
+        let j=at.to_u64()
+        guide.path[i]=path[first+j].lerp(path[first+std.num.min(j+1,count-1)],at-j.to_f32())
+    }
+}
+
+fn Game.demonstrate(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.input.Pose) {
+    let c=g.config
+    if c[48]<0.5 || c[19]<0.5 || c[40]>0.5 || g.hair.grip.latched {
+        if g.coach.status!=0 {
+            g.coach.status=0
+            for dot in g.coach.dots { w.set_shown(dot,false) }
+            w.set_shown(g.items[TRACER],false)
+        }
+        return
+    }
+    let eye=head.relative(f.head)
+    let key=v(c[14],c[15],c[47])
+    let look=eye.pos.normalize_or_zero()
+    let pressed=g.active && g.input && g.feedback[4]>0.5
+    let changed=g.coach.fresh || g.coach.variant!=c[34] || g.coach.status==0 || g.coach.seed!=g.visit.seed || key!=g.coach.key || c[33]!=g.coach.aim
+    if changed || (!pressed && (g.coach.work!=g.visit.work || g.coach.held || look.dot(g.coach.look)<0.992)) {
+        g.coach.fresh=false
+        g.coach.variant=c[34]
+        g.coach.seed=g.visit.seed
+        g.coach.look=look
+        g.coach.key=key
+        g.coach.aim=c[33]
+        g.coach.work=g.visit.work
+        g.coach.clock=0.0
+        g.coach.choose_lock(g.hair,g.visit,eye,c)
+    }
+    g.coach.held=pressed
+    let ready=g.coach.status==1
+    let tapping=point_pass(c[14].to_u32())
+    g.feedback[55]=g.coach.status.to_f32()
+    g.feedback[56]=if ready { g.coach.guide.to_f32()+1.0 } else {0.0}
+    let moving=c[49]<0.5
+    if moving { g.coach.clock+=f.dt }
+    if g.coach.clock>1.64 {g.coach.clock=0.0}
+    let phase=if moving {sat((g.coach.clock-0.19)*0.9)} else {0.0f32}
+    let step=phase*8.0
+    for i in 0..BEADS {
+        let pose=bxr.input.Pose { pos: head.point(g.coach.path[i]),rot: f.head.rot }
+        let r=if i==0 {0.0033f32} else {0.0029-0.00018*i.to_f32()}
+        place(mut w,g.coach.dots[i],pose,math.Vec3.splat(r),0.0,ready && !tapping)
+    }
+    let k=std.num.min(7u64,step.to_u64())
+    let q=g.coach.path[k].lerp(g.coach.path[k+1],step-k.to_f32())
+    let pose=bxr.input.Pose { pos: head.point(q), rot:f.head.rot }
+    let size=if tapping && moving {0.016 - 0.007*std.f32.sin(phase*std.f32.PI)} else {0.0115f32}
+    place(mut w,g.items[TRACER],pose,math.Vec3.splat(size),0.0,ready && !pressed)
+    if ready {
+        put3(mut g.feedback,60,pose.pos)
+        g.feedback[63]=phase
+    }
+}

@@ -19,10 +19,12 @@ const initial = () => ({
   clients: {},
   daily: {},
   shows: {},
+  handwork: {},
   best: {},
   records: [],
   prefs: {
     guide: true,
+    coaching: false,
     volume: 0.72,
     room: 0.31,
     haptics: 0.7,
@@ -309,9 +311,19 @@ export class Studio {
     }
     return result
   }
+  get techniques() {
+    return Object.keys(this.data.handwork).length
+  }
   end() {
     const changed = this.changed
+    this.learned = -1
     if (this.pending && changed) {
+      const id = this.engine.handwork(this.serial)
+      if (id >= 0) {
+        const total = this.data.handwork[id] || 0
+        if (total === 0) this.learned = id
+        this.data.handwork[id] = Math.min(99999, total + 1)
+      }
       this.undo.push(this.pending)
       if (this.undo.length > 32) this.undo.shift()
       this.redo = []
@@ -349,8 +361,10 @@ export class Studio {
   }
   canWear(id) {
     if (!Number.isInteger(id) || !ornaments[id]) return false
-    const { prize } = ornaments[id]
-    if (!prize || this.visit.mode === 1 || this.visit.mode === 8) return true
+    const { prize, minimum } = ornaments[id]
+    if (this.visit.mode === 1 || this.visit.mode === 8) return true
+    if (minimum) return this.techniques >= minimum
+    if (!prize) return true
     return eventsFor(prize).some((x) => this.data.shows[x.id]?.wins > 0)
   }
   wear(id) {

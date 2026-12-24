@@ -2,7 +2,7 @@ import { Studio, validVisit, decodeStyle } from './studio.js'
 import { portfolio } from './portfolio.js'
 import { Experience } from '../../vendor/blood-xr/host/core.js'
 import { Salon } from './engine.js'
-import { clients, recipes, modes, services } from '../../content/catalog.js'
+import { clients, recipes, modes, services, tools } from '../../content/catalog.js'
 import { occasions } from '../../content/events.js'
 import { accessories } from '../art/tools.js'
 
@@ -69,8 +69,8 @@ function validateGrade(g, v) {
 function preferences(values, defaults) {
   requireValid(plain(values))
   for (const [name, value] of Object.entries(defaults)) {
-    // Early v2 exports predate the physical XR tray.
-    if (name === 'tray' && !(name in values)) continue
+    // Early v2 exports predate the physical tray and stroke guide.
+    if ((name === 'tray' || name === 'coaching') && !(name in values)) continue
     const item = values[name]
     if (typeof value === 'boolean') requireValid(typeof item === 'boolean')
   }
@@ -116,6 +116,11 @@ export function validateBackup(bundle, module) {
         bounded(data.practice.products, 4) &&
         bounded(data.practice.active, 2),
     )
+    if (data.handwork !== undefined) {
+      requireValid(plain(data.handwork))
+      for (const [key, count] of Object.entries(data.handwork))
+        requireValid(id(tools, key) && bounded(count, 99999) && count > 0)
+    }
     if (data.shows !== undefined) {
       requireValid(plain(data.shows))
       for (const [key, record] of Object.entries(data.shows))

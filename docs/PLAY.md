@@ -27,7 +27,8 @@ Tapping an objective selects the tool and target values. It leaves the styling t
 | Previous or next tool | [ and ] |
 | Use current section | Space, where available |
 | Undo or redo | Ctrl or Command + Z, with Shift to redo |
-| Mirror, photograph, guide | M, P, ? |
+| Mirror, photograph, styling guide | M, P, ? |
+| Stroke guide | G |
 | Return from the clean view | Escape or the show controls button |
 
 Select an objective and choose **Inspect section**. Gold marks locks that need more attention. The count updates as you work. Selecting a smaller area narrows the inspection. For a tool outside the brief, gold marks the working section itself. Tap the eye again to return to the studio light. Photos always use studio lighting.
@@ -65,6 +66,14 @@ Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR
 **Shape and finish.** Draw the brush through a knot. A stroke through the length detangles more than a tap. With supported controllers, resistance eases as the section smooths. Lift at the roots and sweep a part sideways. Sectioning clips protect the selected hair until released. Choose a single, twin or crown braid or a rope twist. The updo tool offers a chignon, high or low ponytail, double buns or a topknot. Work just the crown for a half-up style. Long hair reaches the tie and falls from the cuff. Short hair may need extensions first. Comb through a section to undo the shape. Remove sectioning clips before the final photograph.
 
 **Check the silhouette.** Open the request picture and select **Compare my work**. Choose front, left, back, right or top, then drag the divider. In VR, tap the photo on **Brief** or choose **Study look**. Use **Next view** and switch between the request and your work. After checkout, **Before & after** compares your client's arrival to the final cut. Saving a view records both portraits from that angle and keeps the editable hairstyle.
+
+## Practice by hand
+
+Open **Styling guide → Technique journal** or select **Brief → Technique journal** on the VR tablet. Choose an instrument to turn on a motion demonstration. You will be working on the current client. Practice in Creative for unlimited tools and supplies. You can turn the guide off in Settings, with G or from the headset brief.
+
+Start at the largest dot and follow the moving ring. For a stationary ring, press inside it. In reduced motion the dots stay still. Turn the chair if the guide cannot see the chosen zone. The guide changes its path after a pass and leaves photographs clear. The goal inspection lamp works alongside it.
+
+A mark requires a real styling change. Swipe across for blades. Lift and clippers travel upward. Brush, wash and style down the lock. Pinning a braid, adding an extension and other point actions take a press. One gesture can earn one mark. Undo keeps your practice history. Assisted section actions do not add marks. Earn the Gold laurel with 12 distinct tools and the Nocturne comb with 24. Both are always available in Creative and ASMR.
 
 ## Career and challenges
 

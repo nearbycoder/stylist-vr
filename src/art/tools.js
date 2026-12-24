@@ -605,10 +605,73 @@ function veil() {
   return m.finish()
 }
 
+// The ends of each stem hug a meridian just above the ear.
+// Two alternating ranks of leaves have a second wire for their midribs.
+function laurel(m) {
+  for (const d of [-1, 1]) {
+    const arc = (a) => [d * 0.096 * cos(a), 0.013 + 0.116 * sin(a), -0.012 + 0.047 * sin(a)]
+    m.tube(
+      Array.from({ length: 26 }, (_, j) => arc(0.06 + j * 0.0505)),
+      0.00155,
+      gold,
+      M.gold,
+      6,
+    )
+    for (let i = 0; i < 12; i++) {
+      const a = 0.105 + i * 0.108
+      const width = 0.0057 + 0.0023 * sin(a * 2.1)
+      const p = arc(a)
+      const tilt = 0.59 * (i % 2 === 0 ? 1 : -1)
+      const tip = add(arc(a + 0.16), [
+        0.004 * cos(a) * d,
+        0.005 * sin(a) * (i % 2 === 0 ? 1.7 : -0.4),
+        tilt * 0.02,
+      ])
+      const pos = mix(p, tip, 0.5)
+      const matrix = [tilt, 0.81 * d, d * a]
+      m.oval(pos, [0.0023, 0.0134, width], i % 3 === 2 ? rose : gold, M.gold, 8, 6, matrix)
+      const crest = add(pos, [0.0029 * cos(a) * d, 0.003 * sin(a), 0.0014])
+      m.tube([p, crest, tip], 0.0006, 0xffcd80, M.gold, 5)
+      if (i % 3 === 0) m.oval(crest, [0.0032, 0.0032, 0.0032], ceramic, M.ceramic, 8, 5)
+    }
+  }
+}
+function nocturne(m) {
+  m.tube(
+    Array.from({ length: 41 }, (_, i) => pearlBand((PI * i) / 40)),
+    0.0022,
+    gold,
+    M.gold,
+    6,
+  )
+  const ink = 0x202238
+  for (let i = -6; i <= 6; i++) {
+    const a = PI * 0.5 + i * 0.122
+    const foot = pearlBand(a)
+    const h = 0.018 + 0.023 * (1 - Math.abs(i) / 6) + (i % 2 === 0 ? 0.009 : 0)
+    const at = (x, y, z = 0) => add(foot, rot([x, y, z], [-0.24, 0, a - PI * 0.5]))
+    const gem = i % 2 === 0 ? 0x4a7584 : 0x532a49
+    m.face([at(0, 0), at(0.008, h * 0.78), at(0, h), at(-0.008, h * 0.78)], ink, M.velvet)
+    for (const s of [-1, 1]) {
+      m.tube([foot, at(0.008 * s, h * 0.78), at(0, h)], 0.0014, gold, M.gold, 6)
+      m.tube(
+        [at(0, 0.005, 0.001), at(0.005 * s, h * 0.75, 0.001), at(0, h - 0.005, 0.001)],
+        0.00065,
+        0xf2cb8f,
+        M.gold,
+        5,
+      )
+    }
+    m.oval(at(0, h * 0.7, 0.002), [0.0034, 0.005, 0.0027], gem, M.ceramic, 7, 5, [-0.24, 0, a - PI * 0.5])
+    m.oval(at(0, h, 0.002), [0.0018, 0.0018, 0.0018], ceramic, M.ceramic, 8, 5)
+  }
+}
 export function ornament(id) {
   const m = new Mesh()
   if (id === 6) coronet(m)
   if (id === 7) orbit(m)
+  if (id === 8) laurel(m)
+  if (id === 9) nocturne(m)
   if (id === 1 || id === 4) {
     m.tube(
       Array.from({ length: 37 }, (_, i) => pearlBand((PI * i) / 36)),
@@ -732,6 +795,15 @@ function fasteners(engine) {
 export function stationKit(engine) {
   fragments(engine)
   fasteners(engine)
+  const point = new Mesh(),
+    tracer = new Mesh()
+  point.oval([0, 0, 0], [1, 1, 0.5], 0xffba62, M.lit, 9, 5)
+  point.loop([0, 0, -0.04], 0.99, 0.99, 0.27, 0x4c2432, M.paint, null, 10)
+  tracer.loop([0, 0, 0], 1, 1, 0.16, 0x331222, M.paint, null, 26)
+  tracer.loop([0, 0, 0.17], 1, 1, 0.105, 0xf0a951, M.lit, null, 26)
+  tracer.loop([0, 0, 0.14], 0.7, 0.7, 0.036, 0xffedc5, M.lit, null, 22)
+  engine.mesh(44, point.finish())
+  engine.mesh(45, tracer.finish())
   const marker = new Mesh(),
     beam = new Mesh(),
     tablet = new Mesh(),

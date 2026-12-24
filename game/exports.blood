@@ -118,6 +118,7 @@ pub fn salon_mesh(h: u64, slot: u32, radius: f32, triangles: u32) -> u32 {
 pub fn salon_client(h: u64, seed: u32, length: f32, curl: f32, color: u32, beard: f32, flaws: f32) {
     let (lease, s) = open(h)
     s.game.hair.reset(seed,length,curl,rgb(color),beard,flaws)
+    s.game.coach.fresh = true
     s.game.spray.clear()
     close(move lease,move s)
 }
@@ -165,7 +166,10 @@ pub fn salon_pack(h: u64, mut data: [f32]) {
 pub fn salon_unpack(h: u64, data: [f32]) -> u32 {
     let (lease, s) = open(h)
     let ok = s.game.hair.unpack(data)
-    if ok { s.game.spray.clear() }
+    if ok {
+        s.game.spray.clear()
+        s.game.coach.fresh = true
+    }
     close(move lease,move s)
     if ok { 1 } else { 0 }
 }
@@ -181,6 +185,7 @@ pub fn salon_touch(h: u64, input: [f32]) -> i32 {
         guard: input.len() >= 16 && input[15] > 0.5
     }
     let n = s.game.visit.use_tool(mut s.game.hair,mut s.game.book,stroke)
+    s.game.practice.record(stroke,n)
     if n > 0 {
         if s.game.action < 0.09 { s.game.action = 1.0 }
         s.game.emit(mut s.world,stroke,n.to_u64())
@@ -188,6 +193,14 @@ pub fn salon_touch(h: u64, input: [f32]) -> i32 {
     }
     close(move lease,move s)
     n
+}
+
+@export("salon_handwork")
+pub fn salon_handwork(h: u64, serial: u32) -> u32 {
+    let (lease,s)=open(h)
+    let result=s.game.practice.result(serial)
+    close(move lease,move s)
+    result
 }
 
 @export("salon_summary")
@@ -279,6 +292,8 @@ pub fn salon_offer(h: u64, mode: u32, seed: u32, request: i32, person: i32, seat
     let new = s.game.book.offer(std.num.min(mode,MODE_COUNT - 1),seed & 0xffffff,request,person)
     if seat != 0 {
         s.game.visit = new
+        s.game.practice = Handwork {}
+        s.game.coach.fresh = true
         new.seat(mut s.game.hair)
         s.game.active = false
         s.game.spray.clear()
@@ -345,6 +360,7 @@ pub fn salon_resume(h: u64, d: [f32]) -> u32 {
         vs.curl = d[17]
         for i in 0..vs.brief.count { vs.brief.tasks[i].value = d[20 + i].to_u32() }
         s.game.visit = vs
+        s.game.coach.fresh = true
     }
     close(move lease,move s)
     if valid { 1 } else { 0 }

@@ -125,8 +125,11 @@ export class StylistInput {
     this.pressed = false
     this.e.controls[18] = 0
     const changed = this.game.studio.end()
-    if (changed) this.game.edited()
-    else if (!this.rejected && !this.game.studio.receipt) this.game.warn(0)
+    if (changed) {
+      const id = this.game.studio.learned
+      this.game.edited()
+      if (id >= 0) this.game.markTechnique?.(id)
+    } else if (!this.rejected && !this.game.studio.receipt) this.game.warn(0)
     this.game.sound.release()
   }
   cancel() {

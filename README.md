@@ -16,6 +16,7 @@ On a headset, open the same HTTPS page, choose **Enter VR** and use the in-world
 
 - **Cut and sculpt.** Freehand length, measured cuts, layers, a blunt perimeter, guards, fades, tapers, razor designs, facial hair and nine gathered styles.
 - **Treat and color.** Wet, lather, rinse, condition, detangle and style with heat. Mix pigments and paint roots, lengths, highlights, balayage and ombré. Foils and clips protect sections.
+- **Practice by hand.** The optional stroke guide shows a motion on the visible hair. Record technique marks for 24 tools and unlock two ornaments across modes.
 - **Study your work.** Compare the requested look and the real cut from five angles, then photograph the transformation for a reusable portfolio.
 - **Style an event.** Eight wedding parties and runway shows link three clients each. Finish a set with consistent results to earn a tiara or pair of silver pins.
 - **Build a business.** Choose bookings, replenish products, buy training, hire a team, equip more stations and open up to three locations with their own interiors.

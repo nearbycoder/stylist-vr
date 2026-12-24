@@ -22,7 +22,8 @@ import {
 } from '../../content/techniques.js'
 import { investments, priceText, furniture } from '../../content/management.js'
 import { decorPicks } from '../../content/interiors.js'
-import { ornaments, prizeFor } from '../../content/ornaments.js'
+import { strokeCue, practiceHint, progressLine, marked } from '../../content/practice.js'
+import { ornaments, prizeFor, prizeLabel } from '../../content/ornaments.js'
 import { eventsFor, partyRole } from '../../content/events.js'
 import { clamp, blend } from '../art/mesh.js'
 import { angles, suggestedAngle, portfolio } from '../host/portfolio.js'
@@ -187,6 +188,7 @@ export class Tablet {
             link('Adornments', 'extras'),
             link('Comfort', 'settings'),
             link('How to play', 'help'),
+            link('Technique journal', 'journal', s.techniques + ' tools practiced'),
             action('Exit VR', () => g.xr.end()),
           ]
       if (party)
@@ -214,7 +216,13 @@ export class Tablet {
         clients[v.client].name +
           ' · ' +
           (party ? party.story.name + ' ' + (party.guest + 1) + '/3' : modes[v.mode].name),
-        g.booked ? outcome + '   ' + response(g) : g.inspecting ? g.inspectionLabel : toolSummary(t),
+        g.booked
+          ? outcome + '   ' + response(g)
+          : g.inspecting
+            ? g.inspectionLabel
+            : g.coaching
+              ? g.coachLabel
+              : toolSummary(t),
         work,
       )
     }
@@ -261,6 +269,19 @@ export class Tablet {
           ),
         )
       items.push(action('Study look', () => this.study(), 'Five camera angles'))
+      if (!g.booked)
+        items.push(
+          action(
+            'Stroke guide',
+            () => {
+              g.preference('coaching', !p.coaching)
+              this.navigate('home')
+            },
+            g.coaching ? 'On · tap to hide' : 'See a motion on the hair',
+            g.coaching,
+          ),
+        )
+      items.push(link('Technique journal', 'journal', s.techniques + ' / ' + tools.length + ' practiced'))
       for (const step of instructions(v))
         items.push(
           action(
@@ -542,13 +563,34 @@ export class Tablet {
           ),
         ),
       )
+    if (this.page === 'journal')
+      return heading(
+        'Technique journal · ' + s.techniques + '/' + tools.length,
+        progressLine(s.techniques) + ' · Choose a tool and follow the marks by hand.',
+        tools.map(({ id, name }) => {
+          const reason = practiceHint(g, id),
+            log = marked(s, id)
+          return action(
+            name + (log ? ' · ' + log : ''),
+            () => {
+              if (reason) this.notice(reason)
+              else {
+                g.rehearse(id)
+                this.navigate('home')
+              }
+            },
+            reason || strokeCue(id, true),
+            !!log,
+          )
+        }),
+      )
     if (this.page === 'extras')
       return heading(
         'Adornment',
         'Finishing pieces stay in portfolio styles.',
-        ornaments.map(({ id, name, prize }) => {
+        ornaments.map(({ id, name }) => {
           const open = s.canWear(id)
-          const need = prize === 4 ? 'Win a wedding' : 'Win a show'
+          const need = prizeLabel(ornaments[id])
           return action(
             name,
             () => (open ? g.wear(id) : this.notice(need)),
@@ -601,6 +643,7 @@ export class Tablet {
         choose('turn', 'Turns', ['30°', '45°', 'Smooth']),
         toggle('lowMotion', 'Reduce motion'),
         toggle('guide', 'Guide'),
+        toggle('coaching', 'Stroke guide'),
         ...step(
           'Reach',
           (n) => g.preference('reach', clamp(p.reach + n, 0, 0.4)),

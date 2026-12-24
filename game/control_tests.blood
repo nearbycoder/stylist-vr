@@ -160,3 +160,33 @@ test "both tray orientations separate six instruments, drawer arrows and direct 
         assert rack_point(rack,actor).id == -1
     }
 }
+
+test "hand technique needs a real continuous stroke in the stylist's viewing plane" {
+    let t = Handwork {}
+    let a = Stroke { tool: BRUSH, serial:42, center:v(0.07,0.06,0.0) }
+    t.record(a,28)
+    for _ in 0..20u32 { t.record(a,3) }
+    assert t.result(42) == 0
+    for _ in 0..6u32 {
+        a.center.y -= 0.01
+        t.record(a,2)
+    }
+    assert t.result(42) == BRUSH + 1
+    assert t.result(43) == 0
+    a.serial = 43
+    a.whole = true
+    t.record(a,384)
+    assert t.result(43) == 0
+    a.whole = false
+    a.tool = CLIP
+    t.record(a,12)
+    assert t.result(43) == CLIP + 1
+    a.tool = SHEARS
+    a.serial = 44
+    t.view = math.Quat.from_rotation_y(std.f32.PI * 0.5)
+    for _ in 0..5u32 {
+        a.center.z += 0.009
+        t.record(a,3)
+    }
+    assert t.result(44) == SHEARS + 1
+}

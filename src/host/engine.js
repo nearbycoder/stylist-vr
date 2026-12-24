@@ -179,6 +179,9 @@ export class Salon {
     this.updateViews()
     return count
   }
+  handwork(serial) {
+    return this.api.salon_handwork(this.h, serial) - 1
+  }
   measure() {
     this.api.salon_summary(this.h, ...this.at.summary)
     return Array.from({ length: 8 }, (_, i) => {
