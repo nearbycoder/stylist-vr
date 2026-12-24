@@ -49,6 +49,34 @@ fn goal_length(task: Task, root: math.Vec3) -> f32 {
     cut
 }
 
+/// A negative value excludes a lock from this goal. The inspection light
+/// and the final grade use the same section masks, color tests and cut geometry.
+fn Lock.requested(l: Lock, i: u64, task: Task, base: math.Vec3) -> f32 {
+    if task.zone >= 0 && l.zone.to_i32() != task.zone { return -1.0 }
+    if task.zone < 0 && (l.zone == 6 || (task.omit & (1u32 << l.zone)) != 0) { return -1.0 }
+    let s = l.style
+    if s.length == 0.0 { return -1.0 }
+    let value = task.value.to_f32()
+    match task.kind {
+        0 | 9 => {
+            let precise = value < 70.0
+            let goal = if task.kind == 0 && task.variant == 3 { l.perimeter(value * 0.001) } else { goal_length(task,l.root) }
+            accuracy(s.length - goal, if precise { 0.0014 } else { 0.012 }, if precise { 0.011 } else { 0.069 })
+        }
+        1 => accuracy(s.curl - value * 0.01,0.04,0.31)
+        2 => tint_score(l,i,task,base)
+        3 => sat((s.clean - 0.65) / 0.35) * (1.0 - s.foam)
+        4 => sat(1.0 - s.knots * 3.5)
+        5 => sat(1.0 - s.wet * 1.4)
+        6 => sat((s.health - 0.4) / 0.58) * (1.0 - s.mask)
+        7 => if s.braid == task.value && l.can_weave(i,task.value,s.length) { 1.0 } else { 0.0 }
+        8 => accuracy(s.density - value * 0.01,0.07,0.22)
+        10 => sat(s.lift * 100.0 / std.f32.max(1.0,value))
+        12 => sat(1.0 - std.f32.max(0.0, value * 0.001 - s.length) * 6.0)
+        _ => 0.0
+    }
+}
+
 pub fn Hair.match_task(h: Hair, task: Task, base: math.Vec3, freedom: f32) -> f32 {
     if task.kind == 11 { return sat(freedom) }
     let total: f32 = 0.0
@@ -57,29 +85,8 @@ pub fn Hair.match_task(h: Hair, task: Task, base: math.Vec3, freedom: f32) -> f3
     let other: f32 = 0.0
     for i in 0..h.locks.len() {
         let l = h.locks[i]
-        if task.zone >= 0 && l.zone.to_i32() != task.zone { continue }
-        if task.zone < 0 && (l.zone == 6 || (task.omit & (1u32 << l.zone)) != 0) { continue }
-        let s = l.style
-        if s.length == 0.0 { continue }
-        let value = task.value.to_f32()
-        let result = match task.kind {
-            0 | 9 => {
-                let precise = value < 70.0
-                let goal = if task.kind == 0 && task.variant == 3 { l.perimeter(value * 0.001) } else { goal_length(task,l.root) }
-                accuracy(s.length - goal, if precise { 0.0014 } else { 0.012 }, if precise { 0.011 } else { 0.069 })
-            }
-            1 => accuracy(s.curl - value * 0.01,0.04,0.31)
-            2 => tint_score(l,i,task,base)
-            3 => sat((s.clean - 0.65) / 0.35) * (1.0 - s.foam)
-            4 => sat(1.0 - s.knots * 3.5)
-            5 => sat(1.0 - s.wet * 1.4)
-            6 => sat((s.health - 0.4) / 0.58) * (1.0 - s.mask)
-            7 => if s.braid == task.value && l.can_weave(i,task.value,s.length) { 1.0 } else { 0.0 }
-            8 => accuracy(s.density - value * 0.01,0.07,0.22)
-            10 => sat(s.lift * 100.0 / std.f32.max(1.0,value))
-            12 => sat(1.0 - std.f32.max(0.0, value * 0.001 - s.length) * 6.0)
-            _ => 0.0
-        }
+        let result = l.requested(i,task,base)
+        if result < 0.0 { continue }
         if task.kind == 2 && task.variant == 1 && !(i % 4 == 1 || i % 11 == 0) {
             second += result
             other += 1.0

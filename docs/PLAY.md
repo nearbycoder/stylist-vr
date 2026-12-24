@@ -22,12 +22,15 @@ Tapping an objective selects the tool and target values. It leaves the styling t
 | Zoom | Pinch with two fingers, mouse wheel or + and − |
 | Raise, lower or rotate | Chair controls or arrow keys |
 | Reset the chair | 0 |
+| Inspect missed locks or isolate a working section | Eye control or I |
 | Tool categories | 1 through 5 |
 | Previous or next tool | [ and ] |
 | Use current section | Space, where available |
 | Undo or redo | Ctrl or Command + Z, with Shift to redo |
 | Mirror, photograph, guide | M, P, ? |
 | Return from the clean view | Escape or the show controls button |
+
+Select an objective and choose **Inspect section**. Gold marks locks that need more attention. The count updates as you work. Selecting a smaller area narrows the inspection. For a tool outside the brief, gold marks the working section itself. Tap the eye again to return to the studio light. Photos always use studio lighting.
 
 For detailed work select **Fringe**, **Crown**, **Left side**, **Right side**, **Back**, **Nape** or **Beard**. The whole scalp action leaves a beard intact. Adjust the tool footprint to stay clear of adjacent locks. Drag a portrait comparison handle to see either side. Photos include the style data so a portfolio entry can become an editable Creative session.
 
@@ -38,8 +41,10 @@ Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR
 - Point the tool hand at a lock and squeeze the trigger. With tracked hands, aim and pinch. Twist while using the curling iron to vary the curl. Holding the second controller's grip and moving it sideways or vertically turns or raises the chair.
 - Grip the tool controller to gather a small section. Pull away from the head, keeping the grip closed. Aim the other controller at the exposed hair and squeeze its trigger to work on the held locks. A cut frees the severed ends. Release the grip before selecting another section.
 - With hands, choose **Lift** and pinch to gather hair. You can also pinch near the head with the other hand first and use the preferred hand to work. Tap the tablet with an index fingertip, then withdraw it before tapping again.
-- Use **Tools** on the tablet to select an instrument. A or X cycles tools. B or Y hides or summons the tablet. **Brief** shows the reference and requested steps. Use **Chair** to work from another side.
-- In **Comfort**, set the tool hand, seated mode, precision assistance, reach and tablet size. Choose **Calibrate** while facing forward. You can work from a stationary seat. Switch to **Light** detail if the device needs more headroom.
+- The tool tray sits on your working side. Reach over a tool and grip or pinch. You can also aim at it from your seat and press. Carry it to the client, release, then press again to start work. The lower arrows switch between Essentials, Barber, Wash and Finish. A dimmed tool marked Training requires a course in My salon.
+- Use **Tools** on the tablet to select an instrument. A or X cycles tools. B or Y hides or summons the tablet and tray. **Brief** shows the reference and requested steps. Use **Chair** to work from another side.
+- In **Tool settings** or **Brief**, toggle **Inspect section** to see missed locks in gold. The changing count appears on the tablet.
+- In **Comfort**, set the tool hand, seated mode, precision assistance, reach and tablet size, or hide the tray. Choose **Calibrate** while facing forward. You can work from a stationary seat. Switch to **Light** detail if the device needs more headroom.
 - By default, aim a teleport with a forward stick push and release to land. Use the right stick sideways to turn. Choose both movement types to use the left stick for continuous movement. Turn options include 30°, 45° and smooth.
 - Reduce motion removes chair easing, secondary hair movement and loose particles. It keeps temperature, length, shape and color changes. Adjust room tone separately from overall sound. Haptics depend on the input device.
 
@@ -50,6 +55,10 @@ Use the HTTPS site in the browser on your headset. Choose **Enter VR**, grant XR
 **Barbering.** Set a short guard and use a taper or fade to retain extra length higher on the head. Use the precision razor over a cropped area to draw a narrow design. Select the beard section or use the beard trimmer to separate chin work from the rest.
 
 **Wet services.** Shampoo, conditioner, masks and rinse move the chair to the basin. Long loose sections sweep back into the bowl. Pinned sections stay up. Move around a section to distribute the lather. A pale coating shows where there is conditioner or mask. Rinse before drying. Water weighs down curls. A dryer removes water and raises the roots. The diffuser adds curl. Heat transfers poorly through wet hair. A repair brief requires a mask and a rinse.
+
+**Thinning.** The shears remove about a fifth of the remaining density per pass. Set the minimum density to protect areas where strokes overlap. Manual thinning leaves only the simulator's minimum safety stop.
+
+**Heat.** Auto release opens the plates on each lock as it reaches the chosen shape. You can switch to manual heat in the tool settings. Keep the iron moving and give hot sections time to cool.
 
 **Color.** Use the mixing bowl to choose two pigments and their ratio. Solid color reaches all three parts of a lock. Highlights leave neighboring locks untouched. Balayage varies the blend through the mid-lengths. Ombré leaves the roots and shades the ends. Root melt works in the opposite direction. Foils isolate a painted section. Release foils or rinse before finishing.
 
@@ -65,4 +74,4 @@ Barbershop emphasizes guarded cuts and facial hair. Makeover changes shape and c
 
 ## Save and recover
 
-Each mode has an active chair. Switching modes saves the current style. A new client replaces the active visit within that mode. Save a photograph first if you want a reusable copy. The browser stores the account and appointments in localStorage, and photographs in IndexedDB. Neither follows you automatically to a new browser, device or site origin. From Settings use **Export save** for a JSON backup and **Import save** to restore it. A restore replaces the salon and merges the portfolio. When space permits, the salon keeps the previous valid autosave. If the current copy is unreadable, it keeps the damaged data separately and attempts to open the previous version. If another tab saves the same salon first, export your copy before reloading. Private browsing or a full storage quota can prevent saving.
+Each mode has an active chair. Switching modes saves the current style. Use **Clients → Restore original look** to start the current appointment over while keeping purchases and opened supplies. Undo brings back your earlier work. This option closes at checkout and is unavailable in Competition. A new client replaces the active visit within that mode. Save a photograph first if you want a reusable copy. The browser stores the account and appointments in localStorage, and photographs in IndexedDB. Neither follows you automatically to a new browser, device or site origin. From Settings use **Export save** for a JSON backup and **Import save** to restore it. A restore replaces the salon and merges the portfolio. When space permits, the salon keeps the previous valid autosave. If the current copy is unreadable, it keeps the damaged data separately and attempts to open the previous version. If another tab saves the same salon first, export your copy before reloading. Private browsing or a full storage quota can prevent saving.

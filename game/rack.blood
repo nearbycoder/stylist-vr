@@ -1,0 +1,125 @@
+/// A hand can pick up a real instrument from the tray or point at it from
+/// the seat. Knuckle room between rows keeps the neighbouring tips inactive.
+namespace velour
+
+const RACK: u64 = 32
+const FIRST_SLOT: u64 = 33
+const DRAWER_LIGHT: u64 = 39
+const RACK_LIGHT: u64 = 40
+const RACK_FACE: u64 = 41
+
+@derive(Copy)
+struct RackHit {
+    id: i32 = -1
+    point: math.Vec3 = math.Vec3.ZERO
+    direct: bool = false
+}
+
+pub struct Rack {
+    captured: bool = false
+    carrying: i32 = -1
+    raise: [f32;6] = [0.0f32;6]
+}
+
+fn rack_pose(desk: bxr.input.Pose, side: f32) -> bxr.input.Pose {
+    desk.compose(bxr.input.Pose {
+        pos: v(side * 0.354,-0.244,-0.395)
+        rot: math.Quat.from_euler(.Yxz,-side * 0.71,-0.61,0.0)
+    })
+}
+
+fn rack_center(id: u64) -> math.Vec3 {
+    if id >= 6 { return v(if id == 6 { -0.117 } else { 0.117 },-0.135,0.0) }
+    v(if id % 2 == 0 { -0.081 } else { 0.081 },0.104 - (id / 2).to_f32() * 0.084,0.0)
+}
+
+fn rack_slot(p: math.Vec3) -> i32 {
+    if p.x.abs() > 0.165 || p.y.abs() > 0.157 { return -1 }
+    for i in 0..8u64 {
+        let a = p.sub(rack_center(i))
+        let r = if i < 6 { 0.078f32 } else { 0.042f32 }
+        let h = if i < 6 { 0.040f32 } else { 0.021f32 }
+        if a.x.abs() < r && a.y.abs() < h { return i.to_i32() }
+    }
+    -1
+}
+
+fn rack_point(rack: bxr.input.Pose, a: bxr.interact.Actor) -> RackHit {
+    if !a.active { return RackHit {} }
+    let local = rack.rot.conjugate().mul_vec3(a.pinch.sub(rack.pos))
+    if local.z > -0.027 && local.z < 0.072 {
+        let id = rack_slot(local)
+        if id != -1 { return RackHit { id,point: rack.point(v(local.x,local.y,0.044)),direct: true } }
+    }
+    let pose = rack.relative(a.aim)
+    let dir = pose.forward()
+    if pose.pos.z < 0.0 || dir.z >= -0.01 { return RackHit {} }
+    let t = -pose.pos.z / dir.z
+    if t > 2.4 { return RackHit {} }
+    let p = pose.pos.add(dir.scale(t))
+    RackHit { id: rack_slot(p),point: rack.point(v(p.x,p.y,0.036)) }
+}
+
+/// Config 43 is one plus the drawer number. Zero stows the tray, including
+/// for native hosts that have no tray meshes. Commands 1..6 select a tool,
+/// 7 and 8 change drawer. A held button may only issue one command.
+fn Game.rack_controls(mut g: Game, mut w: bxr.World, a: bxr.interact.Actor, side: f32, f: bxr.input.Frame, was: bool) -> bool {
+    let c = g.config
+    let page = c[43]
+    let held = a.select.held || a.grab.held
+    if !held || !g.rack.captured {
+        g.rack.captured = false
+        g.rack.carrying = -1
+    }
+    if page < 0.5 || c[28] < 0.5 || c[40] > 0.5 { return g.rack.captured }
+    let pose = rack_pose(g.desk,side)
+    let hit = if (was && held) || g.pointing_panel || g.rack.captured { RackHit {} } else { rack_point(pose,a) }
+    let focus = hit.id >= 0 && (!held || a.select.down || a.grab.down)
+    if focus {
+        let id = hit.id
+        g.feedback[48] = (id + 1).to_f32()
+        if a.select.down || a.grab.down {
+            g.rack.captured = true
+            if id < 6 && c[45].to_u32() & (1u32 << id.to_u32()) == 0 { g.rack.carrying = id }
+            g.feedback[47] = (id + 1).to_f32()
+            put3(mut g.feedback,49,hit.point)
+        }
+        let cursor = bxr.input.Pose { pos: hit.point,rot: pose.rot }
+        place(mut w,g.items[CURSOR],cursor,math.Vec3.splat(0.006),0.0,true)
+        if !hit.direct {
+            let ray = a.aim
+            let d = hit.point.sub(ray.pos).dot(ray.forward())
+            place(mut w,g.items[BEAM],ray,v(1.0,1.0,std.f32.max(d,0.001)),0.0,true)
+        }
+    }
+    place(mut w,g.items[RACK],pose,math.Vec3.ONE,c[13],true)
+    place(mut w,g.items[RACK_FACE],pose,math.Vec3.ONE,0.0,true)
+    let dot = bxr.input.Pose { pos: pose.point(v((page-2.5)*0.023,-0.135,0.006)),rot: pose.rot }
+    place(mut w,g.items[DRAWER_LIGHT],dot,math.Vec3.ONE,0.0,true)
+    let k = if c[36] > 0.5 { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 21.0) }
+    // Wait until the host has equipped the selected model. The instrument
+    // follows the hand away from its pad but cannot touch any hair yet.
+    let carrying = a.active && g.rack.carrying != -1 && g.rack.carrying + 1 == c[44].to_i32()
+    if carrying {
+        let tip = a.pinch.add(a.aim.forward().scale(0.096))
+        g.display_tool(mut w,a.aim,tip,c[14].to_u32(),f.time,g.hand.to_f32())
+    }
+    for i in 0..6u64 {
+        let selected = (i + 1).to_u32() == c[44].to_u32()
+        let hovered = focus && i.to_i32() == hit.id
+        let available = c[45].to_u32() & (1u32 << i.to_u32()) == 0
+        let lift = if hovered && available { 0.021f32 } else if selected { 0.004f32 } else { 0.0f32 }
+        g.rack.raise[i] += k * (lift - g.rack.raise[i])
+        let at = rack_center(i)
+        let model = bxr.input.Pose { pos: pose.point(at.add(v(0.0,0.0,g.rack.raise[i]))),rot: pose.rot }
+        let e = g.items[FIRST_SLOT+i]
+        let lum = if available { 1.0f32 } else { 0.28f32 }
+        w.set_color(e,bxr.rgba(lum,lum,lum,1.0))
+        place(mut w,e,model,math.Vec3.ONE,c[13],!selected || !carrying)
+        if selected {
+            let light = bxr.input.Pose { pos: pose.point(at),rot: pose.rot }
+            place(mut w,g.items[RACK_LIGHT],light,math.Vec3.ONE,0.0,true)
+        }
+    }
+    focus || g.rack.captured
+}

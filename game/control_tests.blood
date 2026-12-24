@@ -132,3 +132,31 @@ test "small brush movements accumulate while the exact comb direction survives r
     h.locks[3].shape(3,false)
     assert h.locks[3].rest[11].distance(final) < 0.0000001
 }
+
+test "both tray orientations separate six instruments, drawer arrows and direct grips" {
+    for side in [-1.0f32,1.0f32] {
+        let desk = bxr.input.Pose { pos: v(0.62,1.38,0.21), rot: math.Quat.from_rotation_y(1.8) }
+        let rack = rack_pose(desk,side)
+        let actor = bxr.interact.Actor { active: true }
+        for i in 0..8u64 {
+            let point = rack_center(i)
+            actor.aim = rack.compose(bxr.input.Pose { pos: point.add(v(0.0,0.0,0.51)),rot: math.Quat.IDENTITY })
+            actor.pinch = actor.aim.pos
+            let hit = rack_point(rack,actor)
+            assert hit.id == i.to_i32() && !hit.direct
+            // Physical grasp takes priority over the aim ray.
+            actor.pinch = rack.point(point.add(v(0.003,0.003,0.028)))
+            actor.aim.rot = math.Quat.from_rotation_y(3.0)
+            let near = rack_point(rack,actor)
+            assert near.id == i.to_i32() && near.direct
+        }
+        actor.pinch = rack.point(v(0.0,0.0,0.2))
+        actor.aim = rack.compose(bxr.input.Pose { pos: v(0.0,-0.135,0.3),rot: math.Quat.IDENTITY })
+        assert rack_point(rack,actor).id == -1
+        actor.aim = rack.compose(bxr.input.Pose { pos: v(0.079,0.01,-0.1),rot: math.Quat.IDENTITY })
+        assert rack_point(rack,actor).id == -1
+        actor.active = false
+        actor.pinch = rack.point(rack_center(1))
+        assert rack_point(rack,actor).id == -1
+    }
+}

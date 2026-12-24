@@ -140,6 +140,7 @@ export class StylistInput {
       b = e.feedback
     if (!b[4]) this.contactTime = null
     if (game.xr) {
+      if (b[47]) game.rack?.take(b[47])
       if (b[17] === 1) game.cycle(1)
       if (b[17] === 2) game.togglePanel()
       if (b[18] || b[19]) game.chair(b[18], b[19])

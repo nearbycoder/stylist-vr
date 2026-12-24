@@ -28,6 +28,7 @@ fn Game.xr_tools(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, fresh: bool)
         let yaw = if fresh { 0.0f32 } else { bxr.input.heading(f.head) }
         g.desk = bxr.input.Pose { pos: at,rot: math.Quat.from_rotation_y(yaw) }
         g.pointing_panel = false
+        g.rack.captured = false
         g.poking = false
         g.gripping = false
     }
@@ -54,6 +55,7 @@ fn Game.xr_tools(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, fresh: bool)
     if !g.active || !actors[g.hand].active {
         g.hand = if hand.active && (hand.select.down || !actors[preferred].active) { other } else { preferred }
     }
+    let was = g.active
     let a = actors[g.hand]
     let bits = f.hands[0].buttons | f.hands[1].buttons
     if bits & bxr.abi.BTN_SECONDARY != 0 && g.buttons & bxr.abi.BTN_SECONDARY == 0 { g.feedback[17] = 2.0 }
@@ -64,6 +66,16 @@ fn Game.xr_tools(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, fresh: bool)
     let lifting = (!bare && g.hand == preferred && a.grab.held) || (g.hand == other && hold_hair)
     g.active = a.active && (a.select.held || lifting)
     if !g.active { g.pointing_panel = false }
+    if g.rack_controls(mut w,a,side,f,was) {
+        g.input = false
+        g.active = a.active && g.rack.captured
+        if g.hand == other {
+            g.feedback[18] = 0.0
+            g.feedback[19] = 0.0
+            g.gripping = false
+        }
+        return
+    }
     if !a.active {
         g.poking = false
         return
@@ -130,6 +142,7 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
     put3(mut g.feedback,32,f.head.rot.mul_vec3(math.Vec3.Y))
     g.action = sat(g.action - f.dt * 5.5)
     for i in [TOOL,JOINT,CURSOR,PANEL,FRAME,BEAM,FX,LEFT] { w.set_shown(g.items[i],false) }
+    for i in RACK..SLOTS { w.set_shown(g.items[i],false) }
     if fresh || c[19] < 0.5 || c[40] > 0.5 { g.hair.let_go() }
     if c[19] < 0.5 {
         g.active = false
@@ -232,7 +245,14 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
     }
     let draw = (g.xr || hit || across_gap) && c[40] < 0.5
     if !draw || (squeeze && g.feedback[37] == 0.0 && c[14].to_u32() != GATHER) { return }
-    let hand: f32 = if g.feedback[13] > 0.5 { 1.0 } else { -1.0 }
+    g.display_tool(mut w,g.aim,pos,tool,f.time,g.feedback[13])
+}
+
+fn Game.display_tool(g: Game, mut w: bxr.World, pose: bxr.input.Pose, pos: math.Vec3, tool: u32, time: f32, which: f32) {
+    let c = g.config
+    let pointer = pose.rot
+    let ray = pose.forward()
+    let hand: f32 = if which > 0.5 { 1.0 } else { -1.0 }
     let swing = std.f32.sin(g.action * std.f32.PI)
     let brusher = tool == COMB || tool == BRUSH || tool == GATHER
     let roll = if brusher { -0.59 + swing * 0.27 } else { -0.31 + 0.045 * swing }
@@ -247,7 +267,7 @@ fn Game.interact(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bxr.in
     if tool == SHEARS || tool == THIN || tool == CLIP || tool == IRON || tool == CURLER {
         moving.rot = rot.mul(math.Quat.from_rotation_z(hand * (0.485 - swing * 0.47)))
     } else if tool == CLIPPERS || tool == DETAIL {
-        moving.pos.x += 0.0015 * std.f32.sin(f.time * 99.0) * g.action
+        moving.pos.x += 0.0015 * std.f32.sin(time * 99.0) * g.action
     } else {
         moving.pos.y -= 0.007 * swing
     }

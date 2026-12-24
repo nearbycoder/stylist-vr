@@ -68,6 +68,8 @@ function validateGrade(g, v) {
 function preferences(values, defaults) {
   requireValid(plain(values))
   for (const [name, value] of Object.entries(defaults)) {
+    // Early v2 exports predate the physical XR tray.
+    if (name === 'tray' && !(name in values)) continue
     const item = values[name]
     if (typeof value === 'boolean') requireValid(typeof item === 'boolean')
   }

@@ -13,6 +13,7 @@ import { SalonSaves } from './storage.js'
 import { Photographer, portfolio } from './portfolio.js'
 import { StylistInput, feedbackMessages } from './input.js'
 import { Soundstage } from './sound.js'
+import { ToolRack } from '../art/rack.js'
 
 const moneyErrors = {
   '-1': 'This upgrade is complete.',
@@ -39,6 +40,7 @@ export class Runtime {
     this.vrAvailable = false
     this.guard = 0
     this.mirrorView = false
+    this.inspecting = false
     this.working = false
     this.portrait = null
     this.saved = true
@@ -174,6 +176,7 @@ export class Runtime {
     c[31] = p.reach
     c[32] = p.panelSize
     c[36] = +p.lowMotion
+    this.rack?.sync()
     if (e.quality !== p.quality) e.setQuality(p.quality)
     this.sound.mix()
   }
@@ -194,6 +197,8 @@ export class Runtime {
     this.sound.relax = this.relaxed
     this.sound.mix()
     this.stash = {}
+    this.inspecting = false
+    e.controls[46] = 0
     this.settings = null
     this.resetChair()
     this.refreshDesign()
@@ -237,9 +242,10 @@ export class Runtime {
   reset() {
     if (this.timed || this.booked) return
     this.input.cancel()
-    this.studio.restart()
-    this.seat()
-    this.notice('Restored the client’s original look.')
+    if (!this.studio.restart()) return
+    this.edited()
+    this.persist()
+    this.notice('Original look restored. Undo brings your changes back.')
   }
   purchase(kind, id = 0) {
     if (!this.career) {
@@ -247,6 +253,7 @@ export class Runtime {
         this.studio.data.practice[['theme', 'chair', 'floor', 'light'][kind - 7]] = id
         this.studio.dirty = true
         this.refreshDesign()
+        this.rack?.sync()
         this.emit('purchase')
         return true
       }
@@ -278,6 +285,7 @@ export class Runtime {
     this.e.controls[19] = 1
     this.e.controls[33] = s.length
     this.e.controls[34] = s.variant
+    this.e.controls[47] = this.inspectionGoal(s)
     const rinse = [13, 14, 15, 16].includes(s.tool)
     const atBasin = this.e.controls[38] === 1
     this.e.controls[38] = +rinse
@@ -287,7 +295,41 @@ export class Runtime {
     }
     if (!rinse && atBasin) this.e.controls[2] = this.oldPitch || 0
     if (!last || last.tool !== s.tool || last.color !== s.color || last.length !== s.length) equip(this.e, s)
+    this.rack?.sync()
     if (redraw) this.emit('tool')
+  }
+  inspectionGoal(s) {
+    if (this.freedom) return 0
+    const relevant = instructions(this.visit).filter(
+      (step) => step.tool === s.tool && (s.zone < 0 || step.zone < 0 || step.zone === s.zone),
+    )
+    const step =
+      relevant.find((step) => step.task === s.task) ||
+      relevant.find((step) => step.zone === s.zone) ||
+      relevant[0]
+    return step ? step.task + 1 : 0
+  }
+  inspect() {
+    if (this.booked) return
+    this.inspecting = !this.inspecting
+    this.e.controls[46] = +this.inspecting
+    this.lamp = -1
+    this.emit('lamp')
+    this.notice(
+      this.inspecting
+        ? this.e.controls[47]
+          ? 'Gold marks the locks that need work.'
+          : 'Gold marks the selected section.'
+        : 'Studio light restored.',
+    )
+  }
+  get inspectionLabel() {
+    if (!this.inspecting) return ''
+    const [left, count] = [this.e.feedback[52], this.e.feedback[53]]
+    if (!count) return 'Select a matching section'
+    if (!this.e.controls[47]) return 'In gold · ' + zoneName(this.settings.zone)
+    if (!left) return 'Section complete · ' + this.tool.name
+    return 'In gold · ' + left + (left === 1 ? ' lock' : ' locks') + ' left'
   }
   changeTool(patch) {
     this.choose({ ...this.settings, ...patch })
@@ -358,6 +400,8 @@ export class Runtime {
       this.notice('Style the hair first, then finish the visit.')
       return
     }
+    this.inspecting = false
+    this.e.controls[46] = 0
     if (this.xr && !this.panelOpen) this.togglePanel()
     this.paintFurther()
     this.persist()
@@ -469,6 +513,8 @@ export class Runtime {
         onEnd: () => this.leaveXR(),
       })
       this.xr = xr
+      this.rack ??= new ToolRack(this)
+      this.rack.sync()
       this.quality = createQuality(xr, e.renderer)
       e.xrInput = createXRInput(xr.session, xr.space, xr)
       this.flatPose = e.controls.slice(0, 4)
@@ -496,6 +542,7 @@ export class Runtime {
     const holder = document.getElementById('studio')
     if (holder && holder.firstElementChild !== this.e.canvas) holder.prepend(this.e.canvas)
     this.xr = null
+    this.e.controls[43] = 0
     this.quality = null
     this.lastFrame = 0
     this.e.controls.set(this.flatPose, 0)
@@ -529,6 +576,16 @@ export class Runtime {
     else if (xr) {
       if (e.feedback[17] === 2) this.togglePanel()
       this.tablet?.point(e.feedback[14], e.feedback[15], !!e.feedback[16])
+    }
+    if (
+      this.inspecting &&
+      (this.lamp !== e.feedback[52] || this.lampCount !== e.feedback[53]) &&
+      (this.lamp === -1 || now - (this.lampTime ?? 0) >= 160)
+    ) {
+      this.lampTime = now
+      this.lamp = e.feedback[52]
+      this.lampCount = e.feedback[53]
+      this.emit('lampCount')
     }
     if (xr) this.tablet?.paint(now)
     this.sound.follow(e.feedback)

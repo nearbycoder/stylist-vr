@@ -31,6 +31,7 @@ const initial = () => ({
     turn: 0,
     quality: 1,
     seated: true,
+    tray: true,
     lowMotion: false,
     panelSize: 1,
     eyeHeight: 0,
@@ -315,12 +316,24 @@ export class Studio {
     this.dirty = true
     return this.end()
   }
+  get canRestart() {
+    return !this.receipt && this.visit.mode !== 9 && !!(this.grade.work || this.accessory)
+  }
   restart() {
-    if (this.receipt || this.visit.mode === 9) return false
-    const used = this.grade.supplies
-    this.seat(this.visit)
-    if (this.visit.mode === 0 && !this.receipt) this.engine.resume(this.visit, { supplies: used })
-    this.sync()
+    this.end()
+    if (!this.canRestart) return false
+    // Restoring a client's arrival look is one reversible styling action.
+    // Keep the appointment and its paid products, team and account intact.
+    this.begin()
+    if (!this.engine.restore(this.before)) {
+      this.pending = null
+      return false
+    }
+    this.engine.resume(this.visit, { supplies: this.pending.grade.supplies })
+    this.accessory = 0
+    this.dirty = true
+    this.changed = true
+    return this.end()
   }
   purchase(kind, id = 0) {
     const cost = this.engine.buy(kind, id)

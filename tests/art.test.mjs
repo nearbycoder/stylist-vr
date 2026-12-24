@@ -92,3 +92,28 @@ test('the mirror keeps the full set of hair guides without redrawing every ribbo
   assert.ok(mirror.indices.length < front.indices.length / 4)
   assert.ok(front.indices.length < beard.indices.length)
 })
+
+test('every working tool fits a unique reachable slot on an XR drawer', async () => {
+  const { drawers, drawerModel, rackKit } = await import('../src/art/rack.js')
+  const models = new Map()
+  const probe = { mesh: (slot, model) => models.set(slot, model), controls: new Float32Array(64) }
+  rackKit(probe)
+  for (const [slot, model] of models) validate('rack ' + slot, model)
+  assert.ok(models.has(32) && models.has(39) && models.has(40))
+  assert.deepEqual(
+    drawers.flat().sort((a, b) => a - b),
+    tools.map((t) => t.id),
+  )
+  for (const row of drawers) {
+    assert.equal(row.length, 6)
+    for (const id of row) {
+      const settings = toolDefault(id)
+      const m = drawerModel(settings)
+      validate(tools[id].name, m)
+      for (let j = 0; j < m.vertices.length; j += 8) {
+        assert.ok(Math.abs(m.vertices[j]) <= 0.0741 && Math.abs(m.vertices[j + 1]) <= 0.0351)
+        assert.ok(m.vertices[j + 2] >= 0.001 && m.vertices[j + 2] <= 0.064)
+      }
+    }
+  }
+})

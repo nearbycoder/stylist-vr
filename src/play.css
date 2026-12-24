@@ -1690,7 +1690,7 @@ input[name] {
     left: 50%;
     font-size: 0.82em;
     text-align: center;
-    top: calc(var(--top) + 12px);
+    top: calc(var(--top) + 65px);
     width: max-content;
   }
   .dialog,
@@ -1961,4 +1961,10 @@ input[name] {
 }
 .restore-ui {
   z-index: 3;
+}
+
+#tip .lit {
+  color: #ffdc9e;
+  background: #32161fee;
+  border: 1px solid #dfb97f80;
 }

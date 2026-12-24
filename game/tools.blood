@@ -147,7 +147,11 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
         s.braid = 0
         s.health = sat(s.health + 0.055)
     } else if tool == THIN {
-        s.density = std.f32.max(0.31,s.density * 0.79)
+        // A toothed pass removes at most 21% of the remaining bulk.
+        // A fitted guard limits overlapping strokes without adding any hair.
+        let stop = std.f32.clamp(a.length,0.31,1.0)
+        if s.density <= stop { return false }
+        s.density = std.f32.max(stop,s.density * 0.79)
         if i % 3 == 0 { s.length = std.f32.max(MIN_LENGTH,s.length * 0.975) }
         if s.braid > 0 && !l.can_weave(i,s.braid,s.length) { s.braid = 0 }
     } else if tool == COMB || tool == BRUSH || tool == GATHER {
@@ -185,6 +189,9 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
         pushed = true
     } else if tool == CURLER || tool == IRON {
         let goal = if tool == IRON { 0.0f32 } else { std.f32.clamp(a.length,0.24,1.0) }
+        // Open the plates when this particular lock reaches the setting.
+        // Damp hair still incurs a heat cost and has to dry first.
+        if a.guard && (goal - s.curl).abs() < 0.024 { return false }
         let power: f32 = if a.variant == 0 { 0.66 } else if a.variant == 1 { 1.0 } else { 1.5 }
         // A continuous pass approaches its target by elapsed exposure.
         // Composing half a dose twice must not depend on the frame rate.

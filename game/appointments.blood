@@ -157,8 +157,14 @@ pub fn Visit.grade(vs: Visit, h: Hair) -> Grade {
     let r = h.summary(-1)
     let diversity = sat(variety.to_f32() / 4.0)
     let coverage = sat(vs.work.to_f32() / SCALP.to_f32())
-    g.creativity = 0.54 * diversity + 0.26 * coverage + 0.2 * sat(r.color.distance(rgb(vs.color)) * 2.6 + (r.curl - vs.curl).abs() * 2.8 + r.braid * 2.0)
-    g.care = sat(r.health * 1.08 - r.wet * 0.28 - r.foam * 0.56 - r.clips * 0.45 - r.foil * 0.38 - r.knots * 0.18 - sat(r.heat - 0.65) * 0.36)
+    // Shaping the silhouette and blending a fade are creative changes too.
+    // A barber can satisfy a brief without adding a color the guest never asked for.
+    let shape = sat((r.length - vs.length).abs() * 9.0 + (1.0-r.density).abs() * 3.0)
+    let line = if (vs.used & (1u32 << CLIPPERS)) != 0 && (vs.used & (1u32 << DETAIL)) != 0 { 1.0f32 } else { 0.0f32 }
+    let visible = sat(r.color.distance(rgb(vs.color)) * 2.6 + (r.curl - vs.curl).abs() * 2.8 + r.braid * 2.0 + shape)
+    let variety_points = std.f32.max(diversity,0.72 * line)
+    g.creativity = 0.54 * variety_points + 0.26 * coverage + 0.2 * std.f32.max(visible,line * coverage)
+    g.care = sat(r.health * 1.08 - r.wet * 0.28 - r.foam * 0.56 - r.mask * 0.38 - r.clips * 0.45 - r.foil * 0.38 - r.knots * 0.18 - sat(r.heat - 0.65) * 0.36)
     for i in 0..vs.brief.count {
         let task = vs.brief.tasks[i]
         g.tasks[i] = h.match_task(task,rgb(vs.color),g.creativity)

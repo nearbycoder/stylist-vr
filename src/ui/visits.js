@@ -147,7 +147,7 @@ export function guide(g) {
     ) +
     title('Headset') +
     text(
-      'Point and press the trigger or pinch to use the tool. Squeeze the other controller and move it to turn or raise the chair. A or X cycles tools. B or Y summons or hides the tablet. Use the left stick to move and the right stick to turn. See Settings for seated calibration and assistance.',
+      'Point and press the trigger or pinch to use the tool. Squeeze the other controller and move it to turn or raise the chair. Grab a tool from the tray or point and press. Use the arrows for another drawer. A or X cycles tools. B or Y summons or hides both the tablet and tray. Use the left stick to move and the right stick to turn. See Settings for seated calibration and assistance.',
     ) +
     btn('close', 'Back to the chair', 'check', 'btn gold wide')
   )
@@ -174,6 +174,7 @@ export function preferences(g) {
     toggle('contrast', 'High contrast', 'Use opaque backgrounds behind controls.') +
     title('Headset') +
     toggle('seated', 'Seated mode', 'Keep the chair and tablet within easy reach.') +
+    toggle('tray', 'Tool tray', 'Pick up instruments beside your working hand.') +
     pick('hand', 'Tool hand', ['Right', 'Left']) +
     pick('movement', 'Movement', ['Both', 'Smooth', 'Teleport', 'Stationary']) +
     pick('turn', 'Turning', ['Snap 30°', 'Snap 45°', 'Smooth']) +

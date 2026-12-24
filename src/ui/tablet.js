@@ -182,7 +182,7 @@ export class Tablet {
               : ' · Target ' + v.target)
       return heading(
         clients[v.client].name + ' · ' + modes[v.mode].name,
-        g.booked ? outcome + '   ' + response(g) : toolSummary(t),
+        g.booked ? outcome + '   ' + response(g) : g.inspecting ? g.inspectionLabel : toolSummary(t),
         work,
       )
     }
@@ -219,6 +219,15 @@ export class Tablet {
           grade.tasks[i] > 0.96,
         ),
       )
+      if (!g.booked)
+        items.push(
+          action(
+            'Inspect section',
+            () => g.inspect(),
+            g.inspecting ? g.inspectionLabel : 'Gold shows missed locks',
+            g.inspecting,
+          ),
+        )
       for (const step of instructions(v))
         items.push(
           action(
@@ -239,6 +248,14 @@ export class Tablet {
         action('Use tool', jump('home'), 'Pinch or trigger'),
       ]
       if (!g.timed) items.push(action('Apply section', () => g.section(), zoneName(t.zone), true))
+      items.push(
+        action(
+          'Inspect section',
+          () => g.inspect(),
+          g.inspecting ? g.inspectionLabel : 'Show missed locks',
+          g.inspecting,
+        ),
+      )
       if (id === 0 || id === 2 || id === 19 || id === 21) {
         const short = id === 2 || id === 21
         const f = (n) =>
@@ -251,6 +268,22 @@ export class Tablet {
           if (id === 0) items.push(style('Freehand', { length: 0 }, !t.length))
         }
       }
+      if (id === 1) {
+        items.push(
+          style('Density stop', { length: t.length ? 0 : 0.79 }, !!t.length, t.length ? 'Guarded' : 'Manual'),
+        )
+        if (t.length)
+          items.push(
+            ...step(
+              'Density',
+              (n) => update({ length: clamp(t.length + n, 0.31, 0.99) }),
+              0.01,
+              pct(t.length),
+            ),
+          )
+      }
+      if (id === 8 || id === 9)
+        items.push(style('Heat guard', { guard: !t.guard }, t.guard, t.guard ? 'Auto release' : 'Manual'))
       if (id === 8)
         items.push(
           ...step('Curl', (n) => update({ length: clamp(t.length + n, 0.24, 1) }), 0.04, pct(t.length)),
@@ -375,8 +408,21 @@ export class Tablet {
           )
         if (v.mode !== 7) items.push(action('Refresh', () => s.queue(true)))
       }
+      if (s.canRestart) items.unshift(link('Restore original look', 'restoreLook', 'Keep this appointment'))
       return heading('Booking book', 'Choose your next client.', items)
     }
+    if (this.page === 'restoreLook')
+      return heading('Restore original look?', 'Keep the booking and any products already opened.', [
+        action('Keep styling', jump('home')),
+        action(
+          'Restore look',
+          () => {
+            g.reset()
+            this.navigate('home')
+          },
+          'Undo is available',
+        ),
+      ])
     if (this.page === 'confirm')
       return heading('Change client?', 'The new booking replaces unfinished work.', [
         action('Change client', () => g.next(this.queued)),
@@ -451,6 +497,7 @@ export class Tablet {
         action('Calibrate', () => g.recenter(), 'Face forward and tap'),
         toggle('seated', 'Seated'),
         toggle('precision', 'Precision assist'),
+        toggle('tray', 'Tool tray'),
         choose('hand', 'Tool hand', sides),
         choose('movement', 'Movement', paces),
         choose('turn', 'Turns', ['30°', '45°', 'Smooth']),
@@ -512,6 +559,8 @@ export class Tablet {
       link('Lift a section', 'tools', 'Grip with your tool hand'),
       link('Work held hair', 'tools', 'Other trigger while gripping'),
       link('Save looks', 'portfolio'),
+      link('Pick up tools', 'tools', 'Grip or pinch over a tray slot'),
+      link('Change drawer', 'tools', 'Point at an arrow and press'),
     ])
   }
 

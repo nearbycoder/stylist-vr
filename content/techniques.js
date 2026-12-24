@@ -25,7 +25,8 @@ export const toolDefault = (id) => ({
       0.035, 0.035, 0.029, 0.005, 0.029, 0.055, 0.085, 0.08, 0.038, 0.033, 0.045, 0.025, 0.066, 0.063, 0.055,
       0.079, 0.052, 0.049, 0.035, 0.043, 0.045, 0.017, 0.04, 0.05,
     ][id] ?? 0.04,
-  length: { 0: 0.24, 2: 0.012, 8: 0.42, 19: 0.45, 21: 0.009 }[id] ?? 0,
+  guard: id === 8 || id === 9,
+  length: { 0: 0.24, 1: 0.79, 2: 0.012, 8: 0.42, 19: 0.45, 21: 0.009 }[id] ?? 0,
   variant: [8, 9, 18].includes(id) ? 1 : 0,
   color: 0xb35b32,
   drag: [0, 0, 0],
@@ -94,7 +95,7 @@ export function instructions(visit) {
           add(v === 3 ? 22 : 10, { variant: v === 2 ? 1 : 0 })
           break
         case 8:
-          add(1)
+          add(1, { length: v / 100 })
           break
         case 9:
           add(2, { length: v / 1000, variant })
@@ -138,6 +139,7 @@ export function toolSummary({ tool, length, variant, color, zone }) {
   let summary = tools[tool].name
   if (tool === 0)
     summary = length === 0 ? 'Freehand' : cuts[variant] + ' · ' + lengthName(Math.round(length * 1000))
+  if (tool === 1) summary = length ? Math.round(length * 100) + '% density stop' : 'Manual thinning'
   if ([2, 21, 19].includes(tool))
     summary = (tool === 2 ? guards[variant] + ' · ' : '') + lengthName(Math.round(length * 1000))
   if (tool === 8) summary = curlName(Math.round(length * 100)) + ' · ' + Math.round(length * 100) + '%'

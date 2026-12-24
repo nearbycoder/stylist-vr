@@ -15,6 +15,7 @@ import { toolDefault, instructions } from '../content/techniques.js'
 const dialogs = [
   'modes',
   'appointments',
+  'restoreLook',
   'reference',
   'guide',
   'options',
@@ -104,7 +105,18 @@ class StudioUI {
     const g = this.game
     if (
       g.xr &&
-      ['booking', 'edit', 'finish', 'purchase', 'tool', 'preferences', 'photo', 'redraw'].includes(key)
+      [
+        'booking',
+        'edit',
+        'finish',
+        'purchase',
+        'tool',
+        'preferences',
+        'photo',
+        'redraw',
+        'lamp',
+        'lampCount',
+      ].includes(key)
     )
       g.tablet?.refresh(key)
     if (key === 'booking') {
@@ -126,7 +138,20 @@ class StudioUI {
       t.classList.add('visible')
       clearTimeout(this.toastTimer)
       this.toastTimer = setTimeout(() => t.classList.remove('visible'), 2650)
+    } else if (key === 'lamp' || key === 'lampCount') {
+      if (key === 'lamp') {
+        this.controls()
+        $('mini').innerHTML = mini(g)
+      } else if (g.inspecting) {
+        const status = $('mini').querySelector('.two small')
+        if (status) status.textContent = g.inspectionLabel
+      }
+      this.tip()
     } else if (key === 'tool') {
+      if (g.inspecting) {
+        this.tip()
+        $('mini').innerHTML = mini(g)
+      }
       this.category = g.tool.category
       this.workbench()
     } else if (key === 'capabilities' || key === 'connecting') {
@@ -262,6 +287,7 @@ class StudioUI {
     else if (key === '-') g.zoom(g.magnify - 0.09)
     else if (key === '0') g.resetChair()
     else if (key === 'p') this.dispatch('photo')
+    else if (key === 'i' && !e.repeat) this.dispatch('inspect')
     else if (key === 'm') this.dispatch('mirror')
     else if (key === '?') this.dispatch('guide')
     else if (key === '[' || key === ']') g.cycle(key === '[' ? -1 : 1)
@@ -291,6 +317,10 @@ class StudioUI {
     switch (key) {
       case 'close':
         this.close()
+        break
+      case 'confirmRestore':
+        this.close()
+        g.reset()
         break
       case 'mode':
         this.close()
@@ -431,6 +461,9 @@ class StudioUI {
       case 'resetChair':
         g.resetChair()
         this.redraw()
+        break
+      case 'inspect':
+        g.inspect()
         break
       case 'mirror':
         g.mirrorView = !g.mirrorView

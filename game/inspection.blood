@@ -1,0 +1,57 @@
+/// Temporary lamp over the active section. This runs only while the user
+/// asks for inspection, and only on frames which already need a field upload.
+/// It writes presentation colors, never the saved material or its score.
+namespace velour
+
+@derive(Copy)
+pub struct Inspection {
+    left: u32 = 0
+    eligible: u32 = 0
+}
+
+fn remaining(l: Lock, i: u64, task: Task, tool: u32, base: math.Vec3) -> f32 {
+    let matched = l.requested(i,task,base)
+    if matched < 0.0 { return -1.0 }
+    let s = l.style
+    // Multi-pass requests need the intermediate action. A freshly
+    // lathered section is ready to rinse, not ready for more shampoo.
+    if tool == SHAMPOO { return if s.clean > 0.983 || s.foam >= 0.94 { 0.0 } else { 1.0 } }
+    if tool == RINSE { return std.f32.max(s.mask,s.foam) }
+    if tool == MASK { return if s.health >= 0.975 { 0.0 } else { 1.0 } }
+    if tool == DRYER || tool == DIFFUSER { return s.wet }
+    1.0 - matched
+}
+
+fn Game.inspect(g: Game, mut data: [f32]) -> Inspection {
+    let c = g.config
+    let result = Inspection {}
+    if data.len() < STRAND_WORDS || c[46] < 0.5 { return result }
+    let zone = c[15].to_i32()
+    let n = c[47].to_u64()
+    let tasks = g.visit.brief
+    let chosen = n > 0 && n <= tasks.count
+    let task = if chosen { tasks.tasks[n-1] } else { Task {} }
+    let base = rgb(g.visit.color)
+    let tool = c[14].to_u32()
+    for i in 0..g.hair.locks.len() {
+        let l = g.hair.locks[i]
+        if l.style.length <= 0.0 { continue }
+        let inside = if zone >= 0 { l.zone.to_i32() == zone } else { l.zone != 6 }
+        let need = if !inside { -1.0f32 } else if !chosen || task.kind == 11 { 1.0f32 }
+            else { remaining(l,i,task,tool,base) }
+        if need >= 0.0 { result.eligible += 1 }
+        let bright = need > 0.018
+        if bright { result.left += 1 }
+        let swatch = if bright { v(1.56,0.993,0.38) }
+            else if need < 0.0 { v(0.169,0.113,0.17) } else { v(0.39,0.346,0.408) }
+        let at = i * ROW * 4
+        put3(mut data,at + 68,swatch)
+        put3(mut data,at + 72,swatch)
+        put3(mut data,at + 76,swatch)
+        // Inspection shines through lather, pigment and foils. Their
+        // actual state remains visible in the status strip and in normal light.
+        data[at + 80] = 0.0
+        data[at + 82] = 0.0
+    }
+    result
+}

@@ -8,9 +8,9 @@ Velour is an open-source salon simulator written in [Blood](https://blood-lang.o
 
 ## Take your first appointment
 
-Open **Play Now** in a WebGL 2 browser. Drag the brush over Sofia's hair. Drag the background to turn her chair. Select a request to prepare the right tool, then use it on the hair. **Apply to all** can cover the rest of a section. Save the finished look to the portfolio to compare the results or reopen it in Creative.
+Open **Play Now** in a WebGL 2 browser. Drag the brush over Sofia's hair. Drag the background to turn her chair. Select a request to prepare the right tool, then use it on the hair. Click the eye or press **I** to light up missed locks. **Apply to all** can cover the rest of a section. Save the finished look to the portfolio to compare the results or reopen it in Creative.
 
-On a headset, open the same HTTPS page, choose **Enter VR** and use the in-world tablet. Aim and squeeze the trigger, or pinch with a tracked hand where available. Grip a section with one controller and cut it with the other. You can work seated for an entire booking. All saves and photos stay in the browser's local storage and IndexedDB. Export a backup before clearing site data or moving to another device.
+On a headset, open the same HTTPS page, choose **Enter VR** and use the in-world tablet. Pick up a tool from the four-drawer tray on your working side. Aim and squeeze the trigger, or pinch with a tracked hand where available. Grip a section with one controller and cut it with the other. You can work seated for an entire booking. All saves and photos stay in the browser's local storage and IndexedDB. Export a backup before clearing site data or moving to another device.
 
 ## In the salon
 
@@ -52,7 +52,7 @@ npm test
 npm run build
 ```
 
-The installer verifies the upstream installer and compiler archive against pinned SHA-256 digests. The source lock selects the math package. `npm run build:blood` regenerates the rules, WebAssembly module and [source and artifact digests](blood-build.json). `npm run check:binary` verifies the bundled module. Each release build uses a fresh compiler database to avoid differences in function ordering after incremental edits. A different system linker may produce different bytes. The release workflow exercises the bundled module and a clean rebuild.
+The installer verifies the upstream installer and compiler archive against pinned SHA-256 digests. The source lock selects the math package. `npm run build:blood` regenerates the rules, WebAssembly module and [source and artifact digests](blood-build.json). `npm run check:binary` verifies the bundled module. Each release build uses a fresh compiler database to avoid differences in function ordering after incremental edits. A different system linker may produce different bytes. The release workflow exercises the bundled module and a clean rebuild. It then packages the committed, digest-checked module for Pages and repeats the first appointment against those exact bytes.
 
 ## Verification and deployment
 

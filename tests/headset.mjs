@@ -48,9 +48,11 @@ try {
   await page.addInitScript(() => {
     // Observe the in-world display, with no dependency on a DOM overlay.
     window.tabletLabels = []
+    window.drawers = []
     const original = CanvasRenderingContext2D.prototype.fillText
     CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
       if (this.canvas.width === 768 && this.canvas.height === 1024) window.tabletLabels.push(text)
+      if (this.canvas.width === 656 && this.canvas.height === 708) window.drawers.push(text)
       return original.call(this, text, ...args)
     }
     window.draws = 0
@@ -72,6 +74,62 @@ try {
   assert.ok(await label('Tools'), 'World-space tablet never painted')
   console.log('Stereo session active. Tablet and tools loaded.')
   await snap('xr-seated')
+  const rack = (x, y, z = 0) => {
+    const sn = Math.sin(-0.71),
+      cs = Math.cos(-0.71),
+      t = Math.sin(-0.61),
+      u = Math.cos(-0.61)
+    return [
+      0.354 + cs * x + sn * (t * y + u * z),
+      1.096 + u * y - t * z,
+      -0.395 - sn * x + cs * (t * y + u * z),
+    ]
+  }
+  const look = async (y, x) => {
+    await page.evaluate(
+      ([y, x]) =>
+        headset.quaternion.set(
+          Math.cos(y) * Math.sin(x),
+          Math.sin(y) * Math.cos(x),
+          -Math.sin(y) * Math.sin(x),
+          Math.cos(y) * Math.cos(x),
+        ),
+      [y * 0.5, x * 0.5],
+    )
+    await frames(6)
+  }
+  const handAt = [0.11, 1.22, -0.051]
+  const drawer = () => page.evaluate(() => window.drawers.at(-8))
+  const selected = () => page.evaluate(() => window.drawers.at(-7))
+  assert.equal(await drawer(), 'Essentials')
+  await look(-0.72, -0.46)
+  await aim(handAt, rack(-0.081, 0.104))
+  await snap('xr-rack')
+  const hold = async (value) => {
+    await page.evaluate((v) => headset.controllers.right.updateButtonValue('trigger', v), value)
+    await frames(5)
+  }
+  await hold(1)
+  await snap('xr-rack-grip')
+  assert.match(await selected(), /24 cm/)
+  await aim([0.12, 1.24, -0.08], [0.089, 1.301, -0.42])
+  await hold(0)
+  assert.equal((await state(page)).slots[0].grade.work, 0, 'A grab must not cut until release')
+  await aim(handAt, rack(0.117, -0.135))
+  await press()
+  assert.equal(await drawer(), 'Barber')
+  await aim(handAt, rack(0.081, 0.104))
+  await press()
+  assert.match(await selected(), /24 cm/, 'A new salon should not have clippers')
+  await snap('xr-rack-locked')
+  await aim(handAt, rack(-0.117, -0.135))
+  await press()
+  assert.equal(await drawer(), 'Essentials')
+  await aim(handAt, rack(0.081, 0.104))
+  await press('squeeze')
+  assert.match(await selected(), /^Brush/)
+  await look(0, 0)
+  console.log('Tray pickup, held safety, drawer changes, locked tools and grip selection passed.')
   const draws = await page.evaluate(() => window.draws)
   await aim([0.12, 1.24, -0.08], [0.089, 1.301, -0.42])
   await press()
@@ -149,6 +207,18 @@ try {
     headset.primaryInputMode = 'hand'
   })
   await frames(10)
+  await aim(handAt, rack(0.117, -0.135), 'hands')
+  await page.evaluate(() => headset.hands.right.updatePinchValue(1))
+  await frames(7)
+  await page.evaluate(() => headset.hands.right.updatePinchValue(0))
+  await frames(7)
+  assert.equal(await drawer(), 'Barber', 'Tracked pinch should open the next drawer once')
+  await aim(handAt, rack(-0.117, -0.135), 'hands')
+  await page.evaluate(() => headset.hands.right.updatePinchValue(1))
+  await frames(6)
+  await page.evaluate(() => headset.hands.right.updatePinchValue(0))
+  await frames(6)
+  assert.equal(await drawer(), 'Essentials')
   await aim([-0.18, 1.23, -0.16], [-0.09, 1.29, -0.43], 'hands')
   await page.evaluate(() => headset.hands.right.updatePinchValue(1))
   await frames(9)

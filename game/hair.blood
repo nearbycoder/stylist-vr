@@ -487,6 +487,7 @@ pub struct Stroke {
     pub zone: i32 = -1
     pub whole: bool = false
     pub force: f32 = 1.0
+    pub guard: bool = false
     pub color: math.Vec3 = math.Vec3.ZERO
     pub variant: u32 = 0
     pub drag: math.Vec3 = math.Vec3.ZERO

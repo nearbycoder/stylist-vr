@@ -6,6 +6,8 @@ The [Blood package](../game/package.blood) links the vendored Blood XR world, ge
 
 The browser supplies the assets and presents the game. [Salon](../src/host/engine.js) adapts the Blood XR host to the game exports. [Runtime](../src/host/runtime.js) coordinates the animation loop, headset session, sounds, save timing and screens. [Studio](../src/host/studio.js) manages booking slots and undo history. [StylistInput](../src/host/input.js) turns gestures into strokes. The flat UI and [in-world tablet](../src/ui/tablet.js) both call Runtime. The website preview loads the same Salon, models, shaders and rules on demand.
 
+The [instrument tray](../game/rack.blood) is an XR-only part of the calibrated workspace. The [art host](../src/art/rack.js) keeps six tool meshes resident across four drawers. Slot 32 holds the case, 33 through 38 hold tools, 39 and 40 show selection, and 41 carries the printed liner on texture 7. Controls 43 through 45 select the drawer, current slot and training mask. A zero drawer stows the tray. Report words 47 through 51 contain one pickup command, hover slot and 3D sound position. A grip inside the slot volume takes priority over a more distant ray hit. Once grabbed, the hand carries the model until release without starting a stroke.
+
 ## Frame data
 
 1. The host fills Blood XR's view and input words. Flat mode unprojects an off-center pointer ray through the camera. WebXR uses the runtime's eye, aim, grip and hand poses. The game control block includes chair targets, comfort settings, tool, section and brush radius.
@@ -43,6 +45,8 @@ The simulation writes 174,720 bytes per field update. After 1.75 seconds without
 Only the face adds a normalized four-word detail attribute, containing chart coordinates, coverage and tone. The other meshes keep the upstream vertex layout. The optional attribute buffer and the complexion atlas survive GL context restoration.
 
 Each ribbon expands near a cubic spline through the guides with varying width, strand direction, color, shine and flyaways. Light, Balanced and High use increasing geometry detail. The simulation and persistent cut lengths stay shared. Blood XR can adapt the viewport and fixed foveation when the session exposes them. The optional timer queries in a desktop profile are disabled on multiview paths.
+
+[Inspection](../game/inspection.blood) temporarily overrides the three exported pigment samples on each guide. A gold lock needs work on the active objective. The field revision changes on a lamp, goal, tool or section switch, including when the simulation sleeps. Controls 46 and 47 enable the lamp and choose a one-based goal. Feedback 52 and 53 report unfinished and eligible locks. The photographer has its own unlit control block, so no diagnostic coloring can reach the portfolio.
 
 ## Content, scoring and storage
 

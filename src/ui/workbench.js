@@ -87,6 +87,7 @@ export function context(g) {
   const adjust = (name, extra = '') => btn('options', extra + name + icon('down', 13), '', 'chip')
   const mm = Math.round(s.length * 1000)
   if (s.tool === 0) info = adjust(mm ? cuts[s.variant] + ' · ' + lengthName(mm) : 'Freehand')
+  if (s.tool === 1) info = adjust(s.length ? 'Stop at ' + Math.round(s.length * 100) + '%' : 'Manual')
   if (s.tool === 2) info = adjust(guards[s.variant] + ' · ' + mm + ' mm')
   if (s.tool === 8)
     info = adjust(curlName(Math.round(s.length * 100)) + ' · ' + Math.round(s.length * 100) + '%')
@@ -129,6 +130,16 @@ export function settingsSheet(app) {
         'A freehand cut removes everything below the blades. Drag close to the ends for a small trim.',
       )
   }
+  if (id === 1) {
+    content +=
+      title('Density stop') + tabGroup('Density stop', ['Manual', 'Guarded'], s.length ? 1 : 0, 'thinStop')
+    if (s.length) content += slider('density', 'Minimum density', Math.round(s.length * 100), 31, 99, 1, '%')
+    content += text(
+      s.length
+        ? 'The guard protects each lock as it reaches the chosen density. Overlapping passes are safe.'
+        : 'Each pass removes about a fifth of the remaining bulk. Use Undo to recover a section.',
+    )
+  }
   if (id === 2 || id === 21) {
     if (id === 2) content += title('Blend') + tabGroup('Blend', guards, s.variant, 'variant')
     content +=
@@ -142,7 +153,16 @@ export function settingsSheet(app) {
   }
   if (id === 19) content += slider('length', 'New length', mm, 100, 640, 1, ' mm')
   if (id === 8) content += slider('curl', 'Curl pattern', Math.round(s.length * 100), 24, 100, 1, '%')
-  if (id === 8 || id === 9) content += title('Heat') + tabGroup('Heat', temperatures, s.variant, 'variant')
+  if (id === 8 || id === 9) {
+    content += title('Heat') + tabGroup('Heat', temperatures, s.variant, 'variant')
+    content +=
+      title('Heat guard') + tabGroup('Heat guard', ['Manual', 'Auto release'], Number(s.guard), 'guard')
+    content += text(
+      s.guard
+        ? 'The plates release each lock when it reaches the selected shape. Dry damp hair first.'
+        : 'The plates stay hot for the entire stroke. Keep moving to avoid heat damage.',
+    )
+  }
   if (id === 10) content += title('Pattern') + tabGroup('Plait', plaits.slice(0, 2), s.variant, 'variant')
   if (id === 17 || id === 18) content += pigments(app)
   content += slider('radius', 'Tool radius', Math.round(s.radius * 1000), 3, 115, 1, ' mm')
@@ -230,7 +250,9 @@ export function accessorySheet(g) {
 export function setToolAttribute(game, key, value) {
   let data
   if (key === 'length') data = { length: value / 1000 }
-  if (key === 'curl') data = { length: value / 100 }
+  if (key === 'curl' || key === 'density') data = { length: value / 100 }
+  if (key === 'thinStop') data = { length: value ? 0.79 : 0 }
+  if (key === 'guard') data = { guard: !!value }
   if (key === 'variant') data = { variant: value }
   if (key === 'cutshape')
     data = {

@@ -159,6 +159,7 @@ export class Salon {
     drag = [0, 0, 0],
     serial = 0,
     force = 1,
+    guard = false,
   }) {
     this.input.set([
       tool,
@@ -172,6 +173,7 @@ export class Salon {
       ...drag,
       serial,
       force,
+      Number(guard),
     ])
     const count = this.api.salon_touch(this.h, ...this.at.input)
     this.updateViews()

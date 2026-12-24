@@ -44,6 +44,14 @@ jobs:
         run: |
           npm run verify
           git diff --exit-code -- game/catalog.blood package.lock
+      - name: Build the public site with the exact reviewed browser module
+        env:
+          SOFTWARE_GL: 1
+        run: |
+          git restore --source=HEAD -- public/velour.wasm blood-build.json
+          npm run build
+          cmp public/velour.wasm dist/velour.wasm
+          npm run test:smoke
       - name: Run the engine and XR host suites
         run: npm run test:engine
       - name: Check the native ABI on Linux

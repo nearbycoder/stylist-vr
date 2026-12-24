@@ -125,6 +125,10 @@ pub fn salon_client(h: u64, seed: u32, length: f32, curl: f32, color: u32, beard
 @export("salon_controls")
 pub fn salon_controls(h: u64, input: [f32]) {
     let (lease, s) = open(h)
+    let last = s.game.config
+    if input[46] != last[46] || (input[46] > 0.5 && (input[47] != last[47] || input[14] != last[14] || input[15] != last[15])) {
+        s.game.hair.dirty = true
+    }
     for i in 0..64u64 { s.game.config[i] = input[i] }
     close(move lease,move s)
 }
@@ -139,7 +143,12 @@ pub fn salon_report(h: u64, mut data: [f32], mut results: [f32]) {
         s.game.hair.dirty = false
     }
     let revision = s.game.hair.revision.to_f32()
-    if revision != s.game.config[42] || revision == 0.0 { s.game.hair.strands(mut data) }
+    if revision != s.game.config[42] || revision == 0.0 {
+        s.game.hair.strands(mut data)
+        s.game.inspection = s.game.inspect(mut data)
+    }
+    s.game.feedback[52] = s.game.inspection.left.to_f32()
+    s.game.feedback[53] = s.game.inspection.eligible.to_f32()
     s.game.feedback[38] = revision
     for i in 0..64u64 { results[i] = s.game.feedback[i] }
     close(move lease,move s)
@@ -169,6 +178,7 @@ pub fn salon_touch(h: u64, input: [f32]) -> i32 {
         center: take3(input,3), radius: input[6], length: input[7]
         color: rgb(input[8].to_u32()), variant: input[9].to_u32()
         drag: take3(input,10), serial: input[13].to_u32(), force: input[14]
+        guard: input.len() >= 16 && input[15] > 0.5
     }
     let n = s.game.visit.use_tool(mut s.game.hair,mut s.game.book,stroke)
     if n > 0 {

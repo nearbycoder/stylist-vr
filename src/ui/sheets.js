@@ -80,8 +80,27 @@ function content(app, key) {
       return [r.name, reference(g)]
     case 'modes':
       return ['Game modes', gameModes(g)]
-    case 'appointments':
-      return [[1, 8].includes(v.mode) ? 'Choose a client' : 'Booking book', appointments(app)]
+    case 'appointments': {
+      const current = g.studio.canRestart
+        ? row('restoreLook', 'Restore original look', person.name + ' · Keep this appointment', 'rotate')
+        : ''
+      return [[1, 8].includes(v.mode) ? 'Choose a client' : 'Booking book', current + appointments(app)]
+    }
+    case 'restoreLook':
+      return [
+        'Restore the original look?',
+        text(
+          'Return to ' +
+            person.name +
+            '’s arrival style. This keeps the same appointment and your photos.' +
+            (g.career ? ' Products already opened stay available for this visit.' : '') +
+            ' You can undo this change.',
+        ) +
+          '<div class="foot-actions">' +
+          btn('close', 'Keep styling', 'shears') +
+          btn('confirmRestore', 'Restore look', 'rotate', 'btn gold') +
+          '</div>',
+      ]
     case 'confirm':
       return ['Change client?', bookingExit(app)]
     case 'salon':

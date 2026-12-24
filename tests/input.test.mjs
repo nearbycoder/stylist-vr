@@ -194,3 +194,72 @@ test('clients follow a nearby stylist with their gaze and close their eyes for a
   wait()
   assert.deepEqual(Array.from(e.feedback.slice(39, 42)), gaze)
 })
+
+test('inspection lights unfinished locks, follows section changes at rest and never enters the save', async () => {
+  const e = await loadEngine(await readFile('public/velour.wasm'))
+  e.canvas = { width: 1024, height: 768 }
+  const v = e.offer({ mode: 0, seed: 1, client: 0 }, true)
+  const tint = v.tasks.findIndex((t) => t.kind === 2)
+  assert.ok(tint >= 0)
+  e.controls.set([17, -1, 0.035], 14)
+  e.controls[36] = 1
+  e.step(0)
+  const natural = e.fibers.slice(),
+    before = e.save()
+  e.controls.set([1, tint + 1], 46)
+  e.step(0)
+  assert.equal(e.feedback[52], 384)
+  assert.equal(e.feedback[53], 384)
+  for (let i = 0; i < 384; i++) assert.ok(e.fibers[i * 84 + 68] > 1)
+  assert.deepEqual(e.save(), before)
+  e.controls[46] = 0
+  e.step(0)
+  assert.deepEqual(e.fibers, natural)
+  e.controls[15] = 2
+  e.controls[46] = 1
+  e.step(0)
+  const n = e.measure()[3].count
+  assert.ok(n < 384 && n > 0)
+  assert.equal(e.feedback[52], n)
+  e.stroke({ tool: 17, color: v.tasks[tint].value, whole: true, zone: 2 })
+  const after = e.save()
+  e.step(0.04)
+  assert.equal(e.feedback[52], 0)
+  e.controls[15] = -1
+  e.step(0)
+  assert.equal(e.feedback[52], 384 - n)
+  assert.deepEqual(e.save(), after)
+  e.step(0)
+  assert.equal(e.feedback[52], 384 - n)
+  e.x.free()
+})
+
+test('the work light distinguishes overlapping briefs, highlights, shampoo and rinse', async () => {
+  const e = await loadEngine(await readFile('public/velour.wasm'))
+  e.canvas = { width: 900, height: 900 }
+  function check(tool, task) {
+    e.controls.set([tool, -1, 0.04], 14)
+    e.controls[36] = 1
+    e.controls.set([1, task + 1], 46)
+    e.step(0)
+    return e.feedback[52]
+  }
+  const offer = (recipe) => e.offer({ mode: 3, recipe, seed: 211 }, true)
+  offer(17)
+  assert.equal(check(17, 0), 384 - e.measure()[2].count)
+  const hi = offer(3)
+  const thin = check(17, 0)
+  assert.ok(thin > 90 && thin < 170)
+  e.stroke({ tool: 17, whole: true, variant: 1, color: hi.tasks[0].value })
+  assert.equal(check(17, 0), 0)
+  const wash = offer(1)
+  const task = wash.tasks.findIndex((t) => t.kind === 3)
+  assert.ok(task >= 0)
+  assert.equal(check(13, task), 384)
+  e.stroke({ tool: 13, whole: true })
+  assert.equal(check(13, task), 0)
+  assert.equal(check(15, task), 384)
+  e.stroke({ tool: 15, whole: true })
+  assert.equal(check(15, task), 0)
+  e.x.free()
+})

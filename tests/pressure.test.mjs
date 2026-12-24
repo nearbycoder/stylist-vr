@@ -123,3 +123,45 @@ test('a knot resists the brush, then the controller eases off and obeys mute', (
   assert.ok(play[0] > play[1])
   assert.ok(pulses.every(([id, power, duration]) => id === 1 && power > 0 && power <= 1 && duration > 0))
 })
+
+test('density stops protect overlapping thinning strokes and can be adjusted for a second pass', async () => {
+  const e = await loadEngine(await readFile('public/velour.wasm'))
+  e.offer({ mode: 1, seed: 411 }, true)
+  const thin = (length) => e.stroke({ tool: 1, length, whole: true })
+  assert.equal(thin(0.79), 384)
+  const save = e.save()
+  assert.equal(thin(0.79), 0)
+  assert.deepEqual(e.save(), save)
+  assert.equal(thin(0.7), 384)
+  assert.ok(Math.abs(e.measure()[0].density - 0.7) < 0.0001)
+  assert.equal(thin(0.79), 0)
+  assert.equal(thin(0), 384)
+  assert.ok(e.measure()[0].density < 0.65)
+  e.x.free()
+})
+
+test('a heat guard disengages at the chosen curl and manual heat can still damage it', async () => {
+  const e = await loadEngine(await readFile('public/velour.wasm'))
+  e.offer({ mode: 1, seed: 411 }, true)
+  e.clientStyle({ seed: 411, length: 0.45, curl: 0.08 })
+  const heat = (guard) => e.stroke({ tool: 8, length: 0.72, force: 0.1, variant: 1, guard, whole: true })
+  for (let j = 0; j < 100; j++) heat(true)
+  const p = e.measure()[0]
+  assert.ok(Math.abs(p.curl - 0.72) < 0.03)
+  assert.ok(p.health > 0.84)
+  assert.equal(heat(true), 0)
+  for (let j = 0; j < 70; j++) heat(false)
+  assert.ok(e.measure()[0].health < p.health - 0.19)
+  e.x.free()
+})
+
+test('rinse-out conditioner must come off for a high care mark', async () => {
+  const e = await loadEngine(await readFile('public/velour.wasm'))
+  e.offer({ mode: 1, seed: 411 }, true)
+  e.stroke({ tool: 14, whole: true })
+  const before = e.grade().care
+  e.stroke({ tool: 15, whole: true })
+  e.stroke({ tool: 6, whole: true })
+  assert.ok(e.grade().care > before + 0.21)
+  e.x.free()
+})

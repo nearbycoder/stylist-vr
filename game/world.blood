@@ -30,7 +30,7 @@ pub const BASIN: u64 = 28
 pub const DROP: u64 = 29
 pub const BUBBLE: u64 = 30
 pub const STEAM: u64 = 31
-pub const SLOTS: u64 = 32
+pub const SLOTS: u64 = 42
 const MIRROR_Z: f32 = -1.57
 
 pub struct Game {
@@ -57,6 +57,8 @@ pub struct Game {
     desk: bxr.input.Pose = bxr.input.Pose.IDENTITY
     grab_pos: math.Vec3 = math.Vec3.ZERO
     gripping: bool = false
+    inspection: Inspection = Inspection {}
+    rack: Rack = Rack {}
     pointing_panel: bool = false
     poking: bool = false
     buttons: u32 = 0
@@ -84,12 +86,14 @@ fn setup(mut w: bxr.World) -> Game {
     let strands = w.material(bxr.Material { shade: 83, flags: bxr.abi.MATF_TWO_SIDED, texture: 4 })
     let tablet = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, texture: 5,
         flags: bxr.abi.MATF_TWO_SIDED, params: math.Vec4.new(1.0,0.0,0.0,0.0) })
+    let drawer = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, texture: 7,
+        flags: bxr.abi.MATF_TWO_SIDED, params: math.Vec4.new(1.0,0.0,0.0,0.0) })
     let glow = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT,
         color: v(4.5,2.45,1.14), flags: bxr.abi.MATF_TWO_SIDED })
     for i in 0..SLOTS {
         let k = if i > HAIR && i <= HAIR + REFLECT { i - REFLECT } else if i == EXTRA_REFLECT { EXTRA } else if i == LEFT { CURSOR } else { i }
         let mat = if k == HAIR { strands } else if k == FACE { skin }
-            else if k == PANEL { tablet } else if k == CURSOR { glow } else { surfaces }
+            else if k == RACK_FACE { drawer } else if k == PANEL { tablet } else if k == CURSOR || k == DRAWER_LIGHT || k == RACK_LIGHT { glow } else { surfaces }
         // The distant reflection uses fewer ribbons per lock but the same field.
         let mesh = if i == k || k == HAIR { w.mesh(bxr.geo.Mesh.new()) } else { w.mesh_of(g.items[k]) }
         let e = w.spawn(mesh, mat, math.Vec3.ZERO)

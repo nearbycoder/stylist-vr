@@ -2,7 +2,7 @@
 
 ## What was exercised
 
-The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 780M. Touch coverage uses a phone viewport and synthesized touch input. The headset suite injects the IWER Quest 3 profile into Chrome. It drives the WebXR API, starts a stereo session, uses a virtual controller to brush hair and choose scissors on the world-space tablet, lifts a section, cuts it with the free hand, undoes the cut, performs a tracked-hand pinch cut, leaves the session and undoes that cut. It reenters VR, completes a client brief from the tablet, collects the $107 payment and takes the next booking. A physical headset was unavailable.
+The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 780M. Touch coverage uses a phone viewport and synthesized touch input. The headset suite injects the IWER Quest 3 profile into Chrome. It drives the WebXR API, starts a stereo session, changes drawers with controllers and hand pinches, checks grip pickup and release before cutting, verifies career tool restrictions, uses a virtual controller to brush hair and choose scissors on the world-space tablet, lifts a section, cuts it with the free hand, undoes the cut, performs a tracked-hand pinch cut, leaves the session and undoes that cut. It reenters VR, completes a client brief from the tablet, collects the $107 payment and takes the next booking. A physical headset was unavailable.
 
 | Command | Evidence |
 | --- | --- |
@@ -18,6 +18,8 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | `npm run test:native` and `npm run test:android` | See [native evidence](NATIVE.md) |
 
 The booking sweep runs each of the initial 28 recipes with seven seeds. The tests also check that an unrelated zone is protected, a partial stroke cannot masquerade as the requested entire style, wet services work, styling survives a mode change, a timer cannot be rewound and a duplicate receipt cannot pay twice. [The suites](../tests) run against the same module used by the browser. Test-only browser control is injected by the harness.
+
+The [manual competition sweep](../tests/handwork.test.mjs) plays every timed brief at the highest target of 93 with simulated rays, a 73 mm tool radius and reduced motion. It makes three overlapping strokes per chair angle, with no section shortcuts, guide coordinates or direct style edits. Separate tests check the auto-release iron, density stop, rinse penalty, selective inspection and display-only highlights.
 
 The input suite varies display rates from 30 to 144 Hz and pointer samples up to 500 Hz. A 400 ms dry curl passes through the real browser module at 30, 90 and 120 steps per second. Tests cover the plate temperature, detangling travel and haptic commands. Chrome hardware and SwiftShader both restored the test scene without a changed pixel after an induced GL context loss. These cover software behavior. Haptic feel requires a controller.
 

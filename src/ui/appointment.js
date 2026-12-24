@@ -134,7 +134,7 @@ export function rating(g) {
 export function mini(g) {
   const v = g.visit,
     person = clients[v.client]
-  const text = g.relaxed ? 'Quiet session' : recipes[v.recipe].name
+  const text = g.inspecting ? g.inspectionLabel : g.relaxed ? 'Quiet session' : recipes[v.recipe].name
   return (
     btn(
       'brief',
@@ -173,6 +173,15 @@ export function actions(g) {
     undo +
     redo +
     '<hr>' +
+    (g.booked
+      ? ''
+      : button(
+          'inspect',
+          'Inspect section (I)',
+          'eye',
+          g.inspecting ? 'on' : '',
+          'aria-pressed="' + g.inspecting + '"',
+        )) +
     button('mirror', 'Change mirror view', 'mirror', g.mirrorView ? 'on' : '') +
     button('chair', 'Adjust chair', 'chair') +
     button('photo', 'Save transformation', 'camera') +
@@ -183,6 +192,7 @@ export function actions(g) {
   )
 }
 export function hint(g) {
+  if (g.inspecting) return '<span class="lit">' + icon('eye', 16) + esc(g.inspectionLabel) + '</span>'
   const h = g.studio.stats[0]
   const alerts = []
   if (h.wet > 0.05) alerts.push(icon('drop', 14) + pct(h.wet) + ' wet')
