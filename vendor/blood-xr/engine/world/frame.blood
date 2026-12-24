@@ -229,7 +229,7 @@ priv fn cull_as(
 priv fn near_first(d: f32, bits: u32) -> u64 { (larger(d, 0.0).to_bits() >> (31 - bits)).to_u64() }
 
 /// Orders the groups in view and gives each a range of instances. Opaque ones draw first: by
-/// shading model and flags, then by material, then by mesh, nearest first at each step. Additive
+/// shading model and flags, with raised layers last, then by material, then by mesh, nearest first at each step. Additive
 /// groups join the blended surfaces as one draw each, as light adds up the same in any order.
 /// Returns how many blended entities must be sorted.
 priv fn rank(mut w: World, mut pen: Pen, mut draws: [u32]) -> u64 {
@@ -253,7 +253,10 @@ priv fn rank(mut w: World, mut pen: Pen, mut draws: [u32]) -> u64 {
         let kind = see_through(w.materials[m])
         if kind == bxr.abi.MATF_BLEND { continue }
         let last: u64 = if kind == 0 { 0 } else { 1 }
-        let pipeline = ((w.materials[m].shade & 7) << 4 | (w.materials[m].flags & 15)).to_u64()
+        // Opaque scenery on a higher layer waits for everything in front of it,
+        // so that covered walls are rejected by depth instead of being shaded.
+        let model = ((w.materials[m].shade & 7) << 4 | (w.materials[m].flags & 15)).to_u64()
+        let pipeline: u64 = if w.materials[m].layer > 0 { 127 } else { std.num.min(model,126) }
         let rank = last << 63 | pipeline << 56 | near_first(sums[m] / counts[m].to_f32(), 16) << 40
             | m << 33 | near_first(t.depth / t.seen.to_f32(), 13) << 20 | g & 0xf_ffff
         w.scratch.ranks.push(rank)

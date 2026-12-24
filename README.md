@@ -18,7 +18,8 @@ All saves and photos stay in the browser's local storage and IndexedDB. Export a
 
 ## In the salon
 
-- **Stay a while.** A wet evening street moves behind the windows, the lights rise as you arrive, and the radio on your shelf plays three records.
+- **Stay a while.** Odette works at the next station, a wet evening street moves behind the windows, the lights rise as you arrive, and the radio on your shelf plays three records.
+- **Turn the chair to the mirror.** The lights go down, the client sees your work first, and what they say depends on what you did. Tips land in the dish.
 - **Meet real clients.** In VR they breathe, look at you, talk, flinch at a tug and light up when they love the result. All 28 have their own voice, and the card captions every line.
 - **Use your hands.** In VR the tools, the bell, the camera and the paint are objects you pick up, one in each hand. Menus stay on your wrist until you ask for them.
 - **Cut and sculpt.** Freehand length, measured cuts, layers, a blunt perimeter, guards, fades, tapers, razor designs, facial hair and nine gathered styles.

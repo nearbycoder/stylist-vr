@@ -39,7 +39,7 @@ async function verify(mobile) {
     const offscreen = [...requests].filter((u) => /\.mp4|\.wasm|faces\.bin/.test(u))
     assert.deepEqual(offscreen, [], 'the initial visit should not eagerly download the game or films')
     assert.equal(await page.locator('.hero h1').innerText(), 'Velour\nHair Studio')
-    for (const [i, name] of ['Sculpted Coils', 'Champagne Bob', 'Copper Waves'].entries()) {
+    for (const [i, name] of ['Cobalt Curls', 'Rose Ombré', 'Copper Waves'].entries()) {
       await click('#forward')
       assert.equal(await page.locator('#look-label').textContent(), name)
       await page.waitForFunction(

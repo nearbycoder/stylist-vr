@@ -7,17 +7,17 @@
     <title>Velour Hair Studio — A Blood XR salon simulator</title>
     <meta
       name="description"
-      content="Run your own salon in Velour Hair Studio. Cut, curl, color and transform real-time 3D hair. Play free in WebXR or on your desktop and phone."
+      content="Run your own salon with your own hands. Cut, wash, color and curl living 3D hair, then turn the chair to the mirror. Free in VR, on desktop and on your phone."
     />
     <meta property="og:title" content="Velour Hair Studio" />
     <meta
       property="og:description"
-      content="An open-source salon simulator built in Blood XR. Your chair, your clients, your signature style."
+      content="A free VR hair salon. Your hands, your chair, and clients who react to what you really did."
     />
-    <meta property="og:image" content="https://nearbycoder.github.io/stylist-vr/art/wave.webp" />
+    <meta property="og:image" content="https://nearbycoder.github.io/stylist-vr/art/cover-copper.webp" />
     <meta property="og:type" content="website" />
     <link rel="icon" href="icon.svg" />
-    <link rel="preload" as="image" href="art/wave.webp" fetchpriority="high" />
+    <link rel="preload" as="image" href="art/cover-copper.webp" fetchpriority="high" />
     <link
       rel="preload"
       as="font"
@@ -41,6 +41,7 @@
         <a class="brand" href="./" data-brand>Velour</a>
         <nav id="links" aria-label="Main navigation">
           <a class="current" href="#overview">Overview</a>
+          <a href="#vr">In VR</a>
           <a href="#studio">The Studio</a>
           <a href="#modes">Game Modes</a>
           <a href="#gallery">Gallery</a>
@@ -65,27 +66,27 @@
         <div class="editorial">
           <img
             class="cover active"
-            alt="Copper waves cascading over a black salon cape"
+            alt="In the game: a client smiles with fresh copper waves, the salon and its mirror behind her"
             width="1794"
             height="876"
-            src="art/wave.webp"
+            src="art/cover-copper.webp"
             fetchpriority="high"
           />
           <img
             class="cover"
-            alt="Natural coils gathered into a high updo with a gold barrette"
+            alt="In the game: a client with bright cobalt curls"
             width="1796"
             height="876"
-            src="art/coil.webp"
+            src="art/cover-cobalt.webp"
             decoding="async"
             fetchpriority="low"
           />
           <img
             class="cover"
-            alt="A sleek chin-length champagne bob"
+            alt="In the game: a client with dark roots melting into rose"
             width="1794"
             height="876"
-            src="art/bob.webp"
+            src="art/cover-rose.webp"
             decoding="async"
             fetchpriority="low"
           />
@@ -94,8 +95,8 @@
           <div class="eyebrow"><span class="flourish"></span> A Blood XR Experience</div>
           <h1>Velour <em>Hair Studio</em></h1>
           <p>
-            Cut, color, and style in an immersive XR salon. Build your business, master your craft, and
-            transform every client who takes a seat.
+            Pick up the scissors with your own hands. Wash, cut and color living hair, then turn the chair to
+            the mirror and see what they think.
           </p>
           <div class="hero-actions">
             <a class="btn gold" href="play.html"><span data-icon="play" data-size="18"></span>Play Now</a>
@@ -153,6 +154,83 @@
         <a class="scroll-down" aria-label="Explore the studio" href="#studio"
           ><span data-icon="down" data-size="19"></span
         ></a>
+      </section>
+      <section id="vr" class="chapter">
+        <div class="heading">
+          <span class="eyebrow"><span class="flourish"></span>In the headset</span>
+          <h2>Your hands. <em>Their hair.</em></h2>
+          <p>
+            The tools, the paint, the bell and the camera are all things you reach for, with controllers or
+            bare hands, sitting or standing. The menu waits on your wrist. Every picture on this page is the
+            game itself.
+          </p>
+        </div>
+        <div class="moments">
+          <figure class="wide">
+            <img
+              src="art/vr-mirror.webp"
+              alt="A client with new copper waves smiles at herself in the salon mirror"
+              loading="lazy"
+              width="1100"
+              height="660"
+            />
+            <figcaption>
+              <b>The mirror</b>Lights down, chair round. They see it before you see their face, and what they
+              say depends on what you did.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="art/vr-paint.webp"
+              alt="A hand paints copper onto brown hair with a tint brush, beside the client’s request card"
+              loading="lazy"
+              width="1100"
+              height="660"
+            />
+            <figcaption>
+              <b>Color</b>Dip into 24 pigments, blend your own, and paint it on lock by lock.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="art/vr-wash.webp"
+              alt="Two soapy hands work up a lather at the basin"
+              loading="lazy"
+              width="1100"
+              height="660"
+            />
+            <figcaption>
+              <b>Touch</b>Lather with both palms, ease out knots, and lift a lock with one hand while the
+              other cuts.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="art/vr-odette.webp"
+              alt="Odette, the mentor, stands beside the chair by a rainy city window"
+              loading="lazy"
+              width="1100"
+              height="660"
+            />
+            <figcaption>
+              <b>Odette</b>Your first booking is a lesson. She stands beside you and teaches it, one step at a
+              time.
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="art/vr-salon.webp"
+              alt="The whole salon in the evening, with a client in the chair and the city outside"
+              loading="lazy"
+              width="1100"
+              height="660"
+            />
+            <figcaption>
+              <b>The salon</b>Walk around it, change the record on the radio, and watch the rain while the
+              color sets.
+            </figcaption>
+          </figure>
+        </div>
       </section>
       <section id="studio" class="chapter">
         <div class="heading">
@@ -249,6 +327,15 @@
             </p>
           </details>
           <details>
+            <summary>What do clients want?</summary>
+            <p>
+              Some bring a picture and a list. Others only bring a feeling, like “make it bold”, and leave the
+              rest to you. Many hope for something extra, such as going slowly through knots or finishing
+              before their train, and tip for it. All 28 have their own voice, and captions appear on their
+              card.
+            </p>
+          </details>
+          <details>
             <summary>How do I recreate a reference style?</summary>
             <p>
               Open your appointment and select a request to prepare its tool. Use the guide to see the order
@@ -276,7 +363,24 @@
       <a data-brand href="./">Velour</a>
       <p>
         Free &amp; open source · Built with <a href="https://github.com/nearbycoder/blood-xr">Blood XR</a> ·
-        <a style="white-space:nowrap" href="https://buymeacoffee.com/nearbycoder" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline;width:1em;height:1em;vertical-align:-.125em;margin-right:.35em"><path d="M4 9h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM17 10h1a3 3 0 0 1 0 6h-1M8 3v2M13 3v2"/></svg>Buy me a coffee</a>
+        <a
+          style="white-space: nowrap"
+          href="https://buymeacoffee.com/nearbycoder"
+          target="_blank"
+          rel="noopener"
+          ><svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            style="display: inline; width: 1em; height: 1em; vertical-align: -0.125em; margin-right: 0.35em"
+          >
+            <path d="M4 9h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM17 10h1a3 3 0 0 1 0 6h-1M8 3v2M13 3v2" /></svg
+          >Buy me a coffee</a
+        >
       </p>
       <a class="source" href="https://github.com/nearbycoder/stylist-vr"
         ><span data-icon="github"></span>GitHub <span data-icon="arrow" data-size="13"></span

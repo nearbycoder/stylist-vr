@@ -50,6 +50,18 @@ The idle column times 1,200 simulation steps with no contact. The test requires 
 
 The measured world's WebAssembly memory stayed at 3,968 KiB with zero growth and no reported GL errors. This excludes the separate capture world, browser, GPU, scene meshes, audio, DOM and saved photos. The benchmark isolates a styling workload. It does not measure a full session, cold start, or headset frame rate. On systems without timer queries the GPU results are null. Use `SAMPLES=300 npm run test:profile` to increase the sample count.
 
+## Headset view on a desktop GPU
+
+Both eyes at 1680 × 1760 with 4× MSAA, in the emulator, on a Radeon 780M. Each figure is the lowest of three interleaved medians, because the machine was shared. The first column is the build from before the salon gained other people, new skin, hair and floor shading, and the reveal.
+
+| View | Before, ms | Now, ms | Draws | Triangles per eye |
+| --- | ---: | ---: | ---: | ---: |
+| Client | 7.0 | 6.4 | 29 | 353,430 |
+| Window | 5.5 | 5.8 | 22 | 298,490 |
+| Rear of the salon | 4.8 | 4.8 | 10 | 190,288 |
+
+The room now draws after everything in front of it, and hair uses about a fifth fewer triangles. These are not headset frame times. The game asks for 90 Hz and lowers foveated and overall resolution when a device falls behind, so a real Quest 3 has to confirm how sharp it stays.
+
 ## Physical release checklist
 
 Repeat on Quest 3, Quest 3S and an Android XR headset. Record device, runtime version, browser, chosen refresh rate, render scale, thermal state, input method and quality settings. A simulator cannot establish physical reach, audio placement or device performance.

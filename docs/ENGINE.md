@@ -28,6 +28,10 @@ A voice plays from the client's mouth through an HRTF panner. An analyser on the
 
 [Reveal](../src/host/reveal.js) directs the mirror moment on a fixed list of beats. The visit is settled at the bell, so leaving halfway costs nothing. [reactions.js](../content/reactions.js) turns the grade, the state of the hair and how the visit was handled into a mood and a list of spoken lines. An open brief is task kind 13, judged by `Hair.match_mood` on the whole head.
 
+[Expression](../game/expression.blood) moves the eyes, brows, cheeks and lips. The scan has a blink and a smile. The rest is computed in the skin's vertex shader from where a point sits on the shared head, and its three amounts travel in the instance tint, which skin has no other use for.
+
+[Company](../src/host/company.js) puts Odette and a resting guest in the room. Both are baked once into plain meshes: a head without live morphs, hair frozen from the spare simulation, and a modelled body. [people.blood](../game/people.blood) sways, turns and talks for them. They cost three draws and never enter the hair simulation.
+
 [stage.blood](../game/stage.blood) draws the sign and the dark. `Runtime.curtain` lowers the lights, changes something, and raises them. The street behind the windows is in the fragment shader. Each layer is intersected at its real distance from the eye, which gives correct stereo and parallax without geometry.
 
 ## Frame data

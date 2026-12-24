@@ -160,7 +160,8 @@ fn Game.celebrate(mut g: Game, mut w: bxr.World, amount: f32) {
         let seed = g.spray.seed
         let a = rand(seed ^ 11) * std.f32.TAU
         let u = rand(seed ^ 29)
-        let out = 0.06 + 0.34 * rand(seed ^ 51)
+        // A ring around the head, never through it.
+        let out = 0.20 + 0.26 * rand(seed ^ 51)
         let pos = v(std.f32.sin(a) * out,0.34 + 0.30 * u,std.f32.cos(a) * out)
         let vel = v(std.f32.sin(a) * 0.34,0.55 + 0.5 * u,std.f32.cos(a) * 0.34)
         let k = g.spray.next % POOL

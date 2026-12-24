@@ -860,7 +860,7 @@ details[open] summary:after {
   text-align: center;
   background:
     linear-gradient(#260815ca, #250713e8),
-    url('./art/coil.webp') center 40% / cover;
+    url('./art/cover-cobalt.webp') 80% 40% / cover;
   border-block: 1px solid var(--rule);
 }
 .invitation .btn {
@@ -1539,5 +1539,50 @@ body.movie {
   .film-choice button {
     padding: 8px 11px;
     font-size: 0.8rem;
+  }
+}
+
+.moments {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: clamp(1rem, 2.2vw, 1.9rem);
+}
+.moments figure {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #1e0c14;
+}
+.moments .wide {
+  grid-column: 1 / -1;
+}
+.moments img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 3;
+  object-fit: cover;
+}
+.moments .wide img {
+  aspect-ratio: 5 / 2.35;
+  object-position: 50% 62%;
+}
+.moments figcaption {
+  padding: 1.15rem 1.35rem 1.35rem;
+  line-height: 1.55;
+}
+.moments b {
+  display: block;
+  color: var(--gold);
+  font-size: 1.12rem;
+  margin-bottom: 0.2rem;
+}
+@media (max-width: 680px) {
+  .moments {
+    grid-template-columns: 1fr;
+  }
+  .moments .wide img {
+    aspect-ratio: 5 / 3;
   }
 }

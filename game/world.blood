@@ -106,6 +106,7 @@ fn setup(mut w: bxr.World) -> Game {
     hair.reset(17,0.38,0.38,rgb(0x853821),0.0,0.0)
     let g = Game { hair,visit: Ledger {}.offer(1,17,6,0), tracker: bxr.input.Tracker.new(), loco }
     let surfaces = w.material(bxr.Material { shade: 81, flags: bxr.abi.MATF_TWO_SIDED })
+    let scenery = w.material(bxr.Material { shade: 81, flags: bxr.abi.MATF_TWO_SIDED, layer: 1 })
     let sheer = w.material(bxr.Material { shade: 81,
         flags: bxr.abi.MATF_BLEND | bxr.abi.MATF_TWO_SIDED | bxr.abi.MATF_NO_DEPTH_WRITE })
     let skin = w.material(bxr.Material { shade: 82, flags: bxr.abi.MATF_TWO_SIDED, texture: 4 })
@@ -129,7 +130,7 @@ fn setup(mut w: bxr.World) -> Game {
         let k = if i > HAIR && i <= HAIR + REFLECT { i - REFLECT } else if i == EXTRA_REFLECT { EXTRA } else if i == TULLE_REFLECT { TULLE } else if i == LEFT { CURSOR } else if i == HAND_REFLECT || i == HAND_REFLECT + 1 { i - HAND_REFLECT + HAND_LEFT }
             else if i == TOOL_REFLECT { TOOL_LEFT } else if i == TOOL_REFLECT + 1 { JOINT_LEFT }
             else if i == TOOL_REFLECT + 2 { TOOL } else if i == TOOL_REFLECT + 3 { JOINT } else { i }
-        let mat = if k == HAIR { strands } else if k == FACE { skin }
+        let mat = if k == ROOM || k == WALL || k == BACKDROP || k == COVER { scenery } else if k == HAIR { strands } else if k == FACE { skin }
             else if k == TULLE { sheer } else if k == RACK_FACE { drawer } else if k == PANEL { tablet } else if k == CARD { sheet } else if k == BOARD { notes } else if k == SLATE { watch }
             else if k == HAND_LEFT || k == HAND_RIGHT { flesh } else if k == CURSOR || k == DRAWER_LIGHT || k == RACK_LIGHT || k == LOADED || k == NEEDLE { glow } else if k == VEIL { black } else { surfaces }
         // The distant reflection uses fewer ribbons per lock but the same field.

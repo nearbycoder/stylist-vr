@@ -33,8 +33,8 @@
     "test:profile": "node tests/profile.mjs",
     "verify": "npm run check:binary && npm run check && npm run build:blood && npm test && npm run build && npm run test:smoke && npm run test:graphics && npm run test:audio && npm run test:layout",
     "format": "prettier --write \"src/**/*.{js,css}\" \"scripts/*.{js,mjs,html}\" \"tests/*.mjs\" \"content/*.js\" \"public/*.html\" native/check.mjs",
-    "gallery": "node scripts/capture.mjs gallery",
-    "films": "node scripts/record.mjs velour && node scripts/record.mjs ritual",
+    "gallery": "node scripts/capture.mjs gallery && node scripts/capture-vr.mjs",
+    "films": "node scripts/record-vr.mjs && node scripts/record.mjs ritual",
     "test:engine": "node scripts/blood.mjs engine && node --test vendor/blood-xr/host/xr/*.test.mjs",
     "test:restore": "node tests/restore.mjs"
   },

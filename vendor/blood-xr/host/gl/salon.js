@@ -249,7 +249,7 @@ vec3 lather(vec3 p,float light,out float height){
   float froth=cloud(p*640.)*(1.-smoothstep(.0005,.0016,px))+.5*smoothstep(.0005,.0016,px);
   height=.58*mound+.30*puff+.12*froth;
   float hollow=smoothstep(.16,.62,height);
-  vec3 cream=mix(vec3(.74,.71,.70),vec3(.96,.94,.90),hollow);
+  vec3 cream=mix(vec3(.88,.86,.84),vec3(.98,.965,.94),hollow);
   return cream*cream*(.20+.62*light)+vec3(.07,.08,.09)*smoothstep(.62,.86,froth)*hollow;
 }
 vec3 lampTint(float preset){
@@ -379,12 +379,15 @@ void main(){
   base=mix(depth*vec3(1.24,.95,.78),base,mix(.42,1.,smoothstep(.05,.36,depth)));
   // The complexion map doubles as relief: darker creases and pores sit
   // lower. Screen derivatives turn it into a normal for no extra texture.
-  float relief=dot(albedo,vec3(.4,.4,.2))*coverage;
+  float relief=dot(albedo,vec3(.4,.4,.2));
   vec3 dx=dFdx(world),dy=dFdy(world);
   vec3 r1=cross(dy,N),r2=cross(N,dx);
   float det=dot(dx,r1);
   vec3 slope=sign(det)*(dFdx(relief)*r1+dFdy(relief)*r2);
-  N=normalize(abs(det)*N-.0052*slope);
+  // Relief ends well inside the map, and no edge may bend the light far.
+  float inside=smoothstep(.55,1.,coverage)*smoothstep(.93,1.,skinUV.z);
+  vec3 bend=.0052*inside*slope/max(abs(det),1e-12);
+  N=normalize(N-bend*min(1.,.42/max(length(bend),1e-5)));
   k=sat(dot(N,keyLight));
   ndv=sat(dot(N,V));
   // Red travels furthest under skin, so the edge of the light is warm.
@@ -396,10 +399,12 @@ void main(){
   // Oil on the forehead, nose, cheekbones and chin, over a matte base.
   float ndh=sat(dot(N,H));
   float t=band(here.x,.034)*smoothstep(-.085,-.02,here.y)+.75*band(abs(here.x)-.046,.024)*band(here.y+.012,.022);
-  float gleam=.055*pow(ndh,15.)+(.055+.115*sat(t))*pow(ndh,54.);
+  float gleam=.034*pow(ndh,13.)+(.040+.085*sat(t))*pow(ndh,46.);
   vec3 R=reflect(-V,N);
   result+=warm*gleam*(.35+.65*k);
-  result+=roomReflection(R)*(.010+.085*pow(1.-ndv,4.));
+  // Skin is far too rough to mirror a lamp. It sees one soft, warm ceiling.
+  vec3 glowing=mix(vec3(.10,.05,.04),vec3(.62,.50,.40),smoothstep(-.6,.9,R.y));
+  result+=glowing*(.010+.085*pow(1.-ndv,4.));
   result+=base*vec3(.95,.50,.35)*r*r*.62;
   // Sockets, the wings of the nose and the crease under the lip hold shade.
   float hollow=.34*band(abs(here.x)-.0135,.0085)*band(here.y-.001,.013)
@@ -850,7 +855,7 @@ void main(){
     vec3 soap=lather(localPos,light+.10*occ,height);
     // It gathers on the crown and thins toward the ends.
     float deposit=details.z*(1.18-.42*here.y)+(height-.5)*.62;
-    soap*=(.60+.40*occ)*(.80+.24*strand)*(1.-.22*across*across);
+    soap*=(.70+.30*occ)*(.88+.14*strand)*(1.-.20*across*across);
     c=mix(c,soap+.08*window*warm,smoothstep(.10,.52,deposit)*.95);
   }
   if(details.w>.5){

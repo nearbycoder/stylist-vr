@@ -239,6 +239,10 @@ test "tips reach the dish one by one, once each, and gold leaf never touches the
     let live: u32 = 0
     for p in g.spray.pieces { if p.flake { live += 1 } }
     assert live == 56
-    for _ in 0..40u32 { g.debris(mut w,bxr.input.Pose.IDENTITY,0.02,false) }
+    for _ in 0..40u32 {
+        g.debris(mut w,bxr.input.Pose.IDENTITY,0.02,false)
+        // None of it falls through a face.
+        for p in g.spray.pieces { if p.flake && p.life > 0.0 && p.pos.y > -0.10 && p.pos.y < 0.12 { assert v(p.pos.x,0.0,p.pos.z).length() > 0.125 } }
+    }
     assert g.hair.locks[7].pos[9] == before[9]
 }

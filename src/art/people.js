@@ -57,9 +57,6 @@ function bust(heads, who, { blink = 0, smile = 0, hair = null, lips = null } = {
     if (hair && cover > 0) v[i + 6] = blend(v[i + 6], dark(hair, 0.86), cover)
     if (lips && z > 0.076 && y < -0.053 && y > -0.0745 && Math.abs(x) < 0.023 - Math.abs(y + 0.063) * 1.3)
       v[i + 6] = blend(v[i + 6], lips, 0.34)
-    // The inside of the lips and what lies behind them.
-    if (lips && z > 0.06 && z < 0.0855 && y < -0.0595 && y > -0.0675 && Math.abs(x) < 0.02)
-      v[i + 6] = 0x4a1c20
     v[i + 7] = 23 + (0.9 * ((face.detail?.[(i / 8) * 4 + 3] ?? 0) % 256)) / 255
   }
   place(skin, { vertices: v, indices: face.indices })

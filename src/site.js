@@ -15,7 +15,7 @@ navigator.xr
   })
   .catch(() => {})
 
-const slides = ['Copper Waves', 'Sculpted Coils', 'Champagne Bob']
+const slides = ['Copper Waves', 'Cobalt Curls', 'Rose Ombré']
 const covers = document.querySelectorAll('.cover')
 let slide = 0
 function advance(step) {

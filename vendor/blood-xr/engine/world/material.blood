@@ -19,7 +19,8 @@ pub struct Material {
     pub params: math.Vec4 = math.Vec4.ZERO
     /// Blended surfaces draw back to front within a layer, and a higher layer (up to 15) draws
     /// after every lower one. Give a button on a translucent panel a higher layer than the panel.
-    /// Text already draws after the other surfaces of its layer. Opaque materials ignore this.
+    /// Text already draws after the other surfaces of its layer. An opaque material above
+    /// layer 0 draws after all the other opaque ones, which suits walls and floors.
     pub layer: u32 = 0
 }
 
