@@ -18,7 +18,7 @@ import { settingsSheet, accessorySheet } from './workbench.js'
 import { btn, compact, title, text, row, disabled, $ } from './dom.js'
 import { icon, esc } from './icons.js'
 import { clients, recipes, services, personalities } from '../../content/catalog.js'
-import { taskName } from '../../content/techniques.js'
+import { careCue, moodCue, taskName } from '../../content/techniques.js'
 import { portfolio, suggestedAngle } from '../host/portfolio.js'
 
 function reference(app) {
@@ -163,9 +163,7 @@ function content(app, key) {
         text(
           'Finish the appointment and see the result. You won’t be able to edit the client’s hair afterward.',
         ) +
-          (g.studio.stats[0].wet > 0.23
-            ? text('There is still water in the hair. A dry finish helps the care score.')
-            : '') +
+          text(careCue(g.studio) || moodCue(g.studio) || '') +
           '<div class="foot-actions">' +
           btn('close', 'Keep styling') +
           btn('settle', 'Reveal look', 'check', 'btn gold') +

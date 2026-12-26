@@ -167,20 +167,93 @@ export function instructions(visit) {
   return result
 }
 
-export function nextStep(visit, grade, hair) {
-  if (visit.tasks[0]?.kind === 11 || visit.tasks[0]?.kind === 13) return null
-  const guide = instructions(visit)
-  for (const step of guide) {
-    const done = grade.tasks[step.task] >= 0.985
-    const used = !!(grade.used & (1 << step.tool))
-    if (step.tool === 13 && (hair.foam > 0.95 || done)) continue
-    if (step.tool === 15 && hair.foam < 0.005 && hair.mask < 0.005) continue
-    if (step.tool === 16 && hair.health > 0.975 && used) continue
-    if (step.tool === 6 && hair.wet < 0.005 && used) continue
-    if (step.tool === 6 && hair.wet > 0.005) return step
-    if (!done) return step
-  }
+export const matched = (task, progress) => progress >= (task.kind === 13 ? 0.92 : 0.985)
+export const needsRinse = (hair) => hair.foam > 0.001 || hair.mask > 0.001 || hair.foil > 0.001
+export const unfinished = (hair) => needsRinse(hair) || hair.wet > 0.03
+
+// A rinse can serve two requests. Once it has begun, clear the product
+// already on the head before looking for missed shampoo or repair passes.
+export function careStep(visit, grade, hair) {
+  const { tasks } = visit
+  if (tasks[0]?.kind === 11) return null
+  const wash = tasks.findIndex((t) => t.kind === 3)
+  const repair = tasks.findIndex((t) => t.kind === 6)
+  const dry = tasks.findIndex((t) => t.kind === 5)
+  const used = (tool) => !!(grade.used & (1 << tool))
+  const left = (i) => i >= 0 && !matched(tasks[i], grade.tasks[i])
+  const step = (tool, i) =>
+    i < 0 ? toolDefault(tool) : { ...toolDefault(tool), task: i, zone: tasks[i].zone }
+  const product = needsRinse(hair)
+  if (product && used(15)) return step(15, hair.foam > 0.001 && wash >= 0 ? wash : repair)
+  if (left(wash) && hair.foam + grade.tasks[wash] < 0.95) return step(13, wash)
+  if (left(repair) && (!used(16) || hair.health < 0.975)) return step(16, repair)
+  if (product) return step(15, repair >= 0 ? repair : wash)
+  if (left(wash)) return step(13, wash)
+  if (left(repair)) return step(16, repair)
+  if (left(dry) || hair.wet > 0.03) return step(6, dry)
   return null
+}
+
+export function nextStep(visit, grade, hair) {
+  const care = careStep(visit, grade, hair)
+  if (care) return care
+  if ([11, 13].includes(visit.tasks[0]?.kind)) return null
+  return instructions(visit).find(({ task }) => !matched(visit.tasks[task], grade.tasks[task])) ?? null
+}
+
+// Name the section that needs attention without locking the tool to it.
+// stats[0] is the scalp and the next six rows are its individual sections.
+export function careCue({ visit, grade, stats }) {
+  const h = stats[0]
+  const step = careStep(visit, grade, h)
+  if (!step || !grade.work) return ''
+  const where = (need) => {
+    let best = need(h) + 0.01
+    let name = ''
+    for (let i = 0; i < 6; i++) {
+      const amount = need(stats[i + 1])
+      if (amount > best) {
+        best = amount
+        name = zones[i].toLowerCase()
+      }
+    }
+    return name
+  }
+  if (step.tool === 15) {
+    const field = h.foam > 0.001 ? 'foam' : h.mask > 0.001 ? 'mask' : 'foil'
+    const name = { foam: h.mask > 0.001 ? 'lather and mask' : 'lather', mask: 'treatment', foil: 'foils' }[
+      field
+    ]
+    const zone = where((row) => row[field])
+    return zone ? 'Rinse ' + name + ' from the ' + zone + '.' : 'Rinse out the ' + name + '.'
+  }
+  if (step.tool === 6) {
+    const zone = where((row) => row.wet)
+    return zone ? 'Dry the ' + zone + '.' : 'Blow-dry the hair.'
+  }
+  if (step.tool === 16) {
+    const zone = where((row) => 1 - row.health)
+    return zone ? 'Apply the mask to the ' + zone + '.' : 'Work in the repair mask.'
+  }
+  const zone = where((row) => 1 - row.clean - row.foam)
+  return zone ? 'Lather the ' + zone + '.' : 'Work in the shampoo.'
+}
+
+export function moodCue(studio) {
+  const { visit, grade, stats } = studio
+  const task = visit.tasks[0]
+  if (task.kind !== 13) return ''
+  const care = careCue(studio)
+  if (care) return care
+  if (matched(task, grade.tasks[0])) return 'The look fits. Any finishing touches are yours.'
+  if (!grade.work) return moods[task.value][1] + '. Your choice.'
+  if (task.value === 0) return 'Try a stronger shape or a bolder color.'
+  if (task.value === 3)
+    return grade.tasks[0] > 0.4
+      ? 'Try a second change in shape, shade or texture.'
+      : 'Play with shape, shade or texture.'
+  if (stats[0].knots > 0.13) return 'Gently smooth out the remaining tangles.'
+  return task.value === 1 ? 'Try softer waves or a loose sweep.' : 'Try a smooth finish or sweep the hair up.'
 }
 
 export function toolSummary({ tool, length, variant, color, zone }) {

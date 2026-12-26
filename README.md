@@ -31,7 +31,7 @@ All saves and photos stay in the browser's local storage and IndexedDB. Export a
 - **Try ten modes.** Career, Creative, Barbershop, Makeover, Bridal Studio, Fashion Week, Hair Emergency, Daily Challenge, ASMR and Competition keep separate in-progress appointments.
 - **Work at your pace.** Adjust your own height and reach, input hand, chair height, recline, camera, movement, haptics, audio, detail and motion. The competition clock begins with the first successful stroke.
 
-The catalog includes 28 fictional clients, 40 brief templates, 24 tools and 24 base pigments. The simulation uses 384 scalp guides and up to 136 beard guides, with 17 particles per guide. Strand ribbons, lighting, physical poses and the mirror are rendered from the live state. The [architecture notes](docs/ENGINE.md) explain the physics and tradeoffs.
+The catalog includes 28 fictional clients, 44 brief templates (39 specific requests, four moods and one free styling brief), 24 tools and 24 base pigments. The simulation uses 384 scalp guides and up to 136 beard guides, with 17 particles per guide. Strand ribbons, lighting, physical poses and the mirror are rendered from the live state. The [architecture notes](docs/ENGINE.md) explain the physics and tradeoffs.
 
 ## Run locally
 

@@ -197,10 +197,12 @@ pub fn Visit.grade(vs: Visit, h: Hair) -> Grade {
     g.care = sat(r.health * 1.08 - r.wet * 0.28 - r.foam * 0.56 - r.mask * 0.38 - r.clips * 0.45 - r.foil * 0.38 - r.knots * 0.18 - sat(r.heat - 0.65) * 0.36)
     for i in 0..vs.brief.count {
         let task = vs.brief.tasks[i]
-        g.tasks[i] = h.match_task(task,rgb(vs.color),g.creativity)
+        g.tasks[i] = if task.kind == 13 {
+            let base = rgb(vs.color)
+            r.match_mood(task.value,base,vs.length,vs.curl,h.styled_share(base,vs.curl))
+        } else { h.match_task(task,rgb(vs.color),g.creativity) }
         if task.kind == 5 && (vs.used & (1u32 << DRYER | 1u32 << DIFFUSER)) == 0 { g.tasks[i] = 0.0 }
         if task.kind == 6 && (vs.used & (1u32 << MASK)) == 0 { g.tasks[i] = 0.0 }
-        if task.kind == 13 { g.tasks[i] = h.match_mood(task.value,rgb(vs.color),vs.length,vs.curl) }
         g.precision += g.tasks[i]
     }
     g.precision /= vs.brief.count.to_f32()
@@ -208,6 +210,7 @@ pub fn Visit.grade(vs: Visit, h: Hair) -> Grade {
     let score = g.precision * strict + g.care * (1.0 - strict)
     if vs.mode == 9 { score = 0.67 * g.precision + 0.15 * g.care + 0.18 * g.creativity }
     if vs.mode == 5 { score = 0.73 * g.precision + 0.12 * g.care + 0.15 * g.creativity }
+    if vs.brief.tasks[0].kind != 11 { score = std.f32.min(score,r.finish()) }
     if vs.work == 0 { score = 0.0 }
     g.score = (sat(score) * 100.0 + 0.5).to_u32()
     g

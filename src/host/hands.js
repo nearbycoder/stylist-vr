@@ -5,7 +5,17 @@ import { propKit } from '../art/station.js'
 import { drawers } from '../art/rack.js'
 import { Card, Slate, Board } from '../ui/signs.js'
 import { clients, colors, colorName, tools, zoneName } from '../../content/catalog.js'
-import { instructions, patternNames, taskName, toolDefault, toolSummary } from '../../content/techniques.js'
+import {
+  careCue,
+  instructions,
+  matched,
+  moodCue,
+  patternNames,
+  taskName,
+  toolDefault,
+  toolSummary,
+  unfinished,
+} from '../../content/techniques.js'
 import { records } from './sound.js'
 import { feedbackMessages, strokeForce } from './input.js'
 
@@ -57,7 +67,6 @@ const soap = new Set([13, 14, 16])
 const washing = new Set([13, 14, 15, 16])
 const touching = new Set([4, 5, 13, 14, 16])
 const motors = new Set([2, 6, 7, 15, 21])
-const finished = 0.985
 
 // Two hands, each with its own instrument and its own stroke. This class
 // gives Blood's commands their meaning in the salon and nothing else.
@@ -175,6 +184,16 @@ export class Hands {
     this.push(1)
     this.reload()
   }
+  // A new guest never inherits a bell confirmation, shortcut, or bill.
+  seat() {
+    this.sure = 0
+    this.wanted = null
+    this.last = [null, null]
+    this.dipped = [0, 0]
+    this.strokes = [this.rest(), this.rest()]
+    this.board.clear()
+    this.empty()
+  }
   reload() {
     this.g.rack?.paint()
     this.slate.dirty = this.card.dirty = true
@@ -185,9 +204,10 @@ export class Hands {
   // step wins, then whatever the stylist last used.
   fit(tool) {
     const { g } = this
+    if (g.openBrief) return g.stash[tool] || toolDefault(tool)
     const steps =
       g.prefs.guide || g.lesson?.running ? instructions(g.visit).filter((x) => x.tool === tool) : []
-    const open = steps.filter((x) => g.studio.grade.tasks[x.task] < finished)
+    const open = steps.filter((x) => !matched(g.visit.tasks[x.task], g.studio.grade.tasks[x.task]))
     const step = open.find((x) => x.task === this.goal) || open[0]
     if (step && !g.freedom) return step
     return g.stash[tool] || toolDefault(tool)
@@ -338,8 +358,18 @@ export class Hands {
   advance(h) {
     const { g } = this
     const s = this.held[h]
-    const done = (step) => g.studio.grade.tasks[step.task] >= finished
-    if (s && s.task !== undefined && !g.freedom && !g.lesson?.running && done(s) && !s.told) {
+    const done = (step) => matched(g.visit.tasks[step.task], g.studio.grade.tasks[step.task])
+    const care = !g.lesson?.running && g.prefs.guide && careCue(g.studio)
+    if (care && s && (washing.has(s.tool) || s.tool === 6 || s.tool === 7 || s.tool === 18)) g.notice(care)
+    else if (
+      s &&
+      s.task !== undefined &&
+      !g.freedom &&
+      !g.openBrief &&
+      !g.lesson?.running &&
+      done(s) &&
+      !s.told
+    ) {
       const next = instructions(g.visit).find((x) => x.tool === s.tool && x.task !== s.task && !done(x))
       this.g.sound.chime()
       if (next) {
@@ -360,8 +390,12 @@ export class Hands {
   }
   get complete() {
     const { g } = this
-    if (g.visit.tasks[0].kind === 13) return g.studio.grade.tasks[0] >= 0.92
-    return !g.freedom && !g.relaxed && g.studio.grade.tasks.every((x) => x >= finished)
+    return (
+      !g.freedom &&
+      !g.relaxed &&
+      !unfinished(g.studio.stats[0]) &&
+      g.studio.grade.tasks.every((x, i) => matched(g.visit.tasks[i], x))
+    )
   }
 
   // ---- the next thing to reach for
@@ -375,8 +409,7 @@ export class Hands {
     this.focus = null
     if (!next || this.held.some(Boolean)) {
       // An open brief points at the bell only once it is really there.
-      const ready = g.visit.tasks[0].kind !== 13 || g.studio.grade.tasks[0] > 0.9
-      if (!next && !g.freedom && !g.relaxed && ready) this.focus = { kind: ON.bell }
+      if (!next && this.complete) this.focus = { kind: ON.bell }
       return
     }
     if (this.wanted !== next.tool) {
@@ -472,6 +505,7 @@ export class Hands {
       }
       return
     }
+    this.cancel()
     const { grade } = g.studio
     if (!grade.work) {
       g.notice(clients[g.visit.client].name + ' is ready for you. Ring again when the look is finished.')
@@ -485,8 +519,10 @@ export class Hands {
       return
     }
     this.sure = now + 7000
-    const left = grade.tasks.filter((x) => x < finished).length
-    g.notice(left + (left === 1 ? ' request' : ' requests') + ' left. Ring once more to finish anyway.')
+    const left = grade.tasks.filter((x, i) => !matched(g.visit.tasks[i], x)).length
+    const cue =
+      careCue(g.studio) || moodCue(g.studio) || left + (left === 1 ? ' request' : ' requests') + ' left.'
+    g.notice(cue + ' Ring once more to finish anyway.')
   }
   // Load the brush from the palette. A second shade blends in by halves, then
   // by tenths. The cup washes it out.

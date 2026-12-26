@@ -1,4 +1,4 @@
-import { SHIFT, SHIFT_BONUS, clockIn, wishFor, wishMet, wishes } from '../../content/reactions.js'
+import { SHIFT, SHIFT_BONUS, clockIn, secondsFor, wishFor, wishMet, wishes } from '../../content/reactions.js'
 import { FormulaBook } from './formulas.js'
 import { clients, recipes, modes } from '../../content/catalog.js'
 import { ornaments } from '../../content/ornaments.js'
@@ -147,6 +147,23 @@ export class Studio {
   get wish() {
     return this.sandbox ? null : wishFor(this.visit, clients[this.visit.client].personality)
   }
+  get tipsOnDish() {
+    const { shift } = this.data
+    if (!shift || this.visit.mode !== 0 || (shift.served === SHIFT && !this.receipt)) return 0
+    return shift.tips
+  }
+  // The train clock starts on real contact, including during a long first
+  // gesture. Undo and restarting the cut do not turn back a guest's clock.
+  elapse(seconds) {
+    const m = this.manner
+    if (!m.started || this.receipt || wishes[this.wish]?.id !== 'quick' || seconds <= 0) return false
+    const limit = secondsFor(this.visit)
+    if (m.seconds > limit) return false
+    const previous = m.seconds
+    m.seconds = Math.min(limit + 1, previous + seconds)
+    if (m.seconds > limit || Math.floor(previous / 3) !== Math.floor(m.seconds / 3)) this.dirty = true
+    return m.seconds > limit || Math.floor(previous) !== Math.floor(m.seconds)
+  }
   get advanceLabel() {
     const group = this.party
     if (!group) return this.visit.mode === 7 ? 'Try again' : 'Next client'
@@ -203,6 +220,7 @@ export class Studio {
       grade: this.engine.grade(),
       hair: encodeStyle(this.engine.save()),
       receipt: this.receipt,
+      ...(mode === 0 ? { manner: { ...this.manner } } : {}),
       accessory: this.accessory,
     }
     this.data.ledger = this.engine.ledger()
@@ -303,8 +321,8 @@ export class Studio {
     this.undo = []
     this.redo = []
     this.accessory = slot?.accessory ?? 0
-    // How the visit was handled. A reload starts this afresh.
-    this.manner = { tugs: 0, seconds: 0 }
+    // Older slots have the work counter but no record of elapsed time.
+    this.manner = { tugs: 0, seconds: 0, started: !!slot?.grade?.work, ...slot?.manner }
     this.receipt = slot?.receipt ?? null
     // The booking stores its procedural targets and its original starting values.
     // Reseating by ID alone would silently discard the randomized fringe length.
@@ -344,6 +362,7 @@ export class Studio {
     if (!this.pending || !this.busy.has(hand)) this.begin(hand)
     const result = this.engine.stroke({ ...settings, serial: this.serials[hand] })
     if (result > 0) {
+      this.manner.started = true
       this.changed = true
       this.dirty = true
     }
@@ -476,8 +495,7 @@ export class Studio {
         r.total += amount
       }
       r.wish = wish
-      if (r.passed && wishMet(wish, { visit: v, grade: g, manner: this.manner }))
-        thanks(wishes[wish].tip, 'bonus')
+      if (r.passed && wishMet(wish, this)) thanks(wishes[wish].tip, 'bonus')
       this.data.shift = clockIn(this.data.shift, r, clients[v.client].name)
       if (this.data.shift.served === SHIFT) {
         thanks(SHIFT_BONUS, 'house')

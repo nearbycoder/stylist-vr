@@ -72,10 +72,11 @@ Ring the bell when a look is finished. The house lights go down, the chair turns
 
 ### What clients want
 
-- Most clients bring a picture and a list. About a third only bring a feeling: **Make it bold**, **soft**, **sleek** or **new**. There is no right answer, and the ring on the card fills as you get closer.
-- The dashed line on the card is a wish worth an extra tip: go slowly through knots, finish before their train, match every detail, or add a touch of your own.
+- Most clients bring a picture and a list. Others ask for something **bold**, **soft**, **sleek** or **new**. Tap a mood for ideas. You choose the tools, and the ring on the card fills as you work across the hair. A dramatic crop or a striking new shade can each make a bold look.
+- The dashed line on the card is a wish worth an extra tip. Some clients want every detail matched at 95% or better. Others welcome an accessory or your own styling flourish beyond the request.
+- The train countdown starts when you first work on the hair. Undo, switching modes and reopening the salon preserve elapsed time and any tugs on the client's hair.
 - Fast strokes through a knot hurt. Go slowly, or hold the lock above the knot with your other hand.
-- Four clients make a shift. A full one ends with a bonus from the house.
+- Four clients make a shift. The house adds $20 on the fourth receipt. The tip dish empties when the next shift begins.
 
 ### The person in the chair
 
@@ -109,6 +110,8 @@ Reduce motion removes chair easing, secondary hair movement and loose particles.
 Open **Beard trim** and choose a guard length and shape. **Sculpted** leaves a full chin with shorter sides. **Goatee** keeps the chin and moustache. **Moustache** clears the jaw. **Chops** leaves the sideburns. Turn the chair for the far cheek and check under the chin. The length applies only to the hair the guard touches. A new shape cannot restore hair you already cut. Use Undo to try another profile.
 
 **Wet services.** Shampoo, conditioner, masks and rinse move the chair to the basin. Long loose sections sweep back into the bowl. Pinned sections stay up. Move around a section to distribute the lather. A pale coating shows where there is conditioner or mask. Rinse before drying. Water weighs down curls. A dryer removes water and raises the roots. The diffuser adds curl. Heat transfers poorly through wet hair. A repair brief requires a mask and a rinse.
+
+Tap the care cue on the card to find the next tool. You can rinse lather and a mask together. Use **Show me** with the nozzle to find product left in the hair, then use it with the dryer to find damp locks. In VR, ringing the bell again after a warning shows the result early.
 
 **Thinning.** The shears remove about a fifth of the remaining density per pass. Set the minimum density to protect areas where strokes overlap. Manual thinning leaves only the simulator's minimum safety stop.
 

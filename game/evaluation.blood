@@ -78,10 +78,31 @@ fn Lock.requested(l: Lock, i: u64, task: Task, base: math.Vec3) -> f32 {
     }
 }
 
-/// An open brief is judged by how the whole head feels. Many different
-/// styles reach the top, and none of them asks for one exact number.
-pub fn Hair.match_mood(h: Hair, mood: u32, base: math.Vec3, length: f32, curl: f32) -> f32 {
-    let r = h.summary(-1)
+/// A head full of product isn't ready for the mirror, even if the
+/// requested length and color already match.
+pub fn Summary.finish(r: Summary) -> f32 {
+    (1.0 - 0.55 * sat(r.wet * 1.5)) * (1.0 - 0.7 * sat(r.foam)) * (1.0 - 0.4 * sat(r.foil + r.mask))
+}
+
+/// Open briefs start with natural color and at least 0.2 knots per lock.
+/// Count the finished locks themselves. Repeated touches of one section,
+/// undo and restoring a saved visit must all give the same answer.
+pub fn Hair.styled_share(h: Hair, base: math.Vec3, curl: f32) -> f32 {
+    let styled: u32 = 0
+    for i in 0..SCALP {
+        let s = h.locks[i].style
+        if s.trim > 0 || s.braid > 0 || s.density != 1.0 || s.knots < 0.2 || s.clean > 0.65
+            || s.lift > 0.04 || s.sweep.abs() > 0.04 || (s.curl - curl).abs() > 0.02
+            || s.ends.distance(base) > 0.036 || s.roots.distance(base) > 0.036 {
+            styled += 1
+        }
+    }
+    styled.to_f32() / SCALP.to_f32()
+}
+
+/// Many different styles reach the top, even if a guest arrives with
+/// the requested texture.
+pub fn Summary.match_mood(r: Summary, mood: u32, base: math.Vec3, length: f32, curl: f32, coverage: f32) -> f32 {
     let c = r.color
     let dyed = c.distance(base)
     let high = std.f32.max(c.x,std.f32.max(c.y,c.z))
@@ -90,9 +111,12 @@ pub fn Hair.match_mood(h: Hair, mood: u32, base: math.Vec3, length: f32, curl: f
     let turned = sat((r.curl - curl).abs() * 2.6)
     let woven = sat(r.braid * 2.9)
     let neat = sat(1.0 - r.knots * 2.6)
-    let finish = (1.0 - 0.55 * sat(r.wet * 1.5)) * (1.0 - 0.7 * sat(r.foam)) * (1.0 - 0.4 * sat(r.foil + r.mask))
     let got = match mood {
-        0 => sat(dyed * 1.62 + 0.35 * sat((vivid - 0.30) * 2.4) * sat(dyed * 4.0)) * 0.96 + cropped * 0.44 + 0.22 * woven + 0.16 * turned
+        0 => {
+            let bold = sat(dyed * 1.62 + 0.35 * sat((vivid - 0.30) * 2.4) * sat(dyed * 4.0))
+            let crop = sat((length - r.length - 0.07) / 0.13)
+            std.f32.max(crop,bold * 0.96 + cropped * 0.44 + 0.22 * woven + 0.16 * turned)
+        }
         1 => {
             let wave = sat(1.45 - (r.curl - 0.47).abs() / 0.24)
             0.60 * std.f32.max(wave,0.82 * woven) + 0.24 * neat + 0.10 * sat(r.health * 1.15) + 0.12 * sat(1.4 - dyed * 1.5)
@@ -100,7 +124,7 @@ pub fn Hair.match_mood(h: Hair, mood: u32, base: math.Vec3, length: f32, curl: f
         2 => 0.62 * std.f32.max(sat(1.25 - r.curl / 0.16),woven) + 0.30 * neat + 0.12 * sat(r.health * 1.15)
         _ => 0.60 * (sat(dyed * 3.0) + cropped + turned + woven)
     }
-    sat(got) * finish
+    std.f32.min(sat(got),coverage * 1.5) * r.finish()
 }
 
 pub fn Hair.match_task(h: Hair, task: Task, base: math.Vec3, freedom: f32) -> f32 {

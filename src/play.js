@@ -5,13 +5,13 @@ import { portfolio } from './host/portfolio.js'
 import { exportSave, importSave } from './host/backup.js'
 import { setupBowl, updateBowl } from './ui/formulas.js'
 import { kitBar, setToolAttribute } from './ui/workbench.js'
-import { header, brief, mini, actions, hint, tasks, rating } from './ui/appointment.js'
+import { header, brief, mini, actions, hint, tasks, rating, wishText } from './ui/appointment.js'
 import { show, hide } from './ui/sheets.js'
 import { Tablet } from './ui/tablet.js'
 import { fillIcons, esc, icon } from './ui/icons.js'
 import { $, btn, clock, text } from './ui/dom.js'
 import { clients, groups, modes, tools, zoneName } from '../content/catalog.js'
-import { toolDefault, instructions } from '../content/techniques.js'
+import { toolDefault, instructions, unfinished } from '../content/techniques.js'
 
 const dialogs = [
   'modes',
@@ -106,6 +106,13 @@ class StudioUI {
   }
   event(key, value) {
     const g = this.game
+    if (key === 'wish' || key === 'progress') {
+      for (const el of document.querySelectorAll('.wish')) el.innerHTML = wishText(g.studio)
+      if (key === 'wish') {
+        if (g.handsOn) g.hands.card.dirty = true
+        if (g.xr && g.tablet?.page === 'brief') g.tablet.refresh(key)
+      }
+    }
     if (g.handsOn && ['booking', 'edit', 'finish', 'tool', 'preferences', 'lamp', 'redraw'].includes(key))
       g.hands.refresh()
     if (
@@ -378,6 +385,10 @@ class StudioUI {
       case 'section':
         g.section()
         break
+      case 'care':
+        this.close()
+        g.prepare()
+        break
       case 'prepare':
         this.close()
         g.prepare(id)
@@ -427,7 +438,8 @@ class StudioUI {
         this.redraw()
         break
       case 'finish':
-        if (g.studio.grade.score >= g.visit.target || g.relaxed) g.finish()
+        if ((s.grade.score >= g.visit.target && (g.freedom || !unfinished(s.stats[0]))) || g.relaxed)
+          g.finish()
         else this.show('finish')
         break
       case 'settle':

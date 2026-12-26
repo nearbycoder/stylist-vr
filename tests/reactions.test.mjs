@@ -119,7 +119,12 @@ test('wishes come from the person, are kept or broken by the work, and never tou
   }
   assert.deepEqual([...seen].sort(), [0, 1, 2, 3, null].sort())
   const visit = s.offer(0, 77, 0, 0)
-  const base = { visit, grade: { work: 9, score: 96, creativity: 0.5 }, manner: { tugs: 0, seconds: 60 } }
+  // Add a trim to the requested brush, color and wave.
+  const base = {
+    visit,
+    grade: { work: 9, used: 1 << 0, score: 96, creativity: 0.5 },
+    manner: { tugs: 0, seconds: 60 },
+  }
   assert.ok([0, 1, 2, 3].every((id) => wishMet(id, base)))
   assert.ok(!wishMet(0, { ...base, manner: { tugs: 1, seconds: 60 } }))
   assert.ok(!wishMet(1, { ...base, manner: { tugs: 0, seconds: secondsFor(visit) + 1 } }))

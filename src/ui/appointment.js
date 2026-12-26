@@ -1,9 +1,9 @@
-import { critique, wishes } from '../../content/reactions.js'
+import { critique, wishStatus } from '../../content/reactions.js'
 import { lines } from '../../content/voices.js'
 import { icon, wordmark, esc, money, hex } from './icons.js'
 import { btn, compact, swatch, bar, pct, clock, disabled } from './dom.js'
 import { zones, zoneName, modes, clients, recipes, tools, personalities } from '../../content/catalog.js'
-import { taskName, instructions } from '../../content/techniques.js'
+import { careCue, matched, moodCue, taskName } from '../../content/techniques.js'
 
 export function header(g) {
   const { studio: s, visit: v } = g
@@ -41,9 +41,10 @@ export function header(g) {
 }
 export function tasks(g) {
   const { studio: s, visit: v } = g
+  const next = g.suggestion
   const rows = v.tasks.map((t, i) => {
     const progress = s.grade.tasks[i],
-      finished = progress > 0.96
+      finished = matched(t, progress)
     const check = finished ? icon('check', 13) : ''
     const color = t.kind === 2 ? swatch(t.value) : ''
     const marker = '<span class="task-circle" style="--completion:' + pct(progress) + '">' + check + '</span>'
@@ -51,11 +52,23 @@ export function tasks(g) {
       'prepare ' + i,
       marker + '<span>' + esc(taskName(t)) + '</span>' + color + icon('right', 14),
       '',
-      'task' + (finished ? ' done' : '') + (g.suggestion?.task === i ? ' next' : ''),
-      'title="Set up for ' + esc(taskName(t)) + ' · ' + pct(progress) + '"',
+      'task' + (finished ? ' done' : '') + (next?.task === i ? ' next' : ''),
+      'title="' + esc(t.kind === 13 ? moodCue(s) : 'Set up for ' + taskName(t)) + ' · ' + pct(progress) + '"',
     )
   })
+  const care = !g.booked && careCue(s)
+  if (care) rows.push(btn('care', esc(care) + icon('right', 14), '', 'task next'))
   return rows.join('')
+}
+
+export function wishText(s) {
+  const wish = wishStatus(s)
+  return wish
+    ? esc(wish.label) +
+        '<b>' +
+        (wish.missed ? 'Missed' : (wish.met ? '✓ ' : '') + '+' + money(wish.tip)) +
+        '</b>'
+    : ''
 }
 
 export function brief(g, expanded = false) {
@@ -98,10 +111,7 @@ export function brief(g, expanded = false) {
         : 'Choose a cut, color and finish. Try four different tools to develop your signature.') +
       '</p>'
     : '<div class="list" id="' + (expanded ? 'dialog-tasks' : 'tasks') + '">' + tasks(g) + '</div>'
-  const hope =
-    s.wish === null || g.booked
-      ? ''
-      : '<p class="wish">' + esc(wishes[s.wish].label) + '<b>+' + money(wishes[s.wish].tip) + '</b></p>'
+  const hope = s.wish === null || g.booked ? '' : '<p class="wish">' + wishText(s) + '</p>'
   const finish = btn(
     g.booked ? 'receipt' : 'finish',
     g.booked ? 'View result' : g.relaxed ? 'End session' : 'Finish appointment',
@@ -219,6 +229,8 @@ export function actions(g) {
 export function hint(g) {
   if (g.inspecting) return '<span class="lit">' + icon('eye', 16) + esc(g.inspectionLabel) + '</span>'
   if (g.coaching) return '<span class="lit">' + icon('guide', 16) + esc(g.coachLabel) + '</span>'
+  const cue = !g.booked && g.openBrief && !careCue(g.studio) && moodCue(g.studio)
+  if (cue) return '<span>' + esc(cue) + '</span>'
   const h = g.studio.stats[0]
   const alerts = []
   if (h.wet > 0.05) alerts.push(icon('drop', 14) + pct(h.wet) + ' wet')

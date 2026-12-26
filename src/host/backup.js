@@ -175,6 +175,16 @@ export function validateBackup(bundle, module) {
       requireValid(id(modes, mode) && entry?.visit?.mode === Number(mode))
       validateBooking(entry.visit)
       validateGrade(entry.grade, entry.visit)
+      if ('manner' in entry) {
+        const m = entry.manner
+        requireValid(
+          plain(m) &&
+            bounded(m.tugs, 1e9) &&
+            number(m.seconds, 1e9) &&
+            typeof m.started === 'boolean' &&
+            (!entry.grade.work || m.started),
+        )
+      }
       requireValid(index(accessories, entry.accessory) && entry.grade.paid === (entry.receipt != null))
       if (entry.receipt) receipt(entry.receipt)
       e.offer(entry.visit, true)

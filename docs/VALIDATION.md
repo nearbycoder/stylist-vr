@@ -17,12 +17,13 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | `npm run test:site` | Responsive layout, campaign controls, both films with captions and seeking, WebGL looks, tools, rooms, comparison sliders, all mode links and launch |
 | `npm run test:hands` | Odette's whole lesson in the stereo emulator, once with controllers and once with tracked hands. Height, reach, walking, two-hand cutting, wrist undo, palette, bell and camera |
 | `npm run test:contact` | Transfer a brush, dip in copper, test face and side contact, stow shampoo while combing and switch between ray and hand tools in the stereo emulator |
+| `npm run test:services` | Complete a four-client shift by mouse and touch, reload a missed train wish and use the world card and bell after a partial rinse in stereo |
 | `npm run test:presence` | The opening sign, a client's voice, lips and flinch, the radio, and the lights between two guests |
 | `npm run test:xr` | Working from a distance. Stereo emulator, controller, hand, virtual tablet, camera picture checks, payment, a three-guest wedding, award and desktop return |
 | `npm run test:profile` | Workload report in `test-results/profile.json` |
 | `npm run test:native` and `npm run test:android` | See [native evidence](NATIVE.md) |
 
-The booking sweep runs each of the 40 recipes with seven seeds. The tests also check that an unrelated zone is protected, a partial stroke cannot masquerade as the requested entire style, wet services work, styling survives a mode change, a timer cannot be rewound and a duplicate receipt cannot pay twice. [The suites](../tests) run against the same module used by the browser. Test-only browser control is injected by the harness.
+The booking sweep runs each of the 44 recipes with seven seeds. The tests also check that an unrelated zone is protected, a partial stroke cannot masquerade as the requested entire style, wet services work, styling survives a mode change, a timer cannot be rewound and a duplicate receipt cannot pay twice. [The suites](../tests) run against the same module used by the browser. Test-only browser control is injected by the harness.
 
 The [barber suite](../tests/barbershop.test.mjs) checks individual touches, five profiles, protected scalp lengths and undo. It tests four shaped requests against an incorrect uniform pass and a correct contour on each bearded client. The [mesh tests](../tests/art.test.mjs) compare moustache roots with anatomical landmarks to catch attachments on the nose.
 
@@ -45,6 +46,16 @@ An aimed stroke at Amina's jaw could tint 25 locks behind her head. A second han
 On the corrected build, a separate sweep of 9,408 rays over all 28 clients, four tools and four angles produced 5,023 edits. Every tool and angle found hair on every client and no edit earned work with an unchanged saved style. A seven-client grid projected far-side picks onto the face mesh. No guide more than 25 mm past center was over 6 cm behind the visible surface in 120,064 frontal rays and 155,232 angled rays. All eight bearded clients still took a moustache and chin trim without scalp edits. These sampled paths do not establish physical reach or contact feel.
 
 The first appointment paid $107 after three services on GPU and software WebGL. `verify` passed 32 Blood and 80 Node tests. The full browser, engine (210 Blood and 50 host tests), native (300 stereo frames) and profile runs passed. Each of the four profile configurations hit 360 of 360 basin samples, reused the idle field and reported zero memory growth and GL errors. A separate left-handed run kept the chosen pigment across a switch between controllers and tracked hands in both directions.
+
+### 2. Requests and shifts
+
+On a soft brief, one brushed lock gave Noor 84%. Repeated passes over the same patch of 26 locks gave 86%. A partial rinse pointed back to shampoo, and tapping the rinse cue could leave the nozzle locked to the fringe. A new guest could inherit the previous bell confirmation. Reloading restored a missed wish, while the tip dish stayed full into the next shift.
+
+The [service tests](../tests/service.test.mjs) now check distinct locks, alternative mood answers, leftover product under the lamp, bonus eligibility and old saves. In a separate sweep of 380 mood bookings across 19 eligible clients and five seeds, 16 passes over one patch scored at most 26%. The example finishes all earned 100%. Following the live guide on the 39 literal recipes with seven seeds each completed all 273 bookings at 94% or higher.
+
+The [browser exercise](../tests/services.mjs) taps through washing, a 65 mm crop, a bob with an accessory and copper waves. Mouse and touch each earned $161 in tips and finished with $593, including the house bonus. The test advances the train clock and reloads the page to check the missed wish. The stereo controller test uses a local nozzle pass, taps the card and checks the two-ring override. A separate four-client stereo run used section actions, controller and hand input, a training purchase, a combined wash and mask, four bells and four reveals. The four 100% results earned $187 in tips. The next guest started with an empty dish.
+
+The build gate passed 32 Blood and 88 Node tests. The browser, software WebGL smoke, 210 engine and 50 host tests, and 300 native stereo frames passed. The four profiling runs each hit 360 of 360 basin samples, reused the idle field and held at 4,032 KiB with no GL errors.
 
 ## Desktop workload measurements
 

@@ -4,7 +4,7 @@ import { strokeCue, practiceHint, progressLine, marked } from '../../content/pra
 import { groups, modes, recipes, tools, clients, personalities, locations } from '../../content/catalog.js'
 import { eventsFor, partyRole } from '../../content/events.js'
 import { prizeFor } from '../../content/ornaments.js'
-import { taskName, instructions, toolSummary } from '../../content/techniques.js'
+import { taskName, instructions, matched, moodCue, toolSummary } from '../../content/techniques.js'
 import { btn, row, text, slider, disabled, tabs, title, switcher, bar, pct, compact, clock } from './dom.js'
 import { icon, esc, money } from './icons.js'
 import { response } from './appointment.js'
@@ -228,10 +228,19 @@ export function guide(g) {
     v = g.visit
   const k = g.tool
   const step = (a, i) =>
-    row('step ' + i, tools[a.tool].name, toolSummary(a), tools[a.tool].icon, '', s.grade.tasks[a.task] > 0.96)
+    row(
+      'step ' + i,
+      tools[a.tool].name,
+      toolSummary(a),
+      tools[a.tool].icon,
+      '',
+      matched(v.tasks[a.task], s.grade.tasks[a.task]),
+    )
   const guide = g.freedom
     ? text('This is a free session. Try different tools, then take a photo to keep your favorite looks.')
-    : instructions(v).map(step).join('')
+    : g.openBrief
+      ? text(moodCue(s))
+      : instructions(v).map(step).join('')
   const props = [
     ['Length', Math.round(h.length * 1000) + ' mm'],
     ['Wet', pct(h.wet)],
@@ -267,7 +276,7 @@ export function guide(g) {
       'album',
       s.techniques + ' / ' + tools.length,
     ) +
-    title('Suggested order') +
+    title(g.openBrief ? 'Your interpretation' : 'Suggested order') +
     guide +
     title('Pointer & touch') +
     text(

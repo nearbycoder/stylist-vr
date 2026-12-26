@@ -3,7 +3,15 @@ import { createXRInput } from '../../vendor/blood-xr/host/xr/input.js'
 import { createQuality } from '../../vendor/blood-xr/host/xr/adapt.js'
 import { clients, tools, groups, zoneName, recipes } from '../../content/catalog.js'
 import { guideMessage, handPrizes, practiceHint } from '../../content/practice.js'
-import { toolDefault, toolSummary, instructions, nextStep } from '../../content/techniques.js'
+import {
+  toolDefault,
+  toolSummary,
+  instructions,
+  nextStep,
+  careCue,
+  moodCue,
+  matched,
+} from '../../content/techniques.js'
 import { installStudio } from '../art/studio.js'
 import { stationKit, equip, decorate, accessories } from '../art/tools.js'
 import { clamp, lerp } from '../art/mesh.js'
@@ -73,7 +81,15 @@ export class Runtime {
   // The first thing left to do for one request, in salon order.
   firstStep(task) {
     const next = this.suggestion
-    return next?.task === task ? next : instructions(this.visit).find((x) => x.task === task)
+    if (this.openBrief || next?.task === task) return next
+    const request = this.visit.tasks[task]
+    if (
+      next &&
+      [6, 13, 15, 16].includes(next.tool) &&
+      ([3, 5, 6].includes(request?.kind) || matched(request, this.studio.grade.tasks[task]))
+    )
+      return next
+    return instructions(this.visit).find((x) => x.task === task)
   }
   get tool() {
     return tools[this.settings.tool]
@@ -89,6 +105,9 @@ export class Runtime {
   }
   get freedom() {
     return this.visit.tasks[0].kind === 11
+  }
+  get openBrief() {
+    return this.visit.tasks[0].kind === 13
   }
   get timed() {
     return this.visit.limit > 0
@@ -221,6 +240,8 @@ export class Runtime {
   seat(picture = true) {
     const { e, studio } = this
     if (this.reveal?.on) this.reveal.cancel()
+    if (this.reveal) this.reveal.pair = null
+    this.sore = 0
     this.turning = null
     this.input.cancel()
     this.sound.relax = this.relaxed
@@ -228,7 +249,7 @@ export class Runtime {
     this.stash = {}
     this.inspecting = false
     e.controls[46] = 0
-    this.hands?.empty()
+    this.hands?.seat()
     this.settings = null
     this.resetChair()
     this.refreshDesign()
@@ -262,11 +283,13 @@ export class Runtime {
   }
   switchMode(id) {
     if (id === this.visit.mode) return
+    this.hands?.cancel()
     this.input.cancel()
     this.studio.change(id)
     this.seat()
   }
   next(booking = null) {
+    this.hands?.cancel()
     this.input.cancel()
     this.studio.next(booking)
     this.seat()
@@ -357,6 +380,8 @@ export class Runtime {
   }
   inspectionGoal(s) {
     if (this.freedom) return 0
+    if ([6, 7, 15].includes(s.tool)) return 1
+    if (this.openBrief) return 0
     const relevant = instructions(this.visit).filter(
       (step) => step.tool === s.tool && (s.zone < 0 || step.zone < 0 || step.zone === s.zone),
     )
@@ -396,7 +421,7 @@ export class Runtime {
       return
     }
     if (!this.prefs.coaching) this.preference('coaching', true)
-    const ready = instructions(this.visit).find((a) => a.tool === id)
+    const ready = !this.openBrief && instructions(this.visit).find((a) => a.tool === id)
     this.choose(ready || id)
   }
   markTechnique(id) {
@@ -476,16 +501,16 @@ export class Runtime {
     this.choose(tool)
   }
   prepare(index) {
-    const steps = instructions(this.visit)
-    const current = this.suggestion
-    const step =
-      index === undefined ? current : current?.task === index ? current : steps.find((x) => x.task === index)
-    if (!step) return
+    const step = index === undefined ? this.suggestion : this.firstStep(index)
+    if (!step) {
+      if (this.openBrief) this.notice(moodCue(this.studio))
+      return
+    }
     this.choose(step)
     const angle = [0, -0.25, 1.31, -1.31, Math.PI, Math.PI, 0][step.zone]
     if (angle !== undefined) this.e.controls[0] = angle
     if (step.zone === 1 || step.zone === 5) this.e.controls[2] = step.zone === 1 ? 0.51 : 0.3
-    this.notice(toolSummary(step))
+    this.notice(([6, 13, 15, 16].includes(step.tool) && careCue(this.studio)) || toolSummary(step))
   }
   section() {
     if (this.timed || this.booked) return
@@ -504,7 +529,7 @@ export class Runtime {
     }
     this.input.effect([0, this.e.controls[1], -this.e.controls[3]], this.prefs.hand ? 0 : 1, n)
     this.edited()
-    this.notice(zoneName(s.zone) + ' · ' + n + ' locks styled')
+    this.notice(careCue(this.studio) || zoneName(s.zone) + ' · ' + n + ' locks styled')
   }
   travel(dir) {
     this.input.end()
@@ -521,6 +546,7 @@ export class Runtime {
     }
   }
   edited() {
+    if (this.hands) this.hands.sure = 0
     this.paintFurther()
     this.emit('progress')
     this.emit('edit')
@@ -837,9 +863,9 @@ export class Runtime {
       this.guest.update(dt)
       this.company.update()
       // The dish fills up over a shift.
-      e.controls[105] = this.career ? Math.min(1, (studio.data.shift?.tips ?? 0) / 160) : 0
+      e.controls[105] = Math.min(1, studio.tipsOnDish / 160)
     }
-    if (!this.booked && studio.grade.work) studio.manner.seconds += dt
+    if (studio.elapse(seconds)) this.emit('wish')
     if (this.handsOn) this.hands.before()
     e.step(dt, pose, frame)
     if (this.turning) this.spin(dt)

@@ -1,9 +1,9 @@
 // Three small painted surfaces take the place of the tablet at the chair: a
 // card with the request, a slate worn on the wrist and the mentor's board.
-import { clients, modes, moods, recipes } from '../../content/catalog.js'
-import { secondsFor, wishes } from '../../content/reactions.js'
+import { clients, modes, recipes } from '../../content/catalog.js'
+import { wishStatus } from '../../content/reactions.js'
 import { clamp } from '../art/mesh.js'
-import { taskName } from '../../content/techniques.js'
+import { careCue, matched, moodCue, taskName } from '../../content/techniques.js'
 import { money, hex } from './icons.js'
 
 const paper = '#fff5e6',
@@ -182,7 +182,7 @@ export class Card extends Sign {
     // While the client talks, the card doubles as a caption.
     const spoken = g.guest?.caption?.text
     if (spoken) ctx.fillStyle = ink
-    wrap(ctx, '“' + (spoken || recipes[v.recipe].request) + '”', 48, 200, 366, 39, 4)
+    wrap(ctx, '“' + (spoken || recipes[v.recipe].request) + '”', 48, 200, g.portrait ? 366 : 590, 39, 4)
     if (g.freedom || g.relaxed) {
       this.font(38, 500)
       ctx.fillStyle = ink
@@ -190,75 +190,103 @@ export class Card extends Sign {
       this.send()
       return
     }
+    // Keep a clear line above the score for a rinse cue, even when the
+    // guest has four requests and a wish on the same card.
+    const stride = Math.min(118, 336 / v.tasks.length)
     v.tasks.forEach((task, i) => {
-      const y = 340 + i * 118
-      const done = s.grade.tasks[i] >= 0.985
+      const y = 340 + i * stride
+      const mid = y + (stride - 12) / 2
+      const done = matched(task, s.grade.tasks[i])
       const hot = this.hot.includes(i)
       const chosen = g.hands.goal === i
-      this.keys.push({ x: 36, y, w: this.w - 72, h: 106, run: () => this.choose(i), label: taskName(task) })
+      this.keys.push({
+        x: 36,
+        y,
+        w: this.w - 72,
+        h: stride - 12,
+        run: () => this.choose(i),
+        label: taskName(task),
+      })
       ctx.beginPath()
-      ctx.roundRect(36, y, this.w - 72, 106, 16)
+      ctx.roundRect(36, y, this.w - 72, stride - 12, 16)
       ctx.fillStyle = hot ? '#ffdca6' : chosen ? '#f6d8b0' : '#f6e6d2'
       ctx.fill()
       const x = 92
       ctx.beginPath()
-      ctx.arc(x, y + 53, 28, 0, 7)
+      ctx.arc(x, mid, 28, 0, 7)
       ctx.fillStyle = done ? '#4f7a52' : '#e3cbb0'
       ctx.fill()
       if (done) {
         ctx.strokeStyle = '#fff'
         ctx.lineWidth = 7
         ctx.beginPath()
-        ctx.moveTo(x - 12, y + 54)
-        ctx.lineTo(x - 3, y + 64)
-        ctx.lineTo(x + 14, y + 42)
+        ctx.moveTo(x - 12, mid + 1)
+        ctx.lineTo(x - 3, mid + 11)
+        ctx.lineTo(x + 14, mid - 11)
         ctx.stroke()
       } else {
         ctx.beginPath()
-        ctx.moveTo(x, y + 53)
-        ctx.arc(x, y + 53, 28, -Math.PI / 2, -Math.PI / 2 + s.grade.tasks[i] * Math.PI * 2)
+        ctx.moveTo(x, mid)
+        ctx.arc(x, mid, 28, -Math.PI / 2, -Math.PI / 2 + s.grade.tasks[i] * Math.PI * 2)
         ctx.fillStyle = '#bd7a45'
         ctx.fill()
       }
       let left = 142
       if (task.kind === 2) {
         ctx.beginPath()
-        ctx.arc(166, y + 53, 24, 0, 7)
+        ctx.arc(166, mid, 24, 0, 7)
         ctx.fillStyle = hex(task.value)
         ctx.fill()
         left = 206
       }
       ctx.fillStyle = ink
       this.font(35, 600)
-      ctx.fillText(taskName(task), left, y + 65, this.w - left - 60)
+      ctx.fillText(taskName(task), left, mid + 12, this.w - left - 60)
     })
     // The client's own hope for the visit, and what it is worth.
-    const { wish } = s
-    const open = v.tasks[0].kind === 13
-    if (wish !== null && v.tasks.length < 4) {
-      const y = 340 + v.tasks.length * 118
+    const wish = wishStatus(s)
+    let y = 340 + v.tasks.length * stride
+    if (wish) {
       ctx.strokeStyle = '#c8965d'
       ctx.lineWidth = 3
       ctx.setLineDash([9, 8])
       ctx.beginPath()
-      ctx.roundRect(38, y + 2, this.w - 76, 84, 16)
+      ctx.roundRect(38, y + 2, this.w - 76, 80, 16)
       ctx.stroke()
       ctx.setLineDash([])
-      const lost = (wish === 0 && s.manner.tugs > 0) || (wish === 1 && s.manner.seconds > secondsFor(v))
-      ctx.fillStyle = lost ? '#a08d83' : '#a5643f'
+      ctx.fillStyle = wish.missed ? '#855553' : wish.met ? '#416947' : '#a5643f'
       this.font(29, 600)
-      ctx.fillText(wishes[wish].label, 62, y + 55, this.w - 220)
+      ctx.fillText(wish.label, 62, y + 53, this.w - 246)
       ctx.textAlign = 'right'
-      ctx.fillText(lost ? 'Missed' : '+' + money(wishes[wish].tip), this.w - 62, y + 55)
+      ctx.fillText(
+        wish.missed ? 'Missed' : (wish.met ? '✓ ' : '') + '+' + money(wish.tip),
+        this.w - 62,
+        y + 53,
+        140,
+      )
       ctx.textAlign = 'left'
+      y += 88
     }
-    if (open) {
-      // No picture and no recipe, only a feeling and how close it is.
+    const care = careCue(s)
+    if (care) {
+      // The cue is itself a target, even when washing wasn't in the brief.
+      const index = this.keys.length
+      this.keys.push({ x: 36, y, w: this.w - 72, h: 54, run: () => this.choose(-1), label: care })
+      ctx.fillStyle = this.hot.includes(index) ? '#ffdda9' : '#f1dfc6'
+      ctx.beginPath()
+      ctx.roundRect(36, y, this.w - 72, 54, 12)
+      ctx.fill()
+      ctx.fillStyle = ink
+      this.font(29, 650)
+      ctx.fillText(care, 56, y + 37, this.w - 146)
+      ctx.fillText('›', 610, y + 36)
+      y += 60
+    } else if (g.openBrief) {
       ctx.fillStyle = dim
-      this.font(30, 500)
-      wrap(ctx, moods[v.tasks[0].value][1] + '. Any way you like.', 48, wish === null ? 512 : 606, 590, 40, 2)
+      this.font(32, 500)
+      wrap(ctx, moodCue(s), 48, y + 50, 590, 42, 3)
     }
-    const at = wish !== null || open ? 852 : 340 + v.tasks.length * 118 + 54
+    const at = wish || g.openBrief || care ? 852 : y + 54
     this.font(29, 600)
     ctx.fillStyle = '#a5643f'
     ctx.fillText('Match ' + s.grade.score + '%', 48, at, 280)
@@ -271,8 +299,13 @@ export class Card extends Sign {
   choose(i) {
     const { g } = this
     g.hands.goal = i
-    const step = g.studio.grade.tasks[i] >= 0.985 ? null : g.firstStep(i)
+    const step =
+      i < 0 ? g.suggestion : matched(g.visit.tasks[i], g.studio.grade.tasks[i]) ? null : g.firstStep(i)
+    if (!step && g.openBrief) g.notice(moodCue(g.studio))
     if (step) {
+      // A deliberate tap also prepares a tool that's still on the tray.
+      // An old section lock can otherwise block the prompted rinse.
+      g.stash[step.tool] = step
       g.hands.open(step.tool)
       if (!g.lesson?.running) g.hands.point(step.tool, true)
       for (const h of [0, 1])
@@ -282,7 +315,7 @@ export class Card extends Sign {
           g.hands.target = null
         }
     }
-    g.emit('goal', i)
+    if (i >= 0) g.emit('goal', i)
   }
   result(r) {
     const { ctx, g } = this

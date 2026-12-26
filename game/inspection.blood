@@ -16,9 +16,7 @@ fn remaining(l: Lock, i: u64, task: Task, tool: u32, base: math.Vec3) -> f32 {
     // Multi-pass requests need the intermediate action. A freshly
     // lathered section is ready to rinse, not ready for more shampoo.
     if tool == SHAMPOO { return if s.clean > 0.983 || s.foam >= 0.94 { 0.0 } else { 1.0 } }
-    if tool == RINSE { return std.f32.max(s.mask,s.foam) }
     if tool == MASK { return if s.health >= 0.975 { 0.0 } else { 1.0 } }
-    if tool == DRYER || tool == DIFFUSER { return s.wet }
     1.0 - matched
 }
 
@@ -37,7 +35,12 @@ fn Game.inspect(g: Game, mut data: [f32]) -> Inspection {
         let l = g.hair.locks[i]
         if l.style.length <= 0.0 { continue }
         let inside = if zone >= 0 { l.zone.to_i32() == zone } else { l.zone != 6 }
-        let need = if !inside { -1.0f32 } else if !chosen || (task.kind == 11 || task.kind == 13) { 1.0f32 }
+        // A rinse and a dry can follow any request. Inspect the actual
+        // residue, including foil, even when the style itself is open.
+        let need = if !inside { -1.0f32 } else if !chosen { 1.0f32 }
+            else if tool == RINSE { if l.style.foil { 1.0f32 } else { std.f32.max(l.style.mask,l.style.foam) } }
+            else if tool == DRYER || tool == DIFFUSER { l.style.wet }
+            else if task.kind == 11 || task.kind == 13 { 1.0f32 }
             else { remaining(l,i,task,tool,base) }
         if need >= 0.0 { result.eligible += 1 }
         let bright = need > 0.018

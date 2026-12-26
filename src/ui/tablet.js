@@ -13,6 +13,9 @@ import {
 } from '../../content/catalog.js'
 import {
   instructions,
+  careCue,
+  matched,
+  moodCue,
   toolSummary,
   taskName,
   cuts,
@@ -22,6 +25,7 @@ import {
   patternNames,
   toolDefault,
 } from '../../content/techniques.js'
+import { wishStatus } from '../../content/reactions.js'
 import { investments, priceText, furniture } from '../../content/management.js'
 import { decorPicks } from '../../content/interiors.js'
 import { strokeCue, practiceHint, progressLine, marked } from '../../content/practice.js'
@@ -104,7 +108,7 @@ export class Tablet {
   study(which, side) {
     const { g } = this
     this.side = side ?? suggestedAngle(g.visit)
-    this.which = which ?? (g.booked || g.freedom ? 'after' : 'target')
+    this.which = which ?? (g.booked || g.freedom || g.openBrief ? 'after' : 'target')
     this.still = g.photographer.study(this.which, this.side)
     if (this.page !== 'study') this.navigate('study')
   }
@@ -289,9 +293,22 @@ export class Tablet {
             this.navigate('home')
           },
           pct(grade.tasks[i]) + ' matched',
-          grade.tasks[i] > 0.96,
+          matched(x, grade.tasks[i]),
         ),
       )
+      const care = !g.booked && careCue(s)
+      if (care)
+        items.push(
+          action(
+            care,
+            () => {
+              g.prepare()
+              this.navigate('home')
+            },
+            'Prepare the tool',
+            true,
+          ),
+        )
       if (!g.booked)
         items.push(
           action(
@@ -315,7 +332,7 @@ export class Tablet {
           ),
         )
       items.push(link('Technique journal', 'journal', s.techniques + ' / ' + tools.length + ' practiced'))
-      for (const step of instructions(v))
+      for (const step of g.openBrief ? [] : instructions(v))
         items.push(
           action(
             tools[step.tool].name,
@@ -326,13 +343,17 @@ export class Tablet {
             toolSummary(step),
           ),
         )
-      return heading(recipes[v.recipe].name, recipes[v.recipe].request, items, g.portrait)
+      const wish = !g.booked && wishStatus(s)
+      const title =
+        recipes[v.recipe].name +
+        (wish ? ' · ' + wish.label + ' · ' + (wish.missed ? 'Missed' : '+' + money(wish.tip)) : '')
+      return heading(title, g.openBrief ? moodCue(s) : recipes[v.recipe].request, items, g.portrait)
     }
     if (this.page === 'study') {
       const { which, side, still } = this
       const orbit = (delta) => () => this.study(which, (side + delta + angles.length) % angles.length)
       const titles = { after: g.booked ? 'After' : 'My work', target: 'Request', before: 'Before' }
-      const other = which !== 'after' ? 'after' : g.booked || g.freedom ? 'before' : 'target'
+      const other = which !== 'after' ? 'after' : g.booked || g.freedom || g.openBrief ? 'before' : 'target'
       return heading(
         titles[which] + ' · ' + angles[side].label,
         clients[v.client].name + '  /  ' + recipes[v.recipe].name,
@@ -689,7 +710,10 @@ export class Tablet {
         'Reveal look?',
         g.relaxed
           ? 'End your quiet session.'
-          : 'Client match ' + grade.score + '%. You can still return to the chair.',
+          : 'Client match ' +
+              grade.score +
+              '%. ' +
+              (careCue(s) || moodCue(s) || 'You can still return to the chair.'),
         [action('Finish', () => g.finish(), 'See result', true), action('Continue', jump('home'))],
       )
     if (this.page === 'modes')

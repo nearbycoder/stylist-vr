@@ -1,3 +1,5 @@
+import { instructions, unfinished } from './techniques.js'
+
 // What a client hopes for beyond the request itself, and what they say when
 // they see the result. Everything here is plain data in and line ids out.
 export const wishes = [
@@ -36,12 +38,35 @@ export function wishFor(visit, personality) {
 }
 export const secondsFor = (visit) => 120 + 75 * visit.tasks.length
 
-export function wishMet(id, { visit, grade, manner }) {
-  if (id === null || !grade.work) return false
+export function wishMet(id, { visit, grade, manner, accessory, stats }) {
+  if (id === null || !grade.work || (stats && unfinished(stats[0]))) return false
   if (id === GENTLE) return manner.tugs === 0
   if (id === QUICK) return manner.seconds <= secondsFor(visit)
   if (id === EXACT) return grade.score >= 95
-  return grade.creativity >= 0.46 && grade.score >= visit.target
+  if (grade.score < visit.target) return false
+  if (accessory) return true
+  const requested = instructions(visit).reduce((mask, step) => mask | (1 << step.tool), 0)
+  const extra = grade.used & ~requested
+  // Finish work such as rinsing, protecting a section or drying it is
+  // part of the service. A personal touch changes the style itself.
+  return (
+    grade.creativity >= 0.46 &&
+    [0, 1, 2, 3, 8, 9, 10, 17, 18, 19, 20, 21, 22].some((tool) => extra & (1 << tool))
+  )
+}
+
+export function wishStatus(studio) {
+  const { wish, visit, manner } = studio
+  if (wish === null) return null
+  const missed =
+    (wish === GENTLE && manner.tugs > 0) || (wish === QUICK && manner.seconds > secondsFor(visit))
+  let { label, tip } = wishes[wish]
+  if (wish === QUICK && !missed) {
+    const left = Math.ceil(secondsFor(visit) - manner.seconds)
+    label = 'Train in ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+  }
+  if (wish === EXACT) label += ' · 95%'
+  return { label, tip, missed, met: wishMet(wish, studio) && studio.grade.score >= visit.target }
 }
 
 // How they come in: people who know the stylist say so. The rest let slip
@@ -86,11 +111,11 @@ export function critique({ visit, grade, hair, receipt, wish = null, granted = f
   const { score } = receipt
   const calm = visit.mode === 8
   // Nobody loves a haircut with shampoo still in it, whatever the numbers say.
-  const unfinished = hair.foam > 0.06 || hair.wet > 0.45
+  const pending = unfinished(hair)
   const mood =
-    calm || (score >= 92 && !unfinished)
+    calm || (score >= 92 && !pending)
       ? 'wow'
-      : receipt.passed && !unfinished
+      : receipt.passed && !pending
         ? 'good'
         : score >= 52
           ? 'mixed'
@@ -101,7 +126,15 @@ export function critique({ visit, grade, hair, receipt, wish = null, granted = f
     .sort((a, b) => eye.indexOf(a.task.kind) - eye.indexOf(b.task.kind))[0]
   const worst = tasks.filter((x) => x.got < 0.74).sort(byBlame)[0]
   const flaw =
-    hair.foam > 0.06 ? 'badFoam' : hair.wet > 0.3 ? 'badWet' : worst && !calm ? complaint(worst.task) : null
+    hair.foam > 0.001
+      ? 'badFoam'
+      : hair.wet > 0.3
+        ? 'badWet'
+        : pending
+          ? 'badMiss'
+          : worst && !calm
+            ? complaint(worst.task)
+            : null
   const liked = best ? praise(best.task) : null
   const lines =
     mood === 'wow'
