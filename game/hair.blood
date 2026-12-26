@@ -89,6 +89,8 @@ pub struct Hair {
     quiet: f32 = 0.0
     reduced: bool = false
     dirty: bool = true
+    /// Accessories follow the rest shape. Motion alone never changes the fit.
+    refit: bool = true
     revision: u32 = 0
     pub locks: Vec<Lock>
     pub pattern: Vec<u32>
@@ -134,7 +136,11 @@ fn follicle(i: u64, seed: u32) -> (math.Vec3, math.Vec3, u32) {
     let side = std.f32.sin(a)
     let extent: f32 = 1.59 - 0.51 * sat(front * 1.25) + 0.61 * sat(-front * 1.5)
     let b = (row.to_f32() + 0.68 + 0.24 * (rand(j + 873) - 0.5)) / 12.0
-    let theta = extent * std.f32.pow(b, 0.64)
+    // Stagger the first row. Alternate roots fill the whorl at the end
+    // of the part while their neighbours cover the slope behind it.
+    let from_part = if col < 16 { col } else { 31 - col }
+    let inner = row == 0 && from_part % 2 == 1
+    let theta = if inner { 0.72 * b } else { extent * std.f32.pow(b, 0.64) }
     let normal = v(std.f32.sin(theta) * side, std.f32.cos(theta), std.f32.sin(theta) * front)
     let shift = (rand(seed ^ 38171) - 0.5) * 0.64
     normal.x += shift * sat(normal.y * 1.15) * (1.0 - normal.x.abs()) * (0.48 + 0.52 * sat(front * 1.5))
@@ -148,6 +154,7 @@ fn follicle(i: u64, seed: u32) -> (math.Vec3, math.Vec3, u32) {
 
 pub fn Hair.reset(mut h: Hair, seed: u32, length: f32, curl: f32, color: math.Vec3, beard: f32, flaws: f32) {
     h.wake()
+    h.refit = true
     h.grip = Grip {}
     h.tufts.total = 0
     h.pending_comb = false
@@ -253,8 +260,9 @@ pub fn Lock.shape(mut l: Lock, i: u64, snap: bool) {
     let curl = s.curl * (1.0 - 0.56 * s.wet)
     let phase = l.phase
     // Part the front into curtains, then gradually merge the two fans
-    // across the crown. The occipital hair falls down the back as one sheet.
-    let behind = sat((0.16 - l.normal.z) * 2.8)
+    // across the crown. At the whorl even the first few millimetres
+    // behind the part fall toward the nape.
+    let behind = if i < 32 { sat((0.03 - l.normal.z) * 18.0) } else { sat((0.16 - l.normal.z) * 2.8) }
     let flow = if facial { l.normal } else {
         let parted = v(side * (0.87 + l.normal.x.abs()) + s.sweep * 0.82 - l.part, 0.0, l.normal.z * 1.12 - 0.21).normalize_or_zero()
         let back = v(l.normal.x * 1.26 + s.sweep * 0.53,0.0,-0.67 + l.normal.z).normalize_or_zero()

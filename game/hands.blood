@@ -94,6 +94,7 @@ struct Worker {
 pub struct Handson {
     palms: [Palm;2] = [Palm {};2]
     work: [Worker;2] = [Worker {};2]
+    wait_release: [bool;2] = [false;2]
     carried: i32 = -1
     lead: u64 = 1
     slate: bxr.input.Pose = bxr.input.Pose.IDENTITY
@@ -101,6 +102,10 @@ pub struct Handson {
     palette: bxr.input.Pose = bxr.input.Pose.IDENTITY
     palette_on: bool = false
     ring: f32 = 0.0
+}
+
+fn Handson.buttons(s: Handson, f: bxr.input.Frame, h: u64) -> u32 {
+    if s.wait_release[h] { 0 } else { f.hands[h].buttons }
 }
 
 /// The lock closest to a point, within `reach`. This is what a hand feels.
@@ -409,6 +414,12 @@ fn Game.follow_hands(mut g: Game, f: bxr.input.Frame, mut actors: [bxr.interact.
         let out = sat((arm.length() - 0.16) * 2.6)
         let stretch = arm.normalize_or_zero().scale(std.f32.clamp(g.config[92],0.0,0.6) * out * out * (3.0 - 2.0 * out))
         let a = actors[h]
+        // A held trigger returning with its pose is not a fresh cut. Keep
+        // the restored pose usable by touch tools, including the comb.
+        if g.hands.wait_release[h] {
+            a.select = bxr.interact.Button {}
+            a.grab = bxr.interact.Button {}
+        }
         a.grip.pos = a.grip.pos.add(stretch)
         a.aim.pos = a.aim.pos.add(stretch)
         a.pinch = a.pinch.add(stretch)
@@ -507,7 +518,7 @@ fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bx
         let arg: f32 = 0.0
 
         // Face buttons are a shortcut for what the hands can already do.
-        let bits = f.hands[h].buttons
+        let bits = g.hands.buttons(f,h)
         if bits & bxr.abi.BTN_PRIMARY != 0 && work.buttons & bxr.abi.BTN_PRIMARY == 0 { command = if tool >= 0 { ON_STOW } else { ON_RECALL } }
         if bits & bxr.abi.BTN_SECONDARY != 0 && work.buttons & bxr.abi.BTN_SECONDARY == 0 { command = ON_MENU }
         work.buttons = bits

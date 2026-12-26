@@ -25,6 +25,8 @@ The proofs step writes one JPEG per shot into `test-results/film`. Full recordin
 
 GPU drivers, video encoders and installed fonts can affect individual pixels. Marketing media ships in the repository so the ordinary site build neither regenerates images nor calls an AI service.
 
+For the [single-appointment series](../scripts/capture-appointment.mjs), run `npm run build` followed by `npm run gallery:appointment` with Chrome and FFmpeg installed. The script takes four 1920 × 1080 stills from the built game. Amina sits for the same portrait [before](../public/art/appointment-before.webp) and [after](../public/art/appointment-after.webp) her appointment. The [brush view](../public/art/appointment-brush.webp) catches the right hand applying auburn at her temple and the [mirror](../public/art/appointment-mirror.webp) shows the pearl band over peach-tipped waves. The script checks for a real partial tint, a clean rinse and a 100% finish at the bell. It saves the original PNGs under `test-results/stills` and encodes the four WebPs in `public/art`. Build again to include those files in the site.
+
 ## Sound library
 
 The Sound plugin generated the original nonmusical sounds in [public/audio](../public/audio). The files were converted to mono MP3 for spatial placement. [Soundstage](../src/host/sound.js) trims transients for individual gestures, loops sustained sources and updates listener position and orientation from the headset. There are 24 mono recordings and 38 playable regions. The tool and the hair’s moisture determine which take plays. Moving a motor changes the panner position and eases its gain and playback rate with hair resistance. Lowering the ambience slider to zero releases the recording. Switching rooms uses a short crossfade.

@@ -55,7 +55,7 @@ fn Pins.match_hair(mut pins: Pins, h: Hair) {
     }
 }
 
-fn Pins.place_on(pins: Pins, mut w: bxr.World, head: bxr.input.Pose, light: f32, live: bool, mirror: bool) {
+fn Pins.place_on(pins: Pins, mut w: bxr.World, head: bxr.input.Pose, light: f32, live: bool, glass: Mirror) {
     for i in 0..9u64 {
         let e = pins.models[2*i]
         let m = pins.models[2*i+1]
@@ -68,7 +68,7 @@ fn Pins.place_on(pins: Pins, mut w: bxr.World, head: bxr.input.Pose, light: f32,
         let size = 0.72 + 0.28 * pins.fullness[i]
         let scale = if i == 6 { v(1.16,1.08,0.96) } else if i == 8 { v(1.37,0.78,1.15) } else { math.Vec3.ONE }
         place(mut w,e,p,scale.scale(size),light,true)
-        place(mut w,m,reflect(p),scale.mul(v(size,size,-size)),light,mirror)
+        glass.place_image(mut w,m,p,scale.scale(size),light)
     }
 }
 
@@ -113,7 +113,7 @@ fn Hair.fit_ornament(h: Hair) -> OrnamentFit {
     OrnamentFit { scale: v(x,y,z), shift: (right-left)*0.5, back: std.f32.min(0.203,back+0.003) }
 }
 
-fn Game.ornament(mut g: Game, mut w: bxr.World, head: bxr.input.Pose, face: bool, mirror: bool) {
+fn Game.ornament(mut g: Game, mut w: bxr.World, head: bxr.input.Pose, face: bool, glass: Mirror) {
     let id = g.config[37].to_u32()
     let decorated = id > 0 && face
     if !decorated {
@@ -121,20 +121,19 @@ fn Game.ornament(mut g: Game, mut w: bxr.World, head: bxr.input.Pose, face: bool
         g.garnish = 0
         return
     }
-    if g.hair.dirty || g.garnish != id { g.fit = g.hair.fit_ornament() }
+    if g.hair.refit || g.garnish != id { g.fit = g.hair.fit_ornament() }
     g.garnish = id
     let fit = g.fit
     let ribbon = id == 5
     let scale = if ribbon { math.Vec3.ONE } else { fit.scale }
     let offset = if ribbon { v(0.0,0.0,0.145-fit.back) } else { v(fit.shift,0.0,0.0) }
     let pose = head.compose(bxr.input.Pose { pos: offset, rot: math.Quat.IDENTITY })
-    let reflection = reflect(pose)
-    let reversed = scale.mul(v(1.0,1.0,-1.0))
     let exposure = g.config[13]
     place(mut w,g.items[EXTRA],pose,scale,exposure,true)
-    place(mut w,g.items[EXTRA_REFLECT],reflection,reversed,exposure,mirror)
+    glass.place_image(mut w,g.items[EXTRA_REFLECT],pose,scale,exposure)
     // The pearl comb stays in the hair. Take the train off for the basin.
     let veil = id == 4 && g.config[38] <= 0.5
     place(mut w,g.items[TULLE],pose,scale,exposure,veil)
-    place(mut w,g.items[TULLE_REFLECT],reflection,reversed,exposure,mirror && veil)
+    if veil { glass.place_image(mut w,g.items[TULLE_REFLECT],pose,scale,exposure) }
+    else { w.set_shown(g.items[TULLE_REFLECT],false) }
 }

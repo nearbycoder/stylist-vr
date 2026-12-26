@@ -2,6 +2,7 @@
 // backgrounded tab can lose its GL resources while the Blood world survives.
 import assert from 'node:assert/strict'
 import { browser } from './browser.mjs'
+import { lighting } from '../content/interiors.js'
 const b = await browser({ source: true, pixels: 1 })
 try {
   await b.goto('scripts/studio.html')
@@ -100,6 +101,68 @@ try {
   assert.ok(result.lit.changed > 9000, 'lighting should change the scene')
   assert.ok(result.veil.changed > 14000, 'the tulle should remain visible over the back of the hair')
   assert.ok(result.tucked.error < 0.2, 'the veil should stay out of the water')
+  // Inspect the real glass at the closest point of the turn. Sample broad
+  // cheek patches instead of matching a screenshot from a particular GPU.
+  const mirror = await b.page.evaluate((lights) => {
+    const { canvas, e, prepareLook, clients } = window.studio
+    const gl = e.renderer.gl,
+      c = e.controls
+    canvas.width = 600
+    canvas.height = 520
+    e.setQuality(1)
+    e.eyeX = e.eyeZ = 0
+    e.zoom = 2.1
+    e.focusY = 1.125
+    const patch = (x, y, w, h) => {
+      const bytes = new Uint8Array(4 * w * h)
+      gl.readPixels(x, canvas.height - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
+      const values = []
+      for (let i = 0; i < bytes.length; i += 4)
+        values.push(0.2126 * bytes[i] + 0.7152 * bytes[i + 1] + 0.0722 * bytes[i + 2])
+      return values
+    }
+    const cheek = (x) => patch(x - 11, 286, 22, 22).sort((a, b) => a - b)[242]
+    let fill = 1,
+      brightest = 0,
+      darkest = 255,
+      spikes = 0
+    const skins = new Set()
+    for (const client of [0, 1, 5, 4, 10, 2, 3, 14]) {
+      skins.add(clients[client].skin)
+      prepareLook(e, { client, seed: 41 + client, recipe: 1, angle: Math.PI, strokes: [{ tool: 5 }] })
+      c[1] = 0.75
+      c[3] = 0.86
+      c[10] = c[36] = c[100] = 1
+      c[38] = 0
+      c[11] = 0.78
+      for (const [, ev] of lights) {
+        c[13] = ev
+        e.step(0)
+        e.render()
+        const key = cheek(234),
+          shadow = cheek(366)
+        fill = Math.min(fill, shadow / key)
+        brightest = Math.max(brightest, key)
+        darkest = Math.min(darkest, shadow)
+        if (client === 1 && ev < 0) {
+          // Isolated bright facets on the shadowed curls used to flicker
+          // even when looking straight into the glass.
+          const locks = patch(104, 160, 60, 180)
+          spikes =
+            locks.filter((v, i) => i % 60 < 59 && Math.abs(v - locks[i + 61]) > 55).length / locks.length
+        }
+      }
+    }
+    return { skins: skins.size, fill, brightest, darkest, spikes, error: gl.getError() }
+  }, lighting)
+  console.log('Reflected faces across all light presets', mirror)
+  assert.equal(mirror.error, 0)
+  assert.equal(mirror.skins, 8)
+  assert.ok(
+    mirror.darkest > 55 && mirror.brightest < 225 && mirror.fill > 0.68,
+    'retain detail on both cheeks',
+  )
+  assert.ok(mirror.spikes < 0.035, 'suppress abrupt glints on the curls')
   assert.deepEqual(b.errors, [])
 } catch (error) {
   await b.snap('graphics-failure')

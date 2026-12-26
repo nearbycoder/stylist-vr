@@ -90,6 +90,14 @@ test "a cutting carries the removed length and original tip color past the snip"
     assert h.tufts.total == 0
 }
 
+test "a long cutting lies along the slope of either shoulder" {
+    for side in [-1.0f32,1.0f32] {
+        let direction = on_cloth(v(0.165*side,-0.168,-0.023),0.0).mul_vec3(math.Vec3.Y)
+        assert direction.x * side < -0.85
+        assert direction.y > 0.15 && direction.y < 0.5
+    }
+}
+
 test "trimmings fall onto the cape or the floor, are swept up in time and never change a rooted guide" {
     let w = bxr.World.new()
     let g = setup(mut w)

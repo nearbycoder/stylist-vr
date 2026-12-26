@@ -391,7 +391,11 @@ pub fn salon_thank(h: u64, amount: u32) -> u32 {
 @export("salon_settle")
 pub fn salon_settle(h: u64, mut d: [f32]) {
     let (lease,s) = open(h)
+    let paid = s.game.visit.paid
     let r = s.game.book.settle(mut s.game.visit,s.game.hair)
+    // Brush the cape clean before the chair turns. Product on the hair
+    // belongs to the style and stays visible in an unfinished reveal.
+    if !paid && s.game.visit.paid { s.game.spray.clear() }
     d[0] = r.score.to_f32()
     d[1] = r.service.to_f32()
     d[2] = r.tip.to_f32()

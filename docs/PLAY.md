@@ -68,7 +68,9 @@ Turn the chair to reach hair behind the face. Close the scissors once per cut. T
 
 ### The mirror
 
-Ring the bell when a look is finished. The house lights go down, the chair turns to the mirror, and the client sees your work before you see their face. What they say next depends on what you did: the color, the cut, a knot you left, shampoo you forgot to rinse. The board then adds up the visit, coins land in the dish on the shelf, and the card shows before and after. Hold a trigger to move it along. The last line of the card tells you who is next.
+Ring the bell when a look is finished. The house lights go down and the chair levels itself for a close look in the mirror. With the mirror off, the client turns slightly so you can see the front and side together. Hold a trigger to move the reveal along.
+
+The client reacts to the color, the cut, a knot you left or shampoo you forgot to rinse. The card shows before and after. In Career the board adds up the visit and coins land in the dish. In a Makeover you can read the match and the client's own words above the chair. Competition puts the tools away when time runs out, so leave time for a rinse.
 
 ### What clients want
 
@@ -86,6 +88,7 @@ Clients answer what you do. Run your fingers through their hair, go gently on kn
 
 - Push the left stick to walk where you are looking. Furniture stops you. The tools fold away while you move and come back when you are beside the chair. You never need to walk, because the chair turns.
 - The right stick turns you sideways. Pushed forward, it aims a teleport.
+- If a controller loses tracking, its stick stops moving you. Release the trigger or grip before cutting again. A comb can continue its pass after a brief interruption.
 - **Menu → Comfort** has **Height** (40 cm down to 60 cm up) and **Reach** (up to 40 cm). Height moves you, not the furniture, and the chair rises to match. Reach carries your hands further the more you stretch, and changes nothing close to your body.
 - **Calibrate** brings the station to where you are facing. **Joystick** and **Turns** choose between walking, teleporting, both or neither, and between 30°, 45° and smooth turns.
 - Choose a skin tone under **My hands**, or turn off **Voices**. The board always shows Odette's instructions.

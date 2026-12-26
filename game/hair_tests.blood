@@ -65,6 +65,16 @@ test "ombré, a dry curl and a held clip survive switching clients" {
     assert !second.unpack(data)
 }
 
+test "the end of the part has a rooted lock within reach of a fine brush" {
+    let h = Hair.new()
+    for seed in [41u32,63,612,973,7211] {
+        h.reset(seed,0.38,0.45,rgb(0x832c1d),0.0,0.0)
+        let center = v(h.locks[0].part * 0.041,0.116,-0.009)
+        let pick = h.near(center,0.009,-1)
+        assert pick.zone == 1 && pick.length < 0.01
+    }
+}
+
 test "a cropped crown stands above the temples and leaves the lower cheeks clear" {
     let h = Hair.new()
     h.reset(400,0.12,0.21,rgb(0x6b3423),0.03,0.0)

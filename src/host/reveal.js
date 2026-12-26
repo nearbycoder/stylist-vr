@@ -1,6 +1,7 @@
 import { clamp } from '../art/mesh.js'
 import { clients } from '../../content/catalog.js'
 import { SHIFT, critique, wishes } from '../../content/reactions.js'
+import { lines } from '../../content/voices.js'
 
 const PI = Math.PI
 const ease = (x) => {
@@ -26,12 +27,19 @@ export class Reveal {
     this.t = 0
     this.step = 0
     this.told = false
-    this.home = [c[0], c[1], c[3]]
+    this.home = Array.from(c.subarray(0, 4))
     // Swing the short way round.
     const back = Math.round((c[0] - PI) / (2 * PI)) * 2 * PI + PI
-    this.mirror = back
-    this.front = back + (c[0] > back ? PI : -PI) + (g.prefs.hand ? 0.12 : -0.12)
+    const side = g.prefs.hand ? 1 : -1
+    this.front = back + (c[0] > back ? PI : -PI) + side * 0.12
     this.eye = g.e.feedback[27] || c[1] + 0.06
+    // At the chair the sightline to the reflected chin is about halfway
+    // between the stylist's eye and the glass. Leave room for an updo.
+    this.height = clamp(this.eye - 0.125, 0.84, 1.86)
+    this.distance = clamp(c[3], 0.6, 0.75)
+    this.mirror = g.prefs.mirror
+    this.show = this.mirror ? back : this.front + side * 0.4
+    this.low = this.mirror ? clamp(0.91 + 0.42 * (this.eye - 1.34), 0.75, 1.21) : this.height
     this.act = critique({
       visit: g.visit,
       grade: g.studio.grade,
@@ -61,17 +69,16 @@ export class Reveal {
     const calm = g.prefs.lowMotion
     this.t += dt * this.rate()
     const { t } = this
-    const away = ease((t - 0.35) / 1.6),
-      back = ease((t - 4.7) / 1.45)
-    // The seat sinks so that the stylist looks over the hair into the glass.
-    const low = Math.min(home[1], clamp(this.eye - 0.4, 0.88, 1.5))
-    c[0] = calm
-      ? t < 4.7
-        ? this.mirror
-        : this.front
-      : home[0] + (this.mirror - home[0]) * away + (this.front - this.mirror) * back
-    c[1] = home[1] + (low - home[1]) * (away - back)
-    c[3] = home[2] + (0.86 - home[2]) * (away - back)
+    const away = calm ? 1 : ease((t - 0.35) / 1.6),
+      back = calm ? +(t >= 4.7) : ease((t - 4.7) / 1.45)
+    // A working tilt can hide the eyes. Level the chin and bring the
+    // client back below the bill, even after a high crown or nape pass.
+    // With the glass covered, present a three-quarter view at the chair.
+    const distance = this.mirror ? 0.86 : this.distance
+    c[0] = home[0] + (this.show - home[0]) * away + (this.front - this.show) * back
+    c[1] = home[1] + (this.low - home[1]) * away + (this.height - this.low) * back
+    c[2] = home[2] * (1 - away)
+    c[3] = home[3] + (distance - home[3]) * away + (this.distance - distance) * back
     c[100] = ease(t / 1.1) - ease((t - 5.0) / 0.9)
     c[101] = +(t < 5.7)
     const beats = this.beats
@@ -141,7 +148,8 @@ export class Reveal {
             : act.mood === 'mixed'
               ? 'Almost there'
               : 'Not this time',
-      score: r.score,
+      score: g.relaxed ? null : r.score,
+      comment: g.career ? '' : lines[act.flaw ?? act.liked ?? act.lines.at(-1)],
       rows,
       total: r.total,
       foot:
@@ -159,8 +167,9 @@ export class Reveal {
     this.on = false
     this.score = null
     c[0] = this.front
-    c[1] = this.home[1]
-    c[3] = this.home[2]
+    c[1] = this.height
+    c[2] = 0
+    c[3] = this.distance
     c[100] = c[101] = 0
     g.sound.hushMusic(1)
     g.guest.free()

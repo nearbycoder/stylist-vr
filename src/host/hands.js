@@ -514,7 +514,6 @@ export class Hands {
     const now = performance.now()
     if (this.complete || g.freedom || g.relaxed || now < (this.sure || 0)) {
       this.sure = 0
-      this.empty()
       g.finish()
       return
     }

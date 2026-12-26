@@ -552,7 +552,12 @@ function orbit(m) {
     m.tube([add(point(0, 0), [-sign * 0.024, 0, 0]), point(0, 0), point(3.2)], 0.0018, chrome, M.silver, 6)
   }
 }
-const pearlBand = (a) => [0.097 * cos(a), 0.014 + 0.117 * sin(a), -0.008 - 0.015 * sin(a)]
+// The parted crown sits lower than the two fans of hair at the temples.
+// Seat the comb just ahead of a bun. The veil shares this exact seam.
+const pearlBand = (a) => {
+  const h = sin(a)
+  return [0.097 * cos(a), 0.014 + (0.118 - 0.012 * h ** 6) * h, -0.008 + 0.014 * h]
+}
 
 function veil() {
   // The veil has its own blended Blood XR entity. One pleated grid and

@@ -8,7 +8,7 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | --- | --- |
 | `npm run verify` | Compiler typecheck, fresh WebAssembly build, simulation and Node tests, site build and one Chrome appointment |
 | `npm run test:layout` | Check eleven in-game dialogs at six viewport sizes with standard and large text. Included in `verify` |
-| `npm run test:graphics` | Interrupt and restore WebGL, compare the image and saved cut, exercise the razor, relight the client and check the veil pixels against the same comb at two stations. Included in `verify` |
+| `npm run test:graphics` | Restore WebGL, compare the image and saved cut, exercise the razor, check the veil at two stations and sample the reflection under four lights across eight complexions. Included in `verify` |
 | `npm run test:audio` | Decode the distributed MP3s and measure every cue in Web Audio. Check spatial motor playback, ambience switching and muting. Included in `verify` |
 | `npm run test:engine` | Upstream ABI, geometry, input, interaction, world, session and host tests |
 | `npm run test:ui` | Desktop and touch strokes, undo, guidance, reference angles, a same-angle comparison, perfect first payout, save and reload, portfolio, upgrade, interior, color, beard, mode and settings |
@@ -17,7 +17,9 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | `npm run test:site` | Responsive layout, campaign controls, both films with captions and seeking, WebGL looks, tools, rooms, comparison sliders, all mode links and launch |
 | `npm run test:hands` | Odette's whole lesson in the stereo emulator, once with controllers and once with tracked hands. Height, reach, walking, two-hand cutting, wrist undo, palette, bell and camera |
 | `npm run test:contact` | Transfer a brush, dip in copper, test face and side contact, stow shampoo while combing and switch between ray and hand tools in the stereo emulator |
+| `npm run test:tracking` | Keep the gamepad connected, remove grip and aim poses and test walking, turning, both scissor modes, a brief comb interruption and recovery |
 | `npm run test:services` | Complete a four-client shift by mouse and touch, reload a missed train wish and use the world card and bell after a partial rinse in stereo |
+| `npm run test:reveal` | Reach time expiry at the basin, ring the bell with both preferred hands and check residue, face and receipt clearance at three heights with the mirror on and off |
 | `npm run test:presence` | The opening sign, a client's voice, lips and flinch, the radio, and the lights between two guests |
 | `npm run test:xr` | Working from a distance. Stereo emulator, controller, hand, virtual tablet, camera picture checks, payment, a three-guest wedding, award and desktop return |
 | `npm run test:profile` | Workload report in `test-results/profile.json` |
@@ -56,6 +58,18 @@ The [service tests](../tests/service.test.mjs) now check distinct locks, alterna
 The [browser exercise](../tests/services.mjs) taps through washing, a 65 mm crop, a bob with an accessory and copper waves. Mouse and touch each earned $161 in tips and finished with $593, including the house bonus. The test advances the train clock and reloads the page to check the missed wish. The stereo controller test uses a local nozzle pass, taps the card and checks the two-ring override. A separate four-client stereo run used section actions, controller and hand input, a training purchase, a combined wash and mask, four bells and four reveals. The four 100% results earned $187 in tips. The next guest started with an empty dish.
 
 The build gate passed 32 Blood and 88 Node tests. The browser, software WebGL smoke, 210 engine and 50 host tests, and 300 native stereo frames passed. The four profiling runs each hit 360 of 360 basin samples, reused the idle field and held at 4,032 KiB with no GL errors.
+
+### 3. Mirror reveal and tracking loss
+
+Turning Amina toward the mirror left her pearls on the chair alone. The veil comb could sit 44 cm behind the reflected face, a working tilt hid the eyes and turning off the mirror presented the back of the head. A close view from above also showed a patch of scalp at the part with no lock within 9 mm. Staggering the first row of roots closed it. The [draw tests](../tests/reveal.test.mjs) check the moving reflection, the fit of the headband, detail switching, undo and loose hair on the cape. A second sweep after the change found no hidden hits in the two face grids and 5,076 edits in 9,408 tool probes, with no empty scores or missed tool and angle combinations.
+
+The [reveal test](../tests/reveal.mjs) checks the receipt after a raised, tilted chair at 0.99, 1.34 and 1.84 m eye heights. It uses both preferred hands, controllers, tracked hands and a covered mirror. All 384 scalp guides were clean after a rinse. Expiring with shampoo still in the hair kept the lather and stowed the basin. On the desktop GPU the darkest sampled cheek across eight skin tones and four lights measured 66 out of 255, the brightest 204. The dimmer cheek retained at least 70% of the other cheek's brightness. The [appointment stills](ART.md#recreate-the-gallery-and-films) follow one client through an emulated right-hand tint stroke on 83 locks and a 100% finish.
+
+For the [tracking exercise](../tests/tracking.mjs), the emulated Quest 3 kept its input source and gamepad while `getPose` returned null for that controller's grip and aim. The old build walked 0.734 m in 713 ms on a deflected stick and cut 52 locks at the last pose on a new press. The corrected build stayed still at rest and stopped an active walk or smooth turn immediately. Either pose restored movement. Neither the close scissors nor the distance tool cut until release and a new press. One missing frame kept the comb and its pass, and the other controller could still snap once per push.
+
+The release passed 34 Blood game tests, 93 Node tests, 212 Blood XR engine tests, 50 host tests and 300 native stereo frames. All browser suites passed, including an additional left-handed tracking run. Software WebGL passed the first appointment and graphics checks. Each of the four desktop profiles hit 360 of 360 basin targets, reused the idle field and held at 4,032 KiB with no GL errors. In eleven paired runs of 1,200 moving-chair steps with the veil, the median thread CPU time per step went from 0.369 ms to 0.355 ms. This isolates the simulation, including accessory fitting.
+
+For the mirror workload, the emulator held the three-second reveal pose with copper waves and a pearl band. Three 360-frame runs on Balanced at 1920 × 1080 across both eyes kept the earlier 16 draws and 319,000 triangles per eye, with no WebAssembly memory growth or GL errors. GPU timer samples on the Radeon 780M measured 5.70–5.73 ms median and 5.74–5.77 ms p95 per stereo render, compared with 5.74 and 5.80 ms before this round. Median browser frame intervals ranged from 16.7 to 23.9 ms under varying load. Device timing and comfort still need physical testing.
 
 ## Desktop workload measurements
 

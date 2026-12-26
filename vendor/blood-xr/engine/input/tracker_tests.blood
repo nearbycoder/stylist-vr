@@ -146,6 +146,34 @@ test "once a headset gazes, a pinch selects along the gaze and only once" {
     assert e.select_down == 4
 }
 
+test "a connected controller needs a pose even if its stick and buttons still report" {
+    let b = blank()
+    let t = Tracker.new()
+    let e = Edges {}
+    let w = hand_word(LEFT)
+    put_controller(mut b, LEFT, RELAXED.at, 0.0, 1.0)
+    b[w + bxr.abi.HAND_STICK_Y] = -1.0
+    tick(mut t, b, LEFT, mut e)
+    assert t.left().tracked && t.left().stick.y < -0.9
+    b[w + bxr.abi.HAND_TRACKED] = 0.0
+    b[w + bxr.abi.HAND_TRIGGER] = 1.0
+    run(mut t, b, LEFT, mut e, 5)
+    assert !t.left().tracked && t.left().live && t.left().grab.held
+    assert t.left().stick == math.Vec2.ZERO && !t.left().select.held
+    b[w + bxr.abi.HAND_TRIGGER] = 0.0
+    for bits in [bxr.abi.TRACKED_AIM, bxr.abi.TRACKED_GRIP] {
+        b[w + bxr.abi.HAND_TRACKED] = bits.to_f32()
+        tick(mut t, b, LEFT, mut e)
+        assert t.left().tracked && t.left().stick.y < -0.9
+        assert t.left().grip.pos == RELAXED.at.pos
+    }
+    assert e == Edges { grab_down: 1 }
+    b[w + bxr.abi.HAND_TRACKED] = 0.0
+    run(mut t, b, LEFT, mut e, 60)
+    assert !t.left().live && t.left().stick == math.Vec2.ZERO
+    assert e == Edges { grab_down: 1, grab_up: 1, cancelled: 1 }
+}
+
 test "a hand that vanishes briefly keeps hold, and one that stays away cancels" {
     let b = blank()
     let t = Tracker.new()

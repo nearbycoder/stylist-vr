@@ -314,6 +314,7 @@ pub fn Hair.touch(mut h: Hair, a: Stroke) -> u64 {
             stirred = true
         }
     }
+    if count > 0 { h.refit = true }
     if count > 0 || stirred {
         if a.serial != 0 && (a.tool == COMB || a.tool == BRUSH || a.tool == GATHER) { h.pending_comb = true }
         h.wake()
@@ -327,6 +328,7 @@ fn Hair.finish_comb(mut h: Hair) {
     for i in 0..h.locks.len() {
         if h.locks[i].comb_x == 0.0 && h.locks[i].comb_y == 0.0 { continue }
         h.locks[i].shape(i,false)
+        h.refit = true
         h.wake()
     }
 }

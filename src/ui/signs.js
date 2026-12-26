@@ -422,12 +422,25 @@ export class Board extends Sign {
     this.until = performance.now() + 2600 + text.length * 34
     this.dirty = true
   }
-  account({ title, rows, total, foot, shown }) {
+  account({ title, score, comment, rows, total, foot, shown }) {
     const { ctx } = this
     ctx.textAlign = 'left'
     ctx.fillStyle = '#fff'
     this.font(68, 700)
-    ctx.fillText(title, 60, 104, 1080)
+    ctx.fillText(title, 60, 104, 805)
+    if (score !== null) {
+      ctx.fillStyle = gold
+      ctx.textAlign = 'right'
+      ctx.fillText(score + '%', 1140, 104, 250)
+    }
+    if (comment && !rows.length) {
+      ctx.fillRect(60, 154, 1080, 3)
+      ctx.fillStyle = paper
+      ctx.textAlign = 'left'
+      this.font(60, 500)
+      wrap(ctx, '“' + comment + '”', 60, 272, 1080, 80, 4)
+      return
+    }
     const line = (label, amount, y, size) => {
       ctx.textAlign = 'left'
       this.font(size, 600)
@@ -476,7 +489,7 @@ export class Board extends Sign {
     if (this.bill && !this.lesson) {
       const step = Math.min(this.bill.rows.length + 2, Math.floor((now - this.bill.from) / 430))
       if (step !== this.bill.shown) {
-        if (step > 0 && step <= this.bill.rows.length + 1) this.g.sound.coin(step)
+        if (this.bill.total && step > 0 && step <= this.bill.rows.length + 1) this.g.sound.coin(step)
         this.bill.shown = step
         this.dirty = true
       }

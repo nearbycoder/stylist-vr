@@ -339,7 +339,7 @@ export class Runtime {
       if (redraw) this.emit('tool')
       return
     }
-    const rinse = [13, 14, 15, 16].includes(s.tool)
+    const rinse = !this.booked && [13, 14, 15, 16].includes(s.tool)
     const atBasin = this.e.controls[38] === 1
     this.e.controls[38] = +rinse
     if (rinse && !atBasin) {
@@ -554,6 +554,7 @@ export class Runtime {
   }
   finish() {
     this.input.cancel()
+    if (this.handsOn) this.hands.cancel()
     const receipt = this.studio.finish()
     if (!receipt) {
       this.notice('Style the hair first, then finish the visit.')
@@ -561,6 +562,15 @@ export class Runtime {
     }
     this.inspecting = false
     this.e.controls[46] = 0
+    // The clock can expire mid-wash or with the desk open. Clear the view
+    // on every route to checkout without changing the client's actual hair.
+    if (this.handsOn) {
+      this.hands.empty()
+      if (this.panelOpen) this.togglePanel()
+    } else if (this.e.controls[38]) {
+      this.e.controls[38] = 0
+      this.e.controls[2] = this.oldPitch || 0
+    }
     if (this.xr && !this.handsOn && !this.panelOpen) this.togglePanel()
     this.persist()
     if (this.handsOn) {

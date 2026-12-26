@@ -37,6 +37,7 @@ struct Speck {
     seed: f32 = 0.0
     strand: bool = false
     landed: bool = false
+    resting: math.Quat = math.Quat.IDENTITY
     /// On the floor, in the room rather than around the turning chair.
     swept: bool = false
     flake: bool = false
@@ -188,6 +189,19 @@ fn over_cape(p: math.Vec3) -> bool {
     x*x + z*z <= 1.0
 }
 
+/// Find the cloth tangent once, at contact. The same angle in room space
+/// can lie flat at the collar but stand straight up on a shoulder.
+fn on_cloth(p: math.Vec3, angle: f32) -> math.Quat {
+    let depth = -p.y
+    let ring = cape_at(depth)
+    let x = p.x / (ring.x + 0.007)
+    let z = (p.z - ring.z) / (ring.y + 0.007)
+    let rise = cape_at(depth - 0.01).sub(cape_at(depth + 0.01))
+    let up = v(rise.x*x,0.02,rise.y*z + rise.z)
+    let across = v(ring.x*z,0.0,-ring.y*x)
+    frame_of(up.cross(across),up).mul(math.Quat.from_rotation_z(angle))
+}
+
 fn Speck.tick(mut p: Speck, dt: f32, floor: f32) {
     p.life -= dt
     if p.landed || p.life <= 0.0 { return }
@@ -224,6 +238,7 @@ fn Speck.tick(mut p: Speck, dt: f32, floor: f32) {
         // Long pieces drape down the cloth. Short ones lie as they fall.
         let long = sat(p.size.y * 0.3)
         p.angle = (0.84 + p.seed * 1.55) * (1.0 - long) + (p.seed - 0.5) * 0.95 * long
+        p.resting = on_cloth(p.pos,p.angle)
         p.landed = true
     }
 }
@@ -245,11 +260,11 @@ fn Game.debris(mut g: Game, mut w: bxr.World, chair: bxr.input.Pose, dt: f32, mi
             w.set_shown(p.image,false)
             continue
         }
-        let tilt = if p.landed { 0.69 - 0.44 * sat(p.size.y * 0.3) } else { p.seed - 0.5 }
         let pose = if p.swept {
             bxr.input.Pose { pos: p.pos,rot: math.Quat.from_rotation_y(p.angle).mul(math.Quat.from_rotation_x(1.5707963)) }
         } else {
-            chair.compose(bxr.input.Pose { pos: p.pos, rot: math.Quat.from_euler(.Yxz,p.seed * 2.4,tilt,p.angle) })
+            let rot = if p.landed { p.resting } else { math.Quat.from_euler(.Yxz,p.seed * 2.4,p.seed - 0.5,p.angle) }
+            chair.compose(bxr.input.Pose { pos: p.pos,rot })
         }
         let size = p.size.scale(sat(p.life * (if p.strand { 2.45 } else { 5.35 })))
         place(mut w,p.body,pose,size,c[13],true)

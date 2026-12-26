@@ -73,7 +73,13 @@ fn Hair.station(mut h: Hair) {
         let shape = l.style
         let wash = h.posture.basin && shape.length > 0.12 && !shape.clipped && shape.braid == 0
         if wash {
-            if (l.bath-h.posture.sine).abs() > 0.012 { h.locks[i].bathe(i,h.posture) }
-        } else if l.bath < 1.1 { h.locks[i].shape(i,false) }
+            if (l.bath-h.posture.sine).abs() > 0.012 {
+                h.locks[i].bathe(i,h.posture)
+                h.refit = true
+            }
+        } else if l.bath < 1.1 {
+            h.locks[i].shape(i,false)
+            h.refit = true
+        }
     }
 }

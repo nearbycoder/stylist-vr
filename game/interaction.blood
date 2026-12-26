@@ -47,7 +47,7 @@ fn Game.xr_tools(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, fresh: bool)
     }
     let was = g.active
     let a = actors[g.hand]
-    let bits = f.hands[0].buttons | f.hands[1].buttons
+    let bits = g.hands.buttons(f,0) | g.hands.buttons(f,1)
     if bits & bxr.abi.BTN_SECONDARY != 0 && g.buttons & bxr.abi.BTN_SECONDARY == 0 { g.feedback[17] = 2.0 }
     if bits & bxr.abi.BTN_PRIMARY != 0 && g.buttons & bxr.abi.BTN_PRIMARY == 0 { g.feedback[17] = 1.0 }
     g.buttons = bits

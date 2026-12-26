@@ -167,6 +167,29 @@ fn reflect(p: bxr.input.Pose) -> bxr.input.Pose {
     }
 }
 
+/// Enlarge everything worn by the client around the same reflected head.
+/// Loose objects, the salon and hands stay at their optical distance.
+@derive(Copy)
+struct Mirror {
+    live: bool
+    zoom: f32
+    offset: math.Vec3
+}
+
+fn Mirror.at(head: bxr.input.Pose, live: bool, near: f32) -> Mirror {
+    let center = reflect(head).pos
+    let zoom = 1.0 + 0.42 * near
+    let target = center.lerp(v(0.0,1.13,-1.84),near)
+    Mirror { live,zoom,offset: target.sub(center.scale(zoom)) }
+}
+
+fn Mirror.place_image(m: Mirror, mut w: bxr.World, e: bxr.Entity, p: bxr.input.Pose, size: math.Vec3, param: f32) {
+    if !m.live { w.set_shown(e,false); return }
+    let image = reflect(p)
+    image.pos = image.pos.scale(m.zoom).add(m.offset)
+    place(mut w,e,image,size.mul(v(m.zoom,m.zoom,-m.zoom)),param,true)
+}
+
 fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     let c = g.config
     let xr = f.mode == bxr.abi.MODE_VR
@@ -184,6 +207,22 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     }
     if xr {
         g.loco.settings = bxr.interact.Settings.from_numbers(c[7],c[8],1.12,1.0,0.0)
+        // Losing both poses must stop the stick's motion ramp immediately.
+        // A press begun out of sight needs a release in either tool mode.
+        for h in 0..2u64 {
+            let state = g.tracker.hands[h]
+            let device = f.hands[h]
+            let controller = device.kind == bxr.abi.HAND_CONTROLLER
+            if controller && !state.tracked {
+                if h == 0 { g.loco.walk = bxr.interact.Walk.new() }
+                // Snap turns have no momentum. Keep the latch for the other
+                // stick, which can also steer when walking is disabled.
+                let other_steers = if c[7] < 2.0 { h == 0 } else { g.tracker.hands[1-h].stick.x != 0.0 }
+                if !other_steers && g.loco.settings.turning == .Smooth { g.loco.turn = bxr.interact.Turn.new() }
+            }
+            let held = state.select.held || state.grab.held || device.buttons & (bxr.abi.BTN_PRIMARY | bxr.abi.BTN_SECONDARY) != 0
+            g.hands.wait_release[h] = controller && (!state.tracked || g.hands.wait_release[h] && held)
+        }
         // Pinches and open palms belong to the hair, never to walking.
         let working = c[64] > 0.5
         g.loco.hand_teleport = !working
@@ -240,22 +279,21 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     g.expression = expression
     let light: f32 = if c[13] < -0.1 { 2.0 } else if c[13] > 0.46 { 3.0 } else if c[13] > 0.1 { 1.0 } else { 0.0 }
     for e in [g.items[FACE],g.items[FACE + REFLECT]] { w.set_color(e,expression.muscles()) }
-    let glass = reflect(head).pos
     let near = sat(c[100]) * sat((head.pos.z.abs() - 0.5) * 4.0)
+    let glass = Mirror.at(head,face && mirror,near)
     for i in CHAIR..=HAIR {
         let pose = if i <= CAPE { chair } else { head }
         let param = if i == FACE { expression.face(g.hair.beard,light) }
             else if i == EYES { expression.eyes(light) } else { c[13] }
         // The cape rises and falls with the breath under it.
         let size = if i == CAPE { v(1.0 + 0.0022 * presence.breath,1.0 + 0.0016 * presence.breath,1.0 + 0.0058 * presence.breath) } else { math.Vec3.ONE }
-        place(mut w,g.items[i],pose,size,param,face)
-        // The mirror brings a face closer when the whole room is watching it.
-        let image = reflect(pose)
-        if near > 0.001 {
-            image.pos = image.pos.sub(glass).scale(1.0 + 0.42 * near).add(glass.lerp(v(0.0,1.13,-1.84),near))
-            size = size.scale(1.0 + 0.42 * near)
-        }
-        place(mut w,g.items[i + REFLECT],image,size.mul(v(1.0,1.0,-1.0)),param,face && mirror)
+        // Spend the detailed ribbon mesh on the face in the glass for the
+        // close-up. Both meshes keep their slots and share the same guides.
+        let swap = i == HAIR && glass.live && near > 0.72
+        let direct = if swap { i + REFLECT } else { i }
+        let reflected = if swap { i } else { i + REFLECT }
+        place(mut w,g.items[direct],pose,size,param,face)
+        glass.place_image(mut w,g.items[reflected],pose,size,param)
     }
     let decor = bxr.input.Pose.IDENTITY
     // For the reveal the house lights sink and the chair stays lit.
@@ -264,12 +302,15 @@ fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         let show = if i == COVER { !mirror } else if i == BACKDROP { mirror } else { true }
         place(mut w,g.items[i],decor,math.Vec3.ONE,house,show && scene != 1 && !(opening && i == TRAY))
     }
-    g.ornament(mut w,head,face,mirror)
+    g.ornament(mut w,head,face,glass)
     let stand = bxr.input.Pose { pos: v(0.0,0.0,-g.distance),rot: math.Quat.IDENTITY }
     place(mut w,g.items[BASE],stand,v(1.0,std.f32.max(0.18,g.height-0.79),1.0),c[13],scene == 0 && !opening)
     place(mut w,g.items[BASIN],chair,math.Vec3.ONE,c[13],scene == 0 && c[38] > 0.5)
-    if g.hair.dirty { g.pins.match_hair(g.hair) }
-    g.pins.place_on(mut w,head,c[13],face,mirror)
+    if g.hair.refit {
+        g.pins.match_hair(g.hair)
+        g.hair.refit = false
+    }
+    g.pins.place_on(mut w,head,c[13],face,glass)
     let view = f.head.rot.conjugate().mul(head.rot)
     g.practice[0].view = view
     g.practice[1].view = view

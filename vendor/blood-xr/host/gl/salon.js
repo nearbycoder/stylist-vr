@@ -172,8 +172,9 @@ void main(){
     here.yz+=weight*(vec2(c*shaft.x+s*shaft.y,c*shaft.y-s*shaft.x)-shaft);
   }
 #else
-  if(a_uv.y>=19.) {
+  if(a_uv.y>=19. && a_uv.y<21.) {
     // A pinned comb follows the head while the hem hangs vertically.
+    // The mentor's moving jaw is packed into material 23, not the veil.
     vec2 offset=here.yz-vec2(-.038,-.204);
     float c=turn(vec3(0.,1.,0.)).y;
     float s=turn(vec3(0.,0.,sign(i_scale.z))).y;
@@ -396,6 +397,10 @@ void main(){
   facing*=facing*(1.6-.6*facing);
   float fill=sat(.53+.47*dot(N,vec3(.5,.12,.84)));
   result=base*(vec3(.235,.205,.21)+facing*vec3(.90,.88,.86)+fill*vec3(.19,.17,.165));
+  // Soft bounce from the mirror surround. Preserve the key side and
+  // taper the fill before pale skin loses its highlights under bright bulbs.
+  float bounce=(1.-smoothstep(.07,.36,depth))*fill*(1.-k);
+  result+=base*vec3(.22,.235,.26)*bounce;
   // Oil on the forehead, nose, cheekbones and chin, over a matte base.
   float ndh=sat(dot(N,H));
   float t=band(here.x,.034)*smoothstep(-.085,-.02,here.y)+.75*band(abs(here.x)-.046,.024)*band(here.y+.012,.022);
@@ -517,8 +522,9 @@ void main(){
     disk+=gold*vec3(.041,.023,.007)*(.55+.15*fibers);
     disk*=1.-.73*smoothstep(.81,.98,radius);
     disk=mix(disk,vec3(.003,.002,.003),pupil);
-    vec3 white=vec3(.65,.57,.51)*(.40+.56*ndv+.18*k);
+    vec3 white=vec3(.57,.51,.47)*(.37+.46*ndv+.21*k);
     result=mix(white,disk,ring);
+    result*=clamp(1.+.65*ev,.75,1.12);
     result*=.39+.61*smoothstep(-.003,.004,-here.y);
     vec2 q=iris+vec2(.35,-.29)+details.zw*.125;
     result+=vec3(2.)*(1.-smoothstep(.075,.138+edge*.52,length(q)));
@@ -691,11 +697,18 @@ void main(){
   // a scalp frame, so they stay in the same place in both eyes and the mirror.
   vec3 radius=vec3(localPos.x,max(0.,localPos.y)*.79,localPos.z+.009);
   envelope=turn(normalize(radius+vec3(.0001))*sign(i_scale.xyz));
-  vec3 wing=normalize(cross(tangent,envelope)+vec3(.00001));
-  vec3 outward=normalize(cross(wing,tangent));
+  // Where a curl points out of the scalp the cross product goes through
+  // zero. Let its followers gather there instead of flipping a full width.
+  vec3 wing=cross(tangent,envelope);
+  vec3 outward=cross(wing,tangent);
+  // The mirrored scalp frame reverses handedness.
+  wing*=sign(i_scale.z);
   float seed=a_uv.x;
   float facial=step(383.5,a_pos.x);
   float fresh=step(1.5,info.w)*(1.-facial)*smoothstep(.069,.154,cut);
+  // Separate the ends of scissor layers. A measured blunt bob and
+  // clipper line keep their square edge at the guide's cut point.
+  float layered=fresh*(1.-step(3.5,info.w));
   float silk=1.-root.w;
   float fine=1.-smoothstep(.1,.6,a_normal.z);
   float tied=step(1.5,info.y);
@@ -705,12 +718,12 @@ void main(){
   float wave=sin(seed*36.7+t*(8.+14.*curl))*(.10+.39*knots+.15*fine)*silk*(1.-shortness);
   float diameter=node.w*mix(.94,1.1,sin(seed*117.)*.5+.5);
   float nearRoot=smoothstep(0.,mix(.125,.16,facial),t);
-  float atEnd=smoothstep(mix(.72+seed*.17,.942+.046*seed,fresh),1.,t);
+  float atEnd=smoothstep(mix(.72+seed*.17,.942+.046*seed-.096*layered,fresh),1.,t);
   diameter*=mix(.66,.24,facial)*(1.-nearRoot)+nearRoot;
   // Keep the followers separated while tapering the width of each tip.
-  float free=(1.-facial)*(1.-tied)*(1.-fresh)*silk*smoothstep(.06,.20,cut);
+  float free=(1.-facial)*(1.-tied)*(1.-fresh+.40*layered)*silk*smoothstep(.06,.20,cut);
   float combed=smoothstep(.55,.99,t)*free;
-  float taper=1.-mix(.97,.24,fresh)*atEnd;
+  float taper=1.-mix(.97,.24+.63*layered,fresh)*atEnd;
   taper*=1.-combed*mix(.73,.19,fine);
   diameter*=mix(1.,.12,shortness);
   if(i<384){
@@ -721,9 +734,11 @@ void main(){
   // Lathered hair swells and loses its separate strands.
   diameter*=1.+.75*max(0.,info.x)*(1.-.5*t);
   float offset=(a_normal.x*1.32+wave)*mix(.51,1.,nearRoot)*(1.-facial);
-  float winding=min(30./max(.12,cut), (43.+curl*63.))*(.78+.28*seed);
+  // Resolve a turn even on the 18-segment reflected ribbons.
+  float winding=min(19./max(.12,cut), (36.+curl*41.))*(.78+.28*seed);
   float twist=seed*23.4+t*cut*winding;
-  float ring=smoothstep(.38,.96,curl)*mix(.127,.6,fine)+.19*fly;
+  float coil=smoothstep(.37,.84,curl)*smoothstep(.078,.17,cut);
+  float ring=coil*mix(.09,.39,fine)+.12*fly;
   float fuzz=fly*mix(.16,.72,seed)*silk;
   float edge=(a_normal.y+fuzz)*nearRoot+ring*sin(twist)*nearRoot;
   float rootWidth=mix(1.18,1.,smoothstep(0.,.069,t));
@@ -748,19 +763,26 @@ void main(){
   float bank=seed*92.3+cut*t*12.;
   edge+=spread*(.82*cos(bank)+.32*fly);
   offset+=spread*(.75*sin(bank)+.22*a_normal.x);
-  float loosen=mix(taper,1.,free);
+  float bundle=1.-.43*coil;
+  float loosen=mix(taper,1.,free)*bundle;
   if(!wisp && i<384) {
     // Use the helix tangent for silk highlights and the ribbon axis.
     // Follower curls turn independently of their guide in both eyes.
     float rate=diameter*loosen*ring*winding*nearRoot;
-    float duv=diameter*spread*9.;
-    tangent=normalize(tangent+wing*(cos(bank)*duv-rate*sin(twist))
+    float duv=diameter*spread*9.*bundle;
+    // Below the crown, let the highlight follow the fall of the whole
+    // curl as well as the individual hair passing around the helix.
+    vec3 fall=turn(vec3(0.,-1.,0.))*(.53*coil*smoothstep(.0,.08,.125-localPos.y));
+    tangent=normalize(tangent+fall+wing*(cos(bank)*duv-rate*sin(twist))
         +outward*(rate*cos(twist)-duv*sin(bank)));
     left=normalize(cross(tangent,eye)+vec3(.000001));
   }
+  // Guide positions already include the reveal magnification. Expand the
+  // ribbon widths and strand offsets by the same amount in world space.
+  diameter*=i_scale.x;
   p+=left*diameter*across*a_normal.z*rootWidth*taper;
   p+=diameter*loosen*(wing*(offset+ring*cos(twist)*nearRoot)+outward*edge);
-  p+=outward*(.0004*sin(11.*t+seed*7.)*nearRoot);
+  p+=outward*(.0004*i_scale.x*sin(11.*t+seed*7.)*nearRoot);
   if(info.x>0.||info.z!=0.||traced>.1){
     // Evaluate soap in head space at the expanded surface. This keeps
     // bubbles coherent across adjacent ribbons, eyes and reflections.
@@ -777,7 +799,7 @@ void main(){
   normal=tangent;
   covered=i<384?beneath(localPos):0.;
   here=vec3(across,t,seed+2.*facial);
-  details=vec4(root.w,mid.w,info.x,info.z);
+  details=vec4(root.w,mid.w*(1.-.38*coil),info.x,info.z);
   finishVertex(p);
 }
 `

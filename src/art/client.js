@@ -348,17 +348,24 @@ export function portrait([header, data, chart], client = {}, quality = 1) {
       )
     }
   }
-  // Upper teeth sit just behind the seam, seen only when the client talks.
+  // Six visible upper teeth follow the smile. Two facets on each let the
+  // edges turn away from the light without dark gaps across the mouth.
   const seam = points[SEAM]
-  for (let i = -6; i < 6; i++) {
-    const tooth = (x, y) => [x, seam[1] + y, seam[2] - 0.0013 - 25 * x * x]
-    const a = i * 0.0029 + 0.0001,
-      b = (i + 1) * 0.0029 - 0.0001
-    accessories.face(
-      [tooth(a, -0.0024), tooth(b, -0.0024), tooth(b, 0.0092), tooth(a, 0.0092)],
-      0xe6ddd0,
-      M.paint,
-    )
+  const edges = [-0.0174, -0.0126, -0.0071, 0, 0.0071, 0.0126, 0.0174]
+  for (let i = 1; i < edges.length; i++) {
+    const a = edges[i - 1],
+      b = edges[i]
+    const tooth = (side, top) => {
+      const x = (a + b) / 2 + side * ((b - a) / 2 - (top ? 0.00002 : 0.00006))
+      const y = top ? 0.0092 : -0.0026 + 0.00033 * Math.abs(side) + 4.8 * x * x
+      return [x, seam[1] + y, seam[2] - 0.0013 - 25 * x * x - 0.00016 * Math.abs(side)]
+    }
+    for (const k of [-1, 0])
+      accessories.face(
+        [tooth(k, false), tooth(k + 1, false), tooth(k + 1, true), tooth(k, true)],
+        0xefe6da,
+        M.paint,
+      )
   }
   const faceMesh = skinMesh.finish()
   if (chart) {

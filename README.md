@@ -4,7 +4,7 @@
 
 Velour is an open-source salon simulator written in [Blood](https://blood-lang.org) and [Blood XR](https://github.com/nearbycoder/blood-xr). Run a small salon, work to a client's reference, or put on headphones and comb through a head of curls. The website, WebXR world, desktop and mobile game all ship together.
 
-[![In-game view of the styling chair](public/art/look-0-scene.webp)](https://nearbycoder.github.io/stylist-vr/play.html)
+[![Amina smiles in the salon chair with auburn waves, peach tips and a pearl headband](public/art/appointment-after.webp)](https://nearbycoder.github.io/stylist-vr/play.html)
 
 ## Take your first appointment
 

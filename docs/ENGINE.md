@@ -18,6 +18,8 @@ The [instrument tray](../game/rack.blood) is an XR-only part of the calibrated w
 
 Player height is a lift on the tracking rig (word 91). Reach (word 92) moves the hands out along the arm, growing with the distance from the shoulder. Joystick movement uses Blood XR's locomotion. `walk_round` keeps the player out of the furniture but never resists a real step. `gather_station` folds the props away during a walk and places them around the player again beside the chair.
 
+The local [Blood XR tracker](../vendor/blood-xr/engine/input/tracker.blood) accepts either a grip or an aim pose from an immersive controller. If both disappear, the tracker freezes the hold for up to 350 ms and zeros the stick. Velour stops the motion ramp and waits for release before a trigger or grip can act again. A touch tool such as the comb can resume the same pass. Flat controls, pointers and hand joints keep their own tracking rules.
+
 [Lesson](../src/host/lesson.js) reads the same reports. Its steps are in [content/lesson.js](../content/lesson.js), and each one waits for the action itself, not a button.
 
 ## Clients and staging
@@ -26,7 +28,9 @@ Player height is a lift on the tracking rig (word 91). Reach (word 92) moves the
 
 A voice plays from the client's mouth through an HRTF panner. An analyser on the same clip opens the jaw. `mouth` in [client.js](../src/art/client.js) weights each point of the shared head by its distance along the skin to either lip, so touching lips part cleanly. It finds the inside of the mouth by following the closed loop of edges where the lips meet. The jaw weight shares a vertex channel with the complexion's depth.
 
-[Reveal](../src/host/reveal.js) directs the mirror moment on a fixed list of beats. The visit is settled at the bell, so leaving halfway costs nothing. [reactions.js](../content/reactions.js) turns the grade, the state of the hair and how the visit was handled into a mood and a list of spoken lines. An open brief is task kind 13, judged by `Hair.match_mood` on the whole head.
+[Reveal](../src/host/reveal.js) directs the mirror moment on a fixed list of beats. The visit is settled at the bell or at time expiry, so leaving halfway costs nothing. The chair clears the line of sight from the tracked eye height to the glass and then the receipt. [reactions.js](../content/reactions.js) turns the grade, the state of the hair and how the visit was handled into a mood and a list of spoken lines. An open brief is task kind 13. `Summary.match_mood` uses `Hair.styled_share` to assess how much of the current look has changed.
+
+[Fasteners](../game/fasteners.blood) reuse the last fit until an edit, load or change in the resting hair shape. Loose ends settle along the slope of the cape and are swept off at checkout.
 
 [Expression](../game/expression.blood) moves the eyes, brows, cheeks and lips. The scan has a blink and a smile. The rest is computed in the skin's vertex shader from where a point sits on the shared head, and its three amounts travel in the instance tint, which skin has no other use for.
 
@@ -37,7 +41,7 @@ A voice plays from the client's mouth through an HRTF panner. An analyser on the
 ## Frame data
 
 1. The host fills Blood XR's view and input words. Flat mode unprojects an off-center pointer ray through the camera. WebXR uses the runtime's eye, aim, grip and hand poses. The game control block includes chair targets, comfort settings, tool, section and brush radius.
-2. Blood updates the tracking rig, locomotion, chair and hair. The chair and reflected client each use explicit transforms. A mirrored mesh changes handedness around a common plane. Both sides sample the same hair. The mirrored room behind the opening is modeled scenery. This avoids rendering a second full scene into a texture.
+2. Blood updates the tracking rig, locomotion, chair and hair. The [mirror](../game/world.blood) reflects the client, chair, fasteners and jewelry about a common plane and magnifies them around the same head. Both views sample the same hair. The detailed mesh follows the face into the glass during the close-up, keeping the triangle budget constant. The mirrored room behind the opening is modeled scenery.
 3. [interaction.blood](../game/interaction.blood) intersects the input ray with the angled tablet and the visible hair polyline segments in head space. The nearest candidate respects head, neck and cape occlusion. Blood reports the lock position, local motion, active hand, twist, section and tablet coordinates. The JS input layer applies the tool only when the gesture is active and the contact is valid.
 4. [strands.blood](../game/strands.blood) exports one row per guide, 21 RGBA texels per row. `salon_report` writes directly into a reserved buffer. One nearest-filtered RGBA32F update supplies both eyes. The renderer draws the Blood XR instance list with the same poses in both presentations.
 5. On release, the host commits one undo operation for the whole gesture. Motion between sparse pointer samples is subdivided. Blood deduplicates single-pass tools by a stroke serial. A repeated brush can move the same lock without multiplying its work credit.
