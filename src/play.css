@@ -725,6 +725,30 @@ body {
   white-space: normal;
   box-shadow: 0 4px 30px #0006;
 }
+#desk-caption {
+  flex: none;
+  padding: 8px 14px;
+  background: #29141afa;
+  color: var(--pale);
+  font-size: 0.86em;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+#desk-caption:empty {
+  display: none;
+}
+#bench #desk-caption {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  width: max-content;
+  max-width: min(430px, 100vw - 108px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
 #toast.visible {
   opacity: 1;
   transform: translate(-50%, 0);
@@ -1906,7 +1930,21 @@ input[name] {
     padding-inline: 3px;
   }
 }
-@media (max-height: 615px) and (min-width: 610px) {
+@media (max-width: 500px) {
+  .pills[aria-label='Radio'] {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .pills[aria-label='Radio'] button {
+    grid-column: span 2;
+    white-space: normal;
+    padding-inline: 4px;
+  }
+  .pills[aria-label='Radio'] button:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+}
+@media (max-height: 615px) and (min-width: 560px) {
   body {
     --top: 50px;
     --edge: 13px;
@@ -1998,6 +2036,32 @@ input[name] {
   }
   #tip {
     display: none;
+  }
+  #toast,
+  #toast.visible {
+    max-width: min(28vw, 192px);
+    top: 172px;
+    left: var(--edge);
+    padding: 6px 10px;
+    transform: none;
+    font-size: 0.74em;
+    border-radius: 14px;
+  }
+  #bench #desk-caption {
+    width: min(430px, 100vw - 296px);
+    left: calc(50% + 32px);
+    padding: 6px 9px;
+    font-size: 0.77em;
+  }
+}
+@media (max-height: 354px) and (min-width: 560px) and (max-width: 679px) {
+  #actions {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+  }
+  #actions .control {
+    height: 27px;
   }
 }
 @media (max-height: 685px) and (max-width: 560px) {

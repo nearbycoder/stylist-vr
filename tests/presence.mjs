@@ -78,12 +78,15 @@ try {
   assert.match(flinch[1], /^knot/)
   assert.deepEqual(flinch.slice(2), [0, 1])
 
+  await waitFor((g) => g.sound.playing?.key === 'music/apricot', 'the salon groove should be playing')
+  await t.game((g) => g.preference('music', 1))
+  await waitFor((g) => g.sound.playing?.key === 'music/evening', 'an existing selection should still play')
   // One tap on the radio changes the record.
   const record = await t.game((g) => g.prefs.music)
   await t.reach('left', shelf(-0.208, 0.05, 0.1), 'tip')
   await t.reach('left', shelf(-0.208, 0.05, 0.01), 'tip')
   await t.frames(6)
-  assert.equal(await t.game((g) => g.prefs.music), (record + 1) % 4)
+  assert.equal(await t.game((g) => g.prefs.music), (record + 1) % 5)
   await waitFor((g) => g.sound.playing?.key === 'music/bossa', 'the next record should start')
   await t.reach('left', [-0.2, 1.25, -0.15], 'tip')
 
@@ -96,6 +99,11 @@ try {
   })
   // The mirror: the visit is settled at the bell, and told after the turn.
   assert.deepEqual(await t.game((g) => [g.reveal.on, !!g.booked, g.reveal.told]), [true, true, false])
+  assert.deepEqual(await t.game((g) => [g.hands.board.prompt, g.desk.caption?.text, !!g.sound.talk]), [
+    true,
+    'Ready for a look?',
+    false,
+  ])
   await waitFor((g) => g.reveal.t > 2.4, 'the chair should turn')
   const facing = await t.game((g) => [Math.cos(g.e.controls[0]), g.e.controls[100], g.hands.board.visible])
   assert(facing[0] < -0.99 && facing[1] > 0.95 && !facing[2], 'the client should face the mirror ' + facing)

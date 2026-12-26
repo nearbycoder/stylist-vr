@@ -1,5 +1,5 @@
 import { SHIFT, wishes } from '../../content/reactions.js'
-import { ambienceNames } from '../host/sound.js'
+import { ambienceNames, records } from '../host/sound.js'
 import { strokeCue, practiceHint, progressLine, marked } from '../../content/practice.js'
 import { groups, modes, recipes, tools, clients, personalities, locations } from '../../content/catalog.js'
 import { eventsFor, partyRole } from '../../content/events.js'
@@ -310,7 +310,11 @@ export function preferences(g) {
     toggle('mirror', 'Live reflection', 'Show the client’s back in the studio mirror.') +
     pick('quality', 'Hair detail', ['Light', 'Balanced', 'High']) +
     title('Sound & touch') +
-    range('volume', 'Tool volume') +
+    range('volume', 'Master volume') +
+    toggle('voice', 'Voices', 'Hear the front desk, clients and Odette. Instructions stay visible.') +
+    range('effects', 'Sound effects') +
+    pick('music', 'Radio', records) +
+    range('score', 'Music') +
     pick('ambience', 'Background', ambienceNames) +
     range('room', 'Room ambience') +
     range('haptics', 'Haptic strength') +

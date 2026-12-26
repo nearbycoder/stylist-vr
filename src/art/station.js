@@ -174,6 +174,7 @@ export function propKit(engine) {
   radio.box([0, 0, 0], [0.116, 0.068, 0.044], walnut, M.wood)
   radio.box([0, 0, 0.0222], [0.108, 0.06, 0.0015], 0x2a141c, M.leather)
   radio.box([-0.012, 0.0165, 0.0232], [0.08, 0.02, 0.0015], 0xf5e4c4, M.ceramic)
+  radio.box([-0.012, 0.0136, 0.0241], [0.077, 0.0116, 0.0003], 0x4b1726, M.leather)
   for (let i = 0; i < 13; i++)
     radio.box([-0.047 + i * 0.0058, 0.0225, 0.0241], [0.0006, i % 4 ? 0.003 : 0.006, 0.0004], 0x4b2430, M.ink)
   for (let i = 0; i < 7; i++)
@@ -193,7 +194,7 @@ export function propKit(engine) {
     M.gold,
     8,
   )
-  needle.box([0, 0, 0.0004], [0.0012, 0.0125, 0.0004], 0xffffff)
+  needle.box([0, 0, 0.0004], [0.0022, 0.0125, 0.0004], 0xffffff)
   monogram(title, [0, 0, 0], 0.17, { brass: 0xf3c98d })
   for (const [r, t] of [
     [0.112, 0.0032],

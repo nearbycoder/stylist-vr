@@ -82,7 +82,15 @@ The client reacts to the color, the cut, a knot you left or shampoo you forgot t
 
 ### The person in the chair
 
-Clients answer what you do. Run your fingers through their hair, go gently on knots, and watch their face at the end. What they say also appears on their card. Set the music under **Comfort → Radio** and **Music**, and turn voices off with **Voices**.
+Clients answer what you do. Run your fingers through their hair, go gently on knots, and watch their face at the end. Listen to their response or check their card.
+
+### Listening at the chair
+
+Tap the tangle request in **Copper waves**, the shampoo request in **Fresh start**, a haircut or a mood before you begin. When the room is quiet the front desk offers a short consultation. The host can also notice the last tangle or the last of the suds. The mirror invitation gives away no verdict. The fourth paid career client closes a shift.
+
+The same words appear above the tools or on the appointment card and tablet. In the headset the invitation appears briefly above the chair. The host leaves Odette's lesson and Relax sessions quiet. A busy conversation takes priority.
+
+Sound starts with an interaction. In **Settings** on a screen or **Comfort** in a headset, use **Volume** for the whole salon, **Voices** for speech, **Effects** for tools and bells, and **Music** for the record. **Radio** offers Off, Evening set, Bossa, Felt piano and Apricot Hour. Tap the shelf radio in VR to cycle through them. Your choices stay in the salon save. Muting voices keeps the front desk captions and the written instructions.
 
 ### Walking, height and reach
 

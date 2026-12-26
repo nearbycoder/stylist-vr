@@ -37,6 +37,9 @@ const activeEl = (e) => e.target.closest('button[data-action]')
 class StudioUI {
   constructor(game) {
     this.game = game
+    this.caption = document.createElement('div')
+    this.caption.id = 'desk-caption'
+    this.caption.setAttribute('role', 'status')
     this.category = game.tool.category
     this.shopTab = 0
     this.sheet = null
@@ -91,15 +94,18 @@ class StudioUI {
         btn('next', g.studio.advanceLabel, 'next', 'btn gold') +
         '</div>'
       : kitBar(g, this.category)
+    if (!this.sheet) $('bench').prepend(this.caption)
     const selected = $('bench').querySelector('.implement.selected')
     if (selected?.parentNode.scrollWidth > selected?.parentNode.clientWidth)
       selected.parentNode.scrollLeft = selected.offsetLeft - 80
   }
   show(key, refresh = false) {
     show(this, key, refresh)
+    $('sheet').querySelector('.sheet-heading')?.after(this.caption)
   }
   close() {
     hide(this)
+    $('bench').prepend(this.caption)
   }
   redraw() {
     if (this.sheet) this.show(this.sheet, true)
@@ -145,6 +151,10 @@ class StudioUI {
       this.close()
       if (value) this.door(false)
       if (!value) this.refresh()
+    } else if (key === 'desk') {
+      this.caption.textContent = value ? 'Front desk · ' + value : ''
+      if (g.hands) g.hands.card.dirty = g.hands.board.dirty = true
+      if (g.tablet) g.tablet.pending = true
     } else if (key === 'notice') {
       if (g.xr) g.tablet?.notice(value)
       if (g.handsOn) g.hands.board.notice(value)

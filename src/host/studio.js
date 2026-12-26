@@ -29,6 +29,7 @@ const initial = () => ({
     guide: true,
     coaching: false,
     volume: 0.72,
+    effects: 1,
     room: 0.31,
     ambience: 0,
     haptics: 0.7,
@@ -50,7 +51,7 @@ const initial = () => ({
     stature: 0,
     arm: 0,
     // The record on the radio, and how loud it plays.
-    music: 1,
+    music: 4,
     score: 0.5,
     panelSize: 1,
     eyeHeight: 0,

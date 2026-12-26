@@ -55,6 +55,7 @@ const HAS_CHAIR: u32 = 128
 const HAS_HAIR: u32 = 256
 const HAS_BUTTONS: u32 = 512
 const HAS_RADIO: u32 = 1024
+const HAS_CAPTION: u32 = 2048
 
 const POTS: u64 = 24
 
@@ -811,10 +812,10 @@ fn Game.furnish(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, side: f32, ho
     if g.has(HAS_RACK) { g.lay_rack(mut w,rack_pose(g.desk,side),f,hover,-1) }
     g.count_tips(mut w,f.dt,side)
     let set = radio_pose(g.desk,side)
-    let station = std.f32.clamp(c[99],0.0,3.0)
+    let station = c[99]
     let playing = station > 0.5
     place(mut w,g.items[RADIO],set,math.Vec3.ONE,0.0,g.has(HAS_RADIO))
-    let dial = bxr.input.Pose { pos: set.point(v(-0.030 + 0.020 * station,0.0135,0.0236)),rot: set.rot }
+    let dial = bxr.input.Pose { pos: set.point(radio_mark(station)),rot: set.rot }
     place(mut w,g.items[NEEDLE],dial,math.Vec3.ONE,0.0,g.has(HAS_RADIO) && playing)
     let shelf = g.has(HAS_CARD) || g.has(HAS_BELL) || g.has(HAS_CAMERA)
     place(mut w,g.items[SHELF],shelf_pose(g.desk,side),v(side,1.0,1.0),0.0,shelf)
@@ -830,8 +831,13 @@ fn Game.furnish(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, side: f32, ho
         place(mut w,g.items[SHUTTER],camera_rest(g.desk,side),math.Vec3.ONE,0.0,g.has(HAS_CAMERA))
     }
     let board = board_pose(g.desk)
-    place(mut w,g.items[BOARD],board,math.Vec3.ONE,0.0,g.has(HAS_BOARD))
-    place(mut w,g.items[BOARD_FRAME],board,math.Vec3.ONE,0.0,g.has(HAS_BOARD))
+    // During the turn the card and its shelf go away. Keep the invitation
+    // above the chair, independent of the shelf's vertical travel.
+    let caption = g.has(HAS_CAPTION)
+    if caption { board.pos.y += g.tuck * 0.30 }
+    let plate = if caption { v(0.80,0.32,1.0) } else { math.Vec3.ONE }
+    place(mut w,g.items[BOARD],board,plate,0.0,g.has(HAS_BOARD))
+    place(mut w,g.items[BOARD_FRAME],board,math.Vec3.ONE,0.0,g.has(HAS_BOARD) && !caption)
     place(mut w,g.items[SLATE],g.hands.slate,math.Vec3.ONE,0.0,g.hands.slate_on)
     place(mut w,g.items[SLATE_BODY],g.hands.slate,math.Vec3.ONE,0.0,g.hands.slate_on)
     place(mut w,g.items[PALETTE],g.hands.palette,math.Vec3.ONE,0.0,g.hands.palette_on)

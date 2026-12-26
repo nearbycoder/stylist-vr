@@ -29,7 +29,7 @@ For the [single-appointment series](../scripts/capture-appointment.mjs), run `np
 
 ## Sound library
 
-The Sound plugin generated the original nonmusical sounds in [public/audio](../public/audio). The files were converted to mono MP3 for spatial placement. [Soundstage](../src/host/sound.js) trims transients for individual gestures, loops sustained sources and updates listener position and orientation from the headset. There are 24 mono recordings and 38 playable regions. The tool and the hair’s moisture determine which take plays. Moving a motor changes the panner position and eases its gain and playback rate with hair resistance. Lowering the ambience slider to zero releases the recording. Switching rooms uses a short crossfade.
+The Sound plugin generated the original nonmusical sounds in [public/audio](../public/audio). The files were converted to mono MP3 for spatial placement. [Soundstage](../src/host/sound.js) trims transients for individual gestures, loops sustained sources and updates listener position and orientation from the headset. The original 24 mono recordings cover 38 playable regions. The two new mono files bring that to 54 regions, including eight spoken lines. The tool and the hair’s moisture determine which take plays. Moving a motor changes the panner position and eases its gain and playback rate with hair resistance. Lowering the ambience slider to zero releases the recording. Switching rooms uses a short crossfade.
 
 The game ships the mastered MP3s. To master a replacement set, use FFmpeg and run `node scripts/prepare-audio.mjs /path/to/wavs` with input files named `salon_<key>.wav` (`summer` supplies rain and `garden` supplies the courtyard). The script aligns sustained loops by joining the ends in the middle and writes the results to `public/audio`. Adjust the cuts in [sound.js](../src/host/sound.js) for different source takes, then run `npm run test:audio`. Below are the design prompts and requested source durations in seconds.
 
@@ -58,6 +58,14 @@ The game ships the mastered MP3s. To master a replacement set, use FFmpeg and ru
 - **pump.mp3** (1.8 s) One conditioner pump press and a squish of thick cream.
 - **rain.mp3** (17.8 s) Steady rain pattering on garden leaves.
 - **courtyard.mp3** (20.4 s) Distant birds in a quiet dawn garden with a soft rustle of leaves.
+
+### Apricot Hour and the front desk
+
+The Sound plugin produced three new recordings. Only the compressed game assets ship, 1,143,352 bytes in all. With the original recordings available locally, `node scripts/prepare-front-desk.mjs /path/to/wavs` reproduces the three 44.1 kHz MP3s. The build copies them without needing a generation service.
+
+- [Apricot Hour](../public/audio/music/apricot.mp3) is a 72-second original instrumental. Soft electric piano, a plucked bass line and a light brushed pulse leave room for speech. The middle passage opens up before the first groove returns. The stereo encode uses 96 kbps. The last notes decay into the downbeat on repeat. It occupies the fourth radio position, preserving all saved selections.
+- [The front desk](../public/audio/desk.mp3) uses one adult Voicecaster catalog performance, auditioned separately from the salon cast. Eight phrases occupy separate slots at 64 kbps mono. [The cue sheet](../src/host/desk.js) pairs each extract with its exact English caption. The first four answer a request, two acknowledge measured work, one introduces the turn and one marks a completed shift. The voice stays independent of the client's and Odette's facial animation.
+- [At the chair](../public/audio/chair.mp3) holds eight dry effects at 128 kbps mono. Two close snips and two dry comb strokes alternate with existing takes. Each electric trimmer gets its own on and off clicks. The middle, continuous part still comes from the original spatial motor. The audio clock fades it if hand updates stop.
 
 ## The trailer
 

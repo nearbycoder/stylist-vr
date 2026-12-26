@@ -48,6 +48,8 @@ async function shift(mobile) {
     assert.equal(r.house, i === 4 ? SHIFT_BONUS : undefined)
     assert.equal(data.ledger[1], (balance += r.total))
     assert.equal(data.shift.served, i)
+    const caption = await page.locator('.sheet-receipt #desk-caption').textContent()
+    assert.equal(caption.includes("Four clients. That's a full shift."), i === 4)
     assert.equal(data.shift.tips, (tips += r.tip))
     await click('close')
   }

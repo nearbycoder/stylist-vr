@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { deskLines } from '../src/host/desk.js'
 import { browser } from './browser.mjs'
 
 // Constrain the outer dialog as well as the scrollable article. Browser
@@ -18,7 +19,7 @@ try {
     [1024, 768],
   ]) {
     await page.setViewportSize({ width, height })
-    const results = await page.evaluate(() => {
+    const results = await page.evaluate((consultation) => {
       const open = (key) => document.querySelector('button[data-action="' + key + '"]')?.click()
       const sheet = document.querySelector('#sheet')
       const cases = []
@@ -28,7 +29,9 @@ try {
           throw Error('did not open ' + key)
         const rect = sheet.getBoundingClientRect(),
           heading = sheet.querySelector('.sheet-heading')
+        const radio = sheet.querySelector('[aria-label="Radio"]')
         const overflow = Math.max(
+          radio ? radio.scrollWidth - radio.clientWidth : 0,
           -rect.left,
           rect.right - innerWidth,
           article.scrollWidth - article.clientWidth,
@@ -67,10 +70,28 @@ try {
         open('accessories')
         check('accessories')
         close()
+        const game = document.getElementById('view').game
+        game.emit('desk', consultation)
+        const caption = document.getElementById('desk-caption').getBoundingClientRect()
+        for (const item of document.querySelectorAll(
+          '#mini button, #actions button, #bench button, #booking',
+        )) {
+          const r = item.getBoundingClientRect()
+          if (
+            r.width &&
+            r.height &&
+            caption.left < r.right &&
+            caption.right > r.left &&
+            caption.top < r.bottom &&
+            caption.bottom > r.top
+          )
+            cases.push({ key: 'caption overlaps ' + (item.dataset.action || item.id), pass })
+        }
+        game.emit('desk', '')
         larger()
       }
       return cases
-    })
+    }, deskLines.copper.text)
     if (results.length) failures.push({ width, height, results })
   }
   assert.deepEqual(b.errors, [])

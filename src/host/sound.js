@@ -56,11 +56,46 @@ export const takes = {
   pin: [[0.196, 0.523]],
   shutter: [[0.202, 0.456]],
 }
+// Close passes alternate with the older, more distant takes. The two
+// clipper pairs are switches, never part of the repeating motor sample.
+export const chair = {
+  snip: [
+    [0, 0.28],
+    [0.3, 0.28],
+  ],
+  comb: [
+    [0.6, 0.99],
+    [1.6, 0.89],
+  ],
+  clipper: [
+    [2.5, 0.28],
+    [2.8, 0.28],
+  ],
+  detail: [
+    [3.1, 0.28],
+    [3.4, 0.28],
+  ],
+}
 export const motors = ['dryer', 'diffuse', 'clipper', 'detail', 'rinse']
 const atmospheres = ['room', 'rain', 'courtyard']
-export const records = ['Off', 'Evening set', 'Bossa', 'Felt piano']
-const albums = [null, 'evening', 'bossa', 'piano']
+export const records = ['Off', 'Evening set', 'Bossa', 'Felt piano', 'Apricot Hour']
+const albums = [null, 'evening', 'bossa', 'piano', 'apricot']
 export const ambienceNames = ['Salon', 'Rain', 'Garden']
+
+// Removing the end of a ramp can restore its full starting amplitude.
+// Freeze the instantaneous level first, including on older Web Audio hosts.
+function hold(gain, now) {
+  if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now)
+  else {
+    const value = gain.value
+    gain.cancelScheduledValues(now)
+    gain.setValueAtTime(value, now)
+  }
+}
+
+// Offline contexts accept scheduled notes before rendering begins. A
+// suspended live context would instead queue them until a future gesture.
+const paused = (ctx) => ctx.state !== 'running' && !ctx.startRendering
 
 export class Soundstage {
   constructor(prefs, base = './') {
@@ -68,6 +103,10 @@ export class Soundstage {
     this.prefs = prefs
     this.last = {}
     this.buffers = new Map()
+    this.retry = new Map()
+    this.transients = new Set()
+    this.station = 0
+    this.channel = 0
     this.counts = {}
     this.environment = null
     this.roomKey = null
@@ -79,26 +118,38 @@ export class Soundstage {
     this.hidden = false
   }
   arm() {
-    if (!globalThis.AudioContext) return
+    if (this.hidden || !globalThis.AudioContext) return
     if (this.ctx) {
-      if (this.ctx.state === 'suspended' && !this.hidden) this.ctx.resume().catch(() => {})
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')
+        this.ctx.resume().catch(() => {})
       return
     }
     try {
       this.ctx = new AudioContext({ latencyHint: 'interactive' })
       this.master = this.ctx.createGain()
+      this.master.gain.value = 0
       this.master.connect(this.ctx.destination)
+      this.effects = this.ctx.createGain()
+      this.effects.gain.value = this.prefs.effects ?? 1
+      this.effects.connect(this.master)
+      this.score = this.ctx.createGain()
+      this.score.connect(this.master)
       this.ambience = this.ctx.createGain()
+      this.ambience.gain.value = 0
       this.ambience.connect(this.master)
       this.music = this.ctx.createGain()
       this.music.gain.value = 0
-      this.music.connect(this.master)
+      this.music.connect(this.score)
       this.air = this.hall()
+      if (this.air) this.effects.connect(this.air)
+      if (this.prefs.voice && this.prefs.volume) this.load('desk')
       this.mix()
       this.ctx.resume().catch(() => {})
       this.prepare(this.selected || 'brush')
-      this.load('clip')
-      this.load('snip')
+      if (this.audible) {
+        this.load('clip')
+        this.load('snip')
+      }
     } catch {
       this.ctx = null
     }
@@ -106,7 +157,7 @@ export class Soundstage {
   // The room answers. A short, dark tail glues the tools and voices to it.
   hall() {
     const { ctx } = this
-    if (!ctx.createConvolver) return this.master
+    if (!ctx.createConvolver) return null
     const rate = ctx.sampleRate,
       n = Math.floor(rate * 0.62)
     const tail = ctx.createBuffer(2, n, rate)
@@ -128,15 +179,30 @@ export class Soundstage {
     room.connect(this.master)
     return send
   }
+  // A stalled connection can't hold the floor, even when the file later
+  // finishes decoding. A client gets a little longer than a cue at the bell.
+  async inTime(key, wait) {
+    let timer
+    const late = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), wait)
+    })
+    const audio = await Promise.race([this.load(key), late])
+    clearTimeout(timer)
+    return audio
+  }
   // ---- the client's voice, from where they sit
   async say(key, pitch = 1, at = null) {
     const { ctx } = this
     if (!ctx || this.hidden || !this.prefs.volume || !this.prefs.voice) return 0
     this.quiet()
     const talk = (this.talk = { key })
-    const buffer = await this.load(key)
-    if (this.talk !== talk || !buffer || this.hidden || this.line) {
-      if (this.talk === talk) this.talk = null
+    const buffer = await this.inTime(key, 1900)
+    if (this.talk !== talk || !buffer || this.hidden || this.line || paused(ctx)) {
+      if (this.talk === talk) {
+        this.talk = null
+        this.duck()
+      }
+      if (!this.talk || this.talk.key !== key) this.buffers.delete(key)
       return 0
     }
     const src = ctx.createBufferSource(),
@@ -204,32 +270,56 @@ export class Soundstage {
     const { talk } = this
     this.talk = null
     if (!talk?.src) return
-    talk.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05)
-    talk.src.stop(this.ctx.currentTime + 0.25)
+    talk.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.012)
+    talk.src.stop(this.ctx.currentTime + 0.06)
+    this.duck()
   }
   duck() {
     if (!this.music) return
     const speaking = this.line || this.talk
     const t = this.ctx.currentTime
-    const level = this.hidden ? 0 : (this.prefs.score ?? 0.5) * 0.5 * (this.lull ?? 1)
-    this.music.gain.setTargetAtTime(level * (speaking ? 0.42 : 1), t, speaking ? 0.16 : 0.7)
+    const level = 0.25 * (this.lull ?? 1)
+    // Leave the tools audible without letting a chime bury the first word.
+    const effects = this.prefs.effects ?? 1
+    this.effects.gain.setTargetAtTime(effects * (speaking ? 0.6 : 1), t, speaking || !effects ? 0.022 : 0.12)
+    this.music.gain.setTargetAtTime(level * (speaking ? 0.42 : 1), t, speaking ? 0.11 : 0.7)
+    this.ambience.gain.setTargetAtTime(this.prefs.room * (speaking ? 0.3 : this.relax ? 0.65 : 0.72), t, 0.07)
   }
   // ---- the record on the radio
   async tune(id) {
-    const key = albums[id] ? 'music/' + albums[id] : null
-    if (!this.ctx || this.record === key) return
+    this.station = id
+    if (!this.ctx) return
+    const level = this.prefs.score ?? 0.5
+    const selected = albums[id] ? 'music/' + albums[id] : null
+    const previous = this.selectedAlbum
+    this.selectedAlbum = selected
+    if (previous && previous !== selected) {
+      // Returning while A is still loading reuses its fetch and decoder.
+      this.buffers.get(previous)?.then(() => {
+        if (this.selectedAlbum !== previous) this.buffers.delete(previous)
+      })
+    }
+    const key = level && !this.hidden && this.prefs.volume ? selected : null
+    this.score.gain.setTargetAtTime(key ? level * 2 : 0, this.ctx.currentTime, 0.025)
+    if (!key) this.stopRise()
+    if (this.record === key) return
+    // A -> B -> A may share one decode. Only the last request can start it.
+    const channel = ++this.channel
     this.record = key
     const { playing } = this
     this.playing = null
     const t = this.ctx.currentTime
     if (playing) {
-      playing.gain.gain.setTargetAtTime(0, t, 0.18)
-      playing.src.stop(t + 1)
-      this.buffers.delete(playing.key)
+      playing.gain.gain.setTargetAtTime(0, t, 0.05)
+      playing.src.stop(t + 0.26)
     }
     if (!key) return
     const audio = await this.load(key)
-    if (this.record !== key || !audio) return
+    if (this.channel !== channel) return
+    if (!audio) {
+      this.record = null
+      return
+    }
     const src = this.ctx.createBufferSource(),
       gain = this.ctx.createGain()
     src.buffer = audio
@@ -246,9 +336,13 @@ export class Soundstage {
     this.playing = { key, src, gain }
     this.duck()
   }
+  get audible() {
+    return !this.hidden && !!this.prefs.volume && this.prefs.effects !== 0
+  }
   prepare(key) {
     this.selected = key
-    if (!this.ctx || !this.prefs.volume) return
+    if (!this.ctx || !this.audible) return
+    if (chair[key]) this.load('chair')
     this.load(key)
     if (key === 'brush' || key === 'comb') this.load('damp')
     if (key === 'paint' || key === 'foil') this.load('mix')
@@ -256,16 +350,19 @@ export class Soundstage {
   load(key) {
     // Decode on demand. A demonstration on the marketing page does not
     // allocate the full salon library or any unused room recordings.
+    if (performance.now() < this.retry.get(key)) return Promise.resolve(null)
     if (!this.buffers.has(key)) {
       this.buffers.set(
         key,
-        fetch(this.base + 'audio/' + key + '.mp3')
+        fetch(this.base + 'audio/' + key + '.mp3', { signal: AbortSignal.timeout?.(12000) })
           .then((r) => {
             if (!r.ok) throw Error('Unavailable foley')
             return r.arrayBuffer()
           })
           .then((data) => this.ctx.decodeAudioData(data))
           .catch(() => {
+            // Don't retry an offline motor request on every frame.
+            this.retry.set(key, performance.now() + 8000)
             this.buffers.delete(key)
             return null
           }),
@@ -293,7 +390,7 @@ export class Soundstage {
   }
   swell() {
     const { ctx } = this
-    if (!ctx || this.hidden || !this.prefs.volume) return
+    if (!ctx || paused(ctx) || this.hidden || !this.prefs.volume || !this.station || !this.prefs.score) return
     const t = ctx.currentTime
     const out = ctx.createGain(),
       soft = ctx.createBiquadFilter()
@@ -304,8 +401,8 @@ export class Soundstage {
     out.gain.exponentialRampToValueAtTime(0.075, t + 3.4)
     out.gain.setTargetAtTime(0, t + 5.3, 0.16)
     soft.connect(out)
-    out.connect(this.master)
-    if (this.air) out.connect(this.air)
+    out.connect(this.score)
+    this.rise = out
     // An open chord that never says which way it will resolve.
     for (const [hz, bend] of [
       [98, -4],
@@ -321,7 +418,11 @@ export class Soundstage {
       tone.connect(soft)
       tone.start(t)
       tone.stop(t + 6.4)
-      if (hz === 98) tone.onended = () => out.disconnect()
+      if (hz === 98)
+        tone.onended = () => {
+          if (this.rise === out) this.rise = null
+          out.disconnect()
+        }
     }
   }
   verdict(mood) {
@@ -365,7 +466,7 @@ export class Soundstage {
   // Struck metal is a handful of partials, so the bell needs no recording.
   strike(partials, strength, at = null) {
     const ctx = this.ctx
-    if (!ctx || this.hidden || !this.prefs.volume) return
+    if (!ctx || paused(ctx) || !this.audible) return
     const t = ctx.currentTime
     for (const [hz, gain, length, wait = 0] of partials) {
       const tone = ctx.createOscillator(),
@@ -375,8 +476,12 @@ export class Soundstage {
       amp.gain.linearRampToValueAtTime(gain * strength, t + wait + 0.004)
       amp.gain.exponentialRampToValueAtTime(0.0001, t + wait + length)
       tone.connect(amp)
-      amp.connect(this.master)
-      tone.onended = () => amp.disconnect()
+      amp.connect(this.effects)
+      this.transients.add(amp)
+      tone.onended = () => {
+        this.transients.delete(amp)
+        amp.disconnect()
+      }
       tone.start(t + wait)
       tone.stop(t + wait + length + 0.02)
     }
@@ -403,22 +508,30 @@ export class Soundstage {
       0.3,
     )
   }
-  // Odette's voice. A new line replaces the last one, and the room drops back.
-  async speak(id) {
+  // Odette and the front desk share one speaking slot. Only Odette has
+  // a body at the neighbouring station and drives its mouth animation.
+  async speak(id, desk = null) {
     this.hush()
     this.quiet()
     const ctx = this.ctx
-    if (!ctx || !this.prefs.volume || !this.prefs.voice) return
-    const line = (this.line = { id })
-    const buffer = await this.load('voice/' + id)
-    if (this.line !== line || !buffer || this.hidden) return
+    if (!ctx || this.hidden || !this.prefs.volume || !this.prefs.voice) return
+    const line = (this.line = { id, desk: !!desk })
+    const key = desk ? 'desk' : 'voice/' + id
+    const buffer = await this.inTime(key, desk ? (id === 'look' ? 420 : 950) : 3000)
+    if (this.line !== line || !buffer || this.hidden || paused(ctx)) {
+      if (this.line === line) {
+        this.line = null
+        this.duck()
+      }
+      if (!desk && this.line?.id !== id) this.buffers.delete(key)
+      return
+    }
     const src = ctx.createBufferSource(),
       gain = ctx.createGain()
     src.buffer = buffer
-    gain.gain.value = 0.95
+    gain.gain.value = desk ? 0.73 : 0.95
     src.connect(gain)
-    // With a body in the room her voice comes from it.
-    const panner = this.podium ? ctx.createPanner() : null
+    const panner = this.podium && !desk ? ctx.createPanner() : null
     if (panner) {
       const meter = ctx.createAnalyser()
       meter.fftSize = 512
@@ -433,18 +546,19 @@ export class Soundstage {
       Object.assign(line, { panner, meter, wave: new Float32Array(512), open: 0 })
     } else gain.connect(this.master)
     Object.assign(line, { src, gain })
-    this.ambience.gain.setTargetAtTime(this.prefs.room * 0.3, ctx.currentTime, 0.2)
     this.duck()
     src.onended = () => {
       src.disconnect()
       gain.disconnect()
-      this.buffers.delete('voice/' + id)
+      panner?.disconnect()
+      if (!desk) this.buffers.delete(key)
       if (this.line === line) {
         this.line = null
         this.mix()
       }
     }
-    src.start()
+    if (desk) src.start(0, desk.offset, desk.duration)
+    else src.start()
   }
   // How open Odette's mouth is.
   tutor() {
@@ -463,9 +577,9 @@ export class Soundstage {
     this.line = null
     if (!line?.src) return
     const t = this.ctx.currentTime
-    line.gain.gain.setTargetAtTime(0, t, 0.05)
-    line.src.stop(t + 0.25)
-    this.mix()
+    line.gain.gain.setTargetAtTime(0, t, 0.012)
+    line.src.stop(t + 0.06)
+    this.duck()
   }
   async room() {
     const ctx = this.ctx
@@ -480,10 +594,7 @@ export class Soundstage {
       if (key !== this.roomKey) this.buffers.delete(key)
       return
     }
-    if (key && !audio) {
-      this.roomKey = null
-      return
-    }
+    if (key && !audio) this.roomKey = null
     const t = ctx.currentTime
     const last = this.environment
     if (last) {
@@ -510,25 +621,43 @@ export class Soundstage {
   }
   mix() {
     if (!this.ctx) return
-    this.master.gain.setTargetAtTime(this.hidden ? 0 : this.prefs.volume * 0.8, this.ctx.currentTime, 0.03)
-    this.ambience.gain.setTargetAtTime(
-      this.prefs.room * (this.relax ? 0.65 : 0.72),
-      this.ctx.currentTime,
-      0.05,
-    )
-    this.duck()
-    this.room()
-  }
-  mute(hidden) {
-    if (!this.ctx) return
-    this.hidden = hidden
-    this.mix()
-    if (hidden) {
-      this.muteTicket++
-      this.release()
+    const t = this.ctx.currentTime
+    if (!this.audible) this.stopEffects()
+    if (this.hidden || !this.prefs.volume || !this.prefs.voice) {
       this.hush()
       this.quiet()
     }
+    this.master.gain.setTargetAtTime(this.hidden ? 0 : this.prefs.volume * 0.8, t, 0.018)
+    this.duck()
+    this.tune(this.station)
+    this.room()
+  }
+  stopEffects() {
+    this.muteTicket++
+    this.release(null, false)
+    for (const node of this.transients) {
+      const now = this.ctx.currentTime
+      hold(node.gain, now)
+      node.gain.setTargetAtTime(0, now, 0.012)
+    }
+    this.transients.clear()
+  }
+  stopRise() {
+    if (!this.rise) return
+    const now = this.ctx.currentTime
+    hold(this.rise.gain, now)
+    this.rise.gain.setTargetAtTime(0, now, 0.025)
+    this.rise = null
+  }
+  reset() {
+    this.stopRise()
+    this.stopEffects()
+    this.hush()
+    this.quiet()
+  }
+  mute(hidden) {
+    this.hidden = hidden
+    this.mix()
   }
   follow(b) {
     const ctx = this.ctx
@@ -560,57 +689,33 @@ export class Soundstage {
     panner.positionY.value = p[1]
     panner.positionZ.value = p[2]
   }
-  release() {
-    // A finger can leave the lock while the first sample is decoding.
-    // The eventual load completion must not resurrect the released tool.
-    this.pending = null
-    if (!this.active) return
-    const { src, gain } = this.active
-    const t = this.ctx.currentTime
-    gain.gain.cancelScheduledValues(t)
-    gain.gain.setTargetAtTime(0, t, 0.036)
-    src.stop(t + 0.177)
+  release(hand = null, click = true) {
+    // Releasing the other hand's brush cannot stop a clipper. A finger
+    // can also leave before its motor recording finishes decoding.
+    if (hand === null || this.pending?.hand === hand) this.pending = null
+    const motor = this.active
+    if (!motor || (hand !== null && motor.hand !== hand)) return
     this.active = false
+    this.fade(motor, this.ctx.currentTime)
+    if (click && this.audible && motor.switches) this.switchMotor(motor, 1)
   }
-  async play(key, at = null, strength = 0.75, resistance = 0.4) {
-    const ctx = this.ctx
-    const motor = motors.includes(key)
-    if (!ctx || this.hidden || (!motor && !takes[key]) || !this.prefs.volume) return
-    const now = ctx.currentTime
-    const peak = Math.min(1, strength * (this.relax ? 1.13 : 1))
-    const speed = 1.02 - 0.057 * resistance
-    if (motor && this.active?.key === key) {
-      const current = this.active
-      current.expires = now + 0.38
-      if (at && current.panner) this.position(current.panner, at)
-      current.src.playbackRate.setTargetAtTime(speed, now, 0.07)
-      current.gain.gain.setTargetAtTime(peak, now, 0.04)
-      return
-    }
-    const i = this.counts[key] || 0
-    const [offset, len] = motor ? [0, 0] : takes[key][i % takes[key].length]
-    if (!motor && now - (this.last[key] ?? -2) < Math.max(0.115, (this.relax ? 0.69 : 0.57) * len)) return
-    const pending = { key }
-    if (motor) {
-      if (this.pending?.key === key) return
-      this.release()
-      this.pending = pending
-    } else this.last[key] = now
-    const stamp = this.muteTicket
-    const buffer = await this.load(key)
-    if (motor) {
-      if (this.pending !== pending) return
-      this.pending = null
-    }
-    if (
-      !buffer ||
-      this.hidden ||
-      !this.prefs.volume ||
-      stamp !== this.muteTicket ||
-      ctx.currentTime - now > 0.53
-    )
-      return
-    this.counts[key] = i + 1
+  fade(motor, at) {
+    // The audio clock keeps running through a dropped pose, stopped frame
+    // loop or lost pointer. A fresh contact reschedules this short tail.
+    motor.expires = at
+    hold(motor.gain.gain, at)
+    motor.gain.gain.setTargetAtTime(0, at, 0.036)
+    motor.src.stop(at + 0.177)
+  }
+  switchMotor(motor, side) {
+    const key = motor.key + side
+    const now = this.ctx.currentTime
+    if (now - (this.last[key] ?? -1) < 0.19) return
+    this.last[key] = now
+    this.shot(motor.switches, chair[motor.key][side], motor.at, side ? 0.56 : 0.45, 1)
+  }
+  spatial(buffer, at) {
+    const { ctx } = this
     const src = ctx.createBufferSource(),
       gain = ctx.createGain()
     src.buffer = buffer
@@ -622,31 +727,89 @@ export class Soundstage {
       panner.rolloffFactor = 0.42
       this.position(panner, at)
       gain.connect(panner)
-      panner.connect(this.master)
-      if (this.air) panner.connect(this.air)
-    } else gain.connect(this.master)
-    const t = ctx.currentTime
+      panner.connect(this.effects)
+    } else gain.connect(this.effects)
     src.onended = () => {
+      this.transients.delete(gain)
+      if (this.active?.src === src) this.active = false
       src.disconnect()
       gain.disconnect()
       panner?.disconnect()
     }
+    return { src, gain, panner }
+  }
+  shot(buffer, [offset, len], at, peak, rate) {
+    const { src, gain } = this.spatial(buffer, at)
+    const t = this.ctx.currentTime
+    this.transients.add(gain)
+    // Web Audio takes the source duration before playback-rate scaling.
+    const duration = Math.min(buffer.duration - offset, len) / rate
+    src.playbackRate.value = rate
     gain.gain.setValueAtTime(0, t)
-    gain.gain.linearRampToValueAtTime(peak, t + (motor ? 0.042 : 0.007))
-    if (motor) {
-      src.loop = true
-      src.playbackRate.value = speed
-      this.active = { key, gain, panner, src, expires: t + 0.5 }
-      src.start(t)
-    } else {
-      // Pitch variation comes from the speed of the recorded stroke.
-      // Web Audio takes the source duration before playback-rate scaling.
-      const rate = key === 'shutter' ? 1 : speed + ((i % 3) - 1) * 0.013
-      src.playbackRate.value = rate
-      const duration = Math.min(buffer.duration - offset, len) / rate
-      gain.gain.setValueAtTime(peak, t + duration - Math.min(0.108, duration * 0.38))
-      gain.gain.linearRampToValueAtTime(0, t + duration - 0.004)
-      src.start(t, offset, len)
+    gain.gain.linearRampToValueAtTime(peak, t + 0.007)
+    gain.gain.setValueAtTime(peak, t + duration - Math.min(0.108, duration * 0.38))
+    gain.gain.linearRampToValueAtTime(0, t + duration - 0.004)
+    src.start(t, offset, len)
+  }
+  async play(key, at = null, strength = 0.75, resistance = 0.4, hand = null) {
+    const ctx = this.ctx
+    const motor = motors.includes(key)
+    if (!ctx || !this.audible || (!motor && !takes[key])) return
+    const now = ctx.currentTime
+    const peak = Math.min(1, strength * (this.relax ? 1.13 : 1))
+    const speed = 1.02 - 0.057 * resistance
+    if (motor && this.active) {
+      const current = this.active
+      if (current.hand !== hand && current.expires > now) return
+      if (current.key === key && current.hand === hand && current.expires > now) {
+        current.at = at
+        if (at && current.panner) this.position(current.panner, at)
+        current.src.playbackRate.setTargetAtTime(speed, now, 0.07)
+        hold(current.gain.gain, now)
+        current.gain.gain.setTargetAtTime(peak, now, 0.04)
+        this.fade(current, now + 0.38)
+        return
+      }
     }
+    const i = this.counts[key] || 0
+    const pending = { key, hand }
+    const close = chair[key] && (motor || i % 4 < 2)
+    if (motor) {
+      if (this.pending?.key === key && this.pending.hand === hand) return
+      this.release()
+      this.pending = pending
+    } else {
+      const bank = close ? chair[key] : takes[key]
+      const len = bank[i % bank.length][1]
+      if (now - (this.last[key] ?? -2) < Math.max(0.115, (this.relax ? 0.69 : 0.57) * len)) return
+      this.last[key] = now
+    }
+    const stamp = this.muteTicket
+    const motorSample = motor && this.load(key)
+    const detail = close && (await this.inTime('chair', 110))
+    const buffer = motor ? await motorSample : detail || (await this.load(key))
+    if (motor) {
+      if (this.pending !== pending) return
+      this.pending = null
+    } else if (this.last[key] !== now) return
+    if (!buffer || !this.audible || paused(ctx) || stamp !== this.muteTicket || ctx.currentTime - now > 0.53)
+      return
+    this.counts[key] = i + 1
+    if (!motor) {
+      const bank = detail ? chair[key] : takes[key]
+      const rate = key === 'shutter' ? 1 : speed + ((i % 3) - 1) * 0.013
+      this.shot(buffer, bank[i % bank.length], at, peak, rate)
+      return
+    }
+    const { src, gain, panner } = this.spatial(buffer, at)
+    const t = ctx.currentTime
+    gain.gain.setValueAtTime(0, t)
+    gain.gain.linearRampToValueAtTime(peak, t + (detail ? 0.095 : 0.042))
+    src.loop = true
+    src.playbackRate.value = speed
+    const active = (this.active = { key, hand, gain, panner, src, at, switches: detail })
+    if (detail) this.switchMotor(active, 0)
+    src.start(t)
+    this.fade(active, t + 0.5)
   }
 }

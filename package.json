@@ -33,7 +33,7 @@
     "test:site": "node tests/site.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:parties": "node tests/parties.mjs",
-    "test:browser": "npm run test:ui && npm run test:formulas && npm run test:parties && npm run test:restore && npm run test:site && npm run test:xr && npm run test:hands && npm run test:contact && npm run test:tracking && npm run test:services && npm run test:reveal && npm run test:presence",
+    "test:browser": "npm run test:ui && npm run test:formulas && npm run test:parties && npm run test:restore && npm run test:site && npm run test:xr && npm run test:hands && npm run test:contact && npm run test:tracking && npm run test:services && npm run test:reveal && npm run test:presence && npm run test:mix",
     "test:profile": "node tests/profile.mjs",
     "verify": "npm run check:binary && npm run check && npm run build:blood && npm test && npm run build && npm run test:smoke && npm run test:graphics && npm run test:audio && npm run test:layout",
     "format": "prettier --write \"src/**/*.{js,css}\" \"scripts/*.{js,mjs,html}\" \"tests/*.mjs\" \"content/*.js\" \"public/*.html\" native/check.mjs",
@@ -41,7 +41,8 @@
     "gallery:appointment": "node scripts/capture-appointment.mjs",
     "films": "node scripts/record-vr.mjs && node scripts/record.mjs ritual",
     "test:engine": "node scripts/blood.mjs engine && node --test vendor/blood-xr/host/xr/*.test.mjs",
-    "test:restore": "node tests/restore.mjs"
+    "test:restore": "node tests/restore.mjs",
+    "test:mix": "node tests/mix.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/cormorant-garamond": "5.3.1",

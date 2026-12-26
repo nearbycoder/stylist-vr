@@ -59,3 +59,12 @@ test "fingers part the hair without cutting, coloring or keeping it" {
     balls[0] = v(9.0,9.0,9.0)
     assert h.ruffle(balls,6) == 0.0
 }
+
+test "the four records each light a different major tick on the shelf radio" {
+    for i in 0..4u32 {
+        let p = radio_mark(1.0 + i.to_f32())
+        let tick = -0.047 + 0.0058 * (4 * i).to_f32()
+        assert (p.x - tick).abs() < 0.00001
+        assert p.x > -0.052 && p.x < 0.028 && p.z > 0.02395
+    }
+}

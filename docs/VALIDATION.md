@@ -9,7 +9,8 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | `npm run verify` | Compiler typecheck, fresh WebAssembly build, simulation and Node tests, site build and one Chrome appointment |
 | `npm run test:layout` | Check eleven in-game dialogs at six viewport sizes with standard and large text. Included in `verify` |
 | `npm run test:graphics` | Restore WebGL, compare the image and saved cut, exercise the razor, check the veil at two stations and sample the reflection under four lights across eight complexions. Included in `verify` |
-| `npm run test:audio` | Decode the distributed MP3s and measure every cue in Web Audio. Check spatial motor playback, ambience switching and muting. Included in `verify` |
+| `npm run test:audio` | Measure 54 mono regions, both channels and the seam of the 72-second record. Render an interrupted verdict to catch a pop. Check spatial motors, room switching and mute. Included in `verify` |
+| `npm run test:mix` | Measure master output from mouse and touch appointments, including silent startup, separate levels, offline fallback and focus. Check a card tap, the clipper, XR visibility and session re-entry in stereo |
 | `npm run test:engine` | Upstream ABI, geometry, input, interaction, world, session and host tests |
 | `npm run test:ui` | Desktop and touch strokes, undo, guidance, reference angles, a same-angle comparison, perfect first payout, save and reload, portfolio, upgrade, interior, color, beard, mode and settings |
 | `npm run test:parties` | Bridal and runway casts, reload after the opener, scorecards, abandonment prompts and wearable rewards on desktop and touch |
@@ -70,6 +71,18 @@ For the [tracking exercise](../tests/tracking.mjs), the emulated Quest 3 kept it
 The release passed 34 Blood game tests, 93 Node tests, 212 Blood XR engine tests, 50 host tests and 300 native stereo frames. All browser suites passed, including an additional left-handed tracking run. Software WebGL passed the first appointment and graphics checks. Each of the four desktop profiles hit 360 of 360 basin targets, reused the idle field and held at 4,032 KiB with no GL errors. In eleven paired runs of 1,200 moving-chair steps with the veil, the median thread CPU time per step went from 0.369 ms to 0.355 ms. This isolates the simulation, including accessory fitting.
 
 For the mirror workload, the emulator held the three-second reveal pose with copper waves and a pearl band. Three 360-frame runs on Balanced at 1920 × 1080 across both eyes kept the earlier 16 draws and 319,000 triangles per eye, with no WebAssembly memory growth or GL errors. GPU timer samples on the Radeon 780M measured 5.70–5.73 ms median and 5.74–5.77 ms p95 per stereo render, compared with 5.74 and 5.80 ms before this round. Median browser frame intervals ranged from 16.7 to 23.9 ms under varying load. Device timing and comfort still need physical testing.
+
+### Sound pass
+
+Returning to a loading record could start two copies. Window blur left the mixer at full volume and a missing lesson clip could block the next speaker. The [audio tests](../tests/sound.test.mjs) exercise delayed decodes, a held motor with a released opposite hand, the clock deadline and the two close takes of each tool. The [front desk tests](../tests/front-desk.test.mjs) check actual work on the simulated hair, a full shift, old preferences and invalid settings.
+
+The [browser mix test](../tests/mix.mjs) samples the master signal in Chrome. It also counts real buffer starts and ends so a lost reference to a playing loop cannot hide a duplicate. The touch test completes the appointment with failed audio requests and again without Web Audio. The stereo test taps a mood request, presses and releases the clipper, blurs the headset, and exits and re-enters VR. The [layout gate](../tests/layout.mjs) checks the captions against controls and fits all radio options at both text sizes.
+
+On a busy software renderer a checkout outlasted the 25-second smoke test. The desktop chair used the simulation’s 52 ms step limit for every frame. It now measures elapsed time for the 1.7-second turn. In a five-frame replay the first three frames kept the result private, the frame at 1.75 seconds showed the $107 receipt and the last frame still had one payment. A lost-focus replay returned quietly.
+
+Chrome decoded all 777 packaged MP3s, including the four stereo records. A 76-second recording from the game’s master output covered four 100% appointments and the start of the next visit. All eight front desk lines played in full without overlapping one another. One copy of *Apricot Hour* played through its loop and the browser reused the download after mute. At the default settings the recording measured −22.6 LUFS integrated and −9.2 dB true peak. In a separate first appointment with all mixer controls at maximum, peak samples on each channel stayed below 44% of full scale. These measurements cover the game mix before the device volume control.
+
+The final build passed 35 game tests, 103 Node tests, 212 engine tests, 50 host tests, 300 native stereo frames, all 13 browser suites and the software-rendered first appointment. During 1,800 frames of the same Balanced mirror view, 222 GPU samples measured 5.69 ms median and 5.75 ms p95 per stereo render. The emulator reported 16 draws and 319,000 triangles per eye, zero WebAssembly growth and no GL errors.
 
 ## Desktop workload measurements
 

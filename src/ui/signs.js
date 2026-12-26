@@ -154,7 +154,8 @@ export class Card extends Sign {
     ctx.fillText(who.name, 46, 104, 370)
     this.font(27, 600)
     ctx.fillStyle = '#a5643f'
-    ctx.fillText(modes[v.mode].name.toUpperCase(), 48, 148, 360)
+    const desk = g.desk.caption
+    ctx.fillText(desk ? 'FRONT DESK' : modes[v.mode].name.toUpperCase(), 48, 148, 360)
     if (g.portrait) {
       if (this.source !== g.portrait) {
         this.source = g.portrait
@@ -173,14 +174,18 @@ export class Card extends Sign {
     this.keys = []
     ctx.fillStyle = ink
     if (g.booked) {
+      if (desk) {
+        this.font(30, 500)
+        wrap(ctx, desk.text, 48, 202, 366, 38, 3)
+      }
       this.result(s.receipt)
       this.send()
       return
     }
-    this.font(30, 400)
+    this.font(desk ? 27 : 30, 400)
     ctx.fillStyle = dim
     // While the client talks, the card doubles as a caption.
-    const spoken = g.guest?.caption?.text
+    const spoken = desk?.text || g.guest?.caption?.text
     if (spoken) ctx.fillStyle = ink
     wrap(ctx, '“' + (spoken || recipes[v.recipe].request) + '”', 48, 200, g.portrait ? 366 : 590, 39, 4)
     if (g.freedom || g.relaxed) {
@@ -299,6 +304,7 @@ export class Card extends Sign {
   choose(i) {
     const { g } = this
     g.hands.goal = i
+    g.desk.consult(i)
     const step =
       i < 0 ? g.suggestion : matched(g.visit.tasks[i], g.studio.grade.tasks[i]) ? null : g.firstStep(i)
     if (!step && g.openBrief) g.notice(moodCue(g.studio))
@@ -347,10 +353,12 @@ export class Card extends Sign {
       })
     }
     ctx.textAlign = 'left'
-    stars(ctx, 76, 252, 29, r.score)
-    ctx.fillStyle = ink
-    this.font(36, 700)
-    ctx.fillText(r.score + '%', 48, 206)
+    if (!g.desk.caption) {
+      stars(ctx, 76, 252, 29, r.score)
+      ctx.fillStyle = ink
+      this.font(36, 700)
+      ctx.fillText(r.score + '%', 48, 206)
+    }
     if (g.career && r.total) {
       this.font(46, 700)
       ctx.fillText(money(r.total) + ' earned', 48, 722, 350)
@@ -412,8 +420,12 @@ export class Board extends Sign {
     this.message = null
     this.lesson = null
   }
+  get prompt() {
+    const { desk, reveal } = this.g
+    return reveal?.on && reveal.t < 2.05 && desk.caption?.id === 'look'
+  }
   get visible() {
-    return !!this.lesson || performance.now() < this.until
+    return !!this.lesson || this.prompt || performance.now() < this.until
   }
   notice(text) {
     if (this.bill && performance.now() < this.until) return
@@ -504,6 +516,21 @@ export class Board extends Sign {
     this.keys = []
     ctx.textBaseline = 'alphabetic'
     ctx.textAlign = 'left'
+    if (this.prompt) {
+      // This plate is a fifth as tall as it is wide in the world.
+      ctx.save()
+      ctx.scale(1, 2.5)
+      ctx.textAlign = 'center'
+      ctx.fillStyle = gold
+      this.font(46, 700)
+      ctx.fillText('FRONT DESK', 600, 76)
+      ctx.fillStyle = paper
+      this.font(83, 600)
+      ctx.fillText(this.g.desk.caption.text, 600, 178, 1100)
+      ctx.restore()
+      this.send()
+      return
+    }
     if (!lesson && this.bill) {
       this.account(this.bill)
       this.send()

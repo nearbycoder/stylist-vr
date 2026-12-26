@@ -175,6 +175,7 @@ export class Reveal {
     g.guest.free()
     g.hands.card.dirty = true
     g.hands.mark()
+    g.desk.paid()
     g.emit('revealed')
   }
   cancel() {

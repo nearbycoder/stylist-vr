@@ -21,6 +21,7 @@ import { Studio } from './studio.js'
 import { SalonSaves } from './storage.js'
 import { Photographer, portfolio } from './portfolio.js'
 import { StylistInput, feedbackMessages } from './input.js'
+import { FrontDesk } from './desk.js'
 import { Soundstage } from './sound.js'
 import { ToolRack } from '../art/rack.js'
 import { complexions } from '../art/hands.js'
@@ -129,6 +130,7 @@ export class Runtime {
     await engine.mount(canvas)
     if (!record?.prefs && engine.software) game.prefs.quality = 0
     game.sound = new Soundstage(game.prefs)
+    game.desk = new FrontDesk(game)
     game.input = new StylistInput(game)
     game.photographer = new Photographer(game.studio)
     stationKit(engine)
@@ -155,7 +157,7 @@ export class Runtime {
     this.resizeObserver = new ResizeObserver(resize)
     this.resizeObserver.observe(this.e.canvas)
     document.addEventListener('visibilitychange', () => {
-      this.sound.mute(document.hidden)
+      if (!this.xr) this.focusAudio(!document.hidden && !this.blurred)
       if (document.hidden) {
         this.input.cancel()
         this.persist()
@@ -163,21 +165,61 @@ export class Runtime {
       this.lastFrame = 0
     })
     window.addEventListener('pagehide', () => {
+      this.focusAudio(false)
       this.input.cancel()
       this.persist()
     })
-    window.addEventListener('pointerdown', () => this.sound.arm(), { passive: true })
-    window.addEventListener('keydown', () => this.sound.arm())
+    const focus = (on) => {
+      this.blurred = !on
+      // An immersive session owns focus even when the 2D tab loses it.
+      if (!this.xr) this.focusAudio(on && !document.hidden)
+    }
+    window.addEventListener('blur', () => focus(false))
+    window.addEventListener('focus', () => focus(true))
+    window.addEventListener('pageshow', () => focus(document.hasFocus()))
+    const listen = (event) => {
+      if (this.xr || this.connecting || event.target.closest?.('[data-action="xr"]')) return
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+      this.sound.arm()
+      this.flatAudio = true
+      this.sound.tune(this.prefs.music)
+    }
+    window.addEventListener('pointerdown', listen, { passive: true })
+    // Some mobile browsers grant activation only at the end of a tap.
+    window.addEventListener(
+      'pointerup',
+      () => {
+        if (this.flatAudio && !this.xr) this.sound.arm()
+      },
+      { passive: true },
+    )
+    // Space can style a whole section in the document's key handler.
+    // Unlock in capture so that the very first pass is audible.
+    window.addEventListener('keydown', listen, { capture: true })
     this.e.canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
+      this.focusAudio(false)
       this.input.cancel()
       this.persist()
       this.notice('Graphics paused. Restoring your station…')
     })
     this.e.canvas.addEventListener('webglcontextrestored', () => {
+      this.focusAudio(this.xr ? this.xrVisible : !document.hidden && !this.blurred)
       this.notice('Station restored')
       this.emit('redraw')
     })
+  }
+  focusAudio(visible) {
+    this.sound.mute(!visible)
+    if (visible) return
+    this.desk.clear()
+    if (this.turning) this.turning.silent = true
+    if (this.guest) {
+      this.guest.queue = null
+      this.guest.caption = null
+      this.hands.card.dirty = true
+    }
+    clearTimeout(this.company?.calling)
   }
   persist() {
     if (this.importing) return
@@ -216,7 +258,7 @@ export class Runtime {
     c[64] = +this.handsOn
     c[91] = p.stature
     c[99] = p.music
-    if (this.xr && !this.opening) this.sound.tune(p.music)
+    if (this.xr ? !this.opening : this.flatAudio) this.sound.tune(p.music)
     c[92] = p.arm
     c[89] = complexions[p.skin] ?? complexions[2]
     this.rack?.sync()
@@ -228,6 +270,10 @@ export class Runtime {
     if (!(key in p)) return
     p[key] = value
     if (key === 'seated' || key === 'eyeHeight') this.recenter()
+    if ((key === 'voice' || key === 'volume') && !value) {
+      clearTimeout(this.company?.calling)
+      if (this.guest) this.guest.queue = null
+    }
     if (key === 'mirror' && !value) this.mirrorView = false
     if (key === 'handsOn' && this.xr) this.regrip()
     // The chair follows once the new eye level has reached the tracker.
@@ -244,6 +290,10 @@ export class Runtime {
     this.sore = 0
     this.turning = null
     this.input.cancel()
+    this.desk.seat()
+    this.sound.reset()
+    this.sound.hushMusic(1)
+    clearTimeout(this.company?.calling)
     this.sound.relax = this.relaxed
     this.sound.mix()
     this.stash = {}
@@ -298,6 +348,8 @@ export class Runtime {
     if (this.timed || this.booked) return
     this.input.cancel()
     if (!this.studio.restart()) return
+    this.sound.reset()
+    this.guest?.reset()
     this.edited()
     this.persist()
     this.notice('Original look restored. Undo brings your changes back.')
@@ -356,7 +408,10 @@ export class Runtime {
     const last = this.settings
     this.settings = s
     this.stash[s.tool] = s
-    if (last?.tool !== s.tool) this.sound.prepare(tools[s.tool].sound)
+    if (last?.tool !== s.tool) {
+      if (!this.handsOn) this.sound.release()
+      this.sound.prepare(tools[s.tool].sound)
+    }
     const c = this.e.controls
     c.set([s.tool, s.zone, s.radius], 14)
     c[19] = 1
@@ -501,6 +556,7 @@ export class Runtime {
     this.choose(tool)
   }
   prepare(index) {
+    this.desk.consult(index)
     const step = index === undefined ? this.suggestion : this.firstStep(index)
     if (!step) {
       if (this.openBrief) this.notice(moodCue(this.studio))
@@ -528,7 +584,7 @@ export class Runtime {
       return
     }
     this.input.effect([0, this.e.controls[1], -this.e.controls[3]], this.prefs.hand ? 0 : 1, n)
-    this.edited()
+    this.edited(s.tool)
     this.notice(careCue(this.studio) || zoneName(s.zone) + ' · ' + n + ' locks styled')
   }
   travel(dir) {
@@ -545,7 +601,8 @@ export class Runtime {
       this.notice(accessories[id])
     }
   }
-  edited() {
+  edited(tool) {
+    this.desk.edited(tool)
     if (this.hands) this.hands.sure = 0
     this.paintFurther()
     this.emit('progress')
@@ -573,32 +630,47 @@ export class Runtime {
     }
     if (this.xr && !this.handsOn && !this.panelOpen) this.togglePanel()
     this.persist()
+    this.desk.clear()
+    this.sound.release()
+    this.sound.quiet()
     if (this.handsOn) {
       this.reveal.start(receipt)
+      this.desk.reveal()
       return receipt
     }
     this.paintFurther()
     if (!this.xr && !this.prefs.lowMotion && !document.hidden) this.twirl(receipt)
-    else this.emit('finish', receipt)
+    else {
+      this.desk.paid()
+      this.emit('finish', receipt)
+    }
     return receipt
   }
   // On a flat screen the chair turns once under the lights, then the result.
   twirl(receipt) {
-    const { passed, score } = receipt
-    this.turning = { t: 0, from: this.e.controls[0], receipt }
-    this.sound.verdict(score >= 92 ? 'wow' : passed ? 'good' : 'mixed')
-    if (score >= 92) this.e.controls[103] = 1
+    this.turning = { start: performance.now(), from: this.e.controls[0], receipt }
+    this.desk.reveal()
+    this.sound.hushMusic(0.28)
   }
-  spin(dt) {
+  spin(now) {
     const s = this.turning
     const c = this.e.controls
-    s.t = Math.min(1, s.t + dt / 1.7)
-    const u = s.t * s.t * (3 - 2 * s.t)
+    // Keep the turn in time with the invitation even when drawing a frame
+    // takes longer than the simulation's maximum physics step.
+    const t = clamp((now - s.start) / 1700)
+    const u = t * t * (3 - 2 * t)
     c[0] = s.from + u * TAU
-    if (s.t < 1) return
+    if (t < 1) return
     c[0] = s.from
     c[9] = 1
     this.turning = null
+    this.sound.hushMusic(1)
+    const { passed, score } = s.receipt
+    if (!s.silent) {
+      this.sound.verdict(score >= 92 ? 'wow' : passed ? 'good' : 'mixed')
+      this.desk.paid()
+    }
+    if (score >= 92) c[103] = 1
     this.emit('finish', s.receipt)
   }
   async photograph(label = '', side = null) {
@@ -699,6 +771,10 @@ export class Runtime {
     if (this.xr || this.connecting) return
     this.input.cancel()
     this.sound.arm()
+    this.desk.clear()
+    this.sound.reset()
+    this.sound.tune(0)
+    this.xrVisible = true
     this.connecting = true
     this.emit('connecting')
     try {
@@ -708,12 +784,16 @@ export class Runtime {
         renderer: e.renderer,
         targetHz: 90,
         onVisibility: (visible) => {
-          this.sound.mute(!visible)
+          this.xrVisible = visible
+          this.focusAudio(visible)
           this.lastFrame = 0
         },
         onEnd: () => this.leaveXR(),
       })
       this.xr = xr
+      this.flatAudio = false
+      this.xrVisible = xr.visible
+      this.focusAudio(this.xrVisible)
       this.rack ??= new ToolRack(this)
       this.hands ??= new Hands(this)
       this.lesson ??= new Lesson(this)
@@ -742,6 +822,7 @@ export class Runtime {
       this.tablet?.refresh()
       this.loop = xr.session.requestAnimationFrame(this.frame)
     } catch (error) {
+      if (this.flatAudio) this.sound.tune(this.prefs.music)
       this.emit('xrError', error)
     } finally {
       this.connecting = false
@@ -762,7 +843,9 @@ export class Runtime {
     this.stage = null
     this.greeted = false
     this.sound.tune(0)
-    this.sound.quiet()
+    this.desk.clear()
+    this.sound.reset()
+    clearTimeout(this.company?.calling)
     this.sound.podium = null
     for (const i of [93, 94, 95, 96, 97, 98, 100, 101, 103, 104, 105, 106, 107, 108, 110, 111, 112])
       this.e.controls[i] = 0
@@ -773,7 +856,7 @@ export class Runtime {
     this.lastFrame = 0
     this.e.controls.set(this.flatPose, 0)
     this.e.controls[6] = 1
-    this.sound.mute(false)
+    this.focusAudio(!document.hidden && !this.blurred)
     this.resize()
     this.emit('xr', false)
     this.loop = window.requestAnimationFrame(this.frame)
@@ -868,6 +951,7 @@ export class Runtime {
       e.controls[53] = a
       e.controls[54] = b
     }
+    this.desk.update(performance.now())
     if (xr) {
       this.reveal.update(dt)
       this.guest.update(dt)
@@ -878,7 +962,7 @@ export class Runtime {
     if (studio.elapse(seconds)) this.emit('wish')
     if (this.handsOn) this.hands.before()
     e.step(dt, pose, frame)
-    if (this.turning) this.spin(dt)
+    if (this.turning) this.spin(now)
     e.controls[95] = e.controls[96] = e.controls[103] = e.controls[104] = 0
     if (e.feedback[148]) this.sound.coin((this.coins = (this.coins ?? 0) + 1))
     if (xr) this.direct(dt)

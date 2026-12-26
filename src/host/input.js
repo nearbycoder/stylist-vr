@@ -94,6 +94,7 @@ export class StylistInput {
     }
     if (n) {
       this.didWork = true
+      this.lastTool = id
       game.tugs?.(id, b[43], travel, dt, !!b[35])
       this.effect(Array.from(b.subarray(21, 24)), b[13], n, id)
     }
@@ -114,7 +115,7 @@ export class StylistInput {
           ? 0.53
           : 0.14 + weight * 0.18
     const cue = (id === 4 || id === 5) && wet >= 0.38 ? 'damp' : tool.sound
-    game.sound.play(cue, position, 0.43 + 0.37 * resistance + 0.13 * weight, resistance)
+    game.sound.play(cue, position, 0.43 + 0.37 * resistance + 0.13 * weight, resistance, hand)
     const now = performance.now()
     const power = game.studio.prefs.haptics
     if (power > 0 && now - this.lastPulse > (bristles ? 56 : 75)) {
@@ -132,7 +133,7 @@ export class StylistInput {
     const changed = this.game.studio.end()
     if (changed) {
       const id = this.game.studio.learned
-      this.game.edited()
+      this.game.edited(this.lastTool)
       if (id >= 0) this.game.markTechnique?.(id)
     } else if (!this.rejected && !this.game.studio.receipt) this.game.warn(0)
     this.game.sound.release()

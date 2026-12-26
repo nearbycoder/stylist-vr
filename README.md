@@ -18,9 +18,9 @@ All saves and photos stay in the browser's local storage and IndexedDB. Export a
 
 ## In the salon
 
-- **Stay a while.** Odette works at the next station, a wet evening street moves behind the windows, the lights rise as you arrive, and the radio on your shelf plays three records.
+- **Stay a while.** Odette works at the next station, a wet evening street moves behind the windows, the lights rise as you arrive, and the radio on your shelf plays four records. The newest, *Apricot Hour*, pairs soft keys with brushes and plucked bass.
 - **Turn the chair to the mirror.** The lights go down, the client sees your work first, and what they say depends on what you did. Tips land in the dish.
-- **Meet real clients.** In VR they breathe, look at you, talk, flinch at a tug and light up when they love the result. All 28 have their own voice, and the card captions every line.
+- **Meet real clients.** In VR they breathe, look at you, talk, flinch at a tug and light up when they love the result. All 28 keep their own voices. The front desk offers a short captioned consultation when you tap a matching request.
 - **Use your hands.** In VR the tools, the bell, the camera and the paint are objects you pick up, one in each hand. Menus stay on your wrist until you ask for them.
 - **Cut and sculpt.** Freehand length, measured cuts, layers, a blunt perimeter, guards, fades, tapers, razor designs, facial hair and nine gathered styles.
 - **Treat and color.** Wet, lather, rinse, condition, detangle and style with heat. Mix pigments and paint roots, lengths, highlights, balayage and ombré. Foils and clips protect sections.
@@ -75,7 +75,8 @@ The installer verifies the upstream installer and compiler archive against pinne
 | `npm run test:browser` | Desktop and touch gameplay, recovery, marketing interactions, films, stereo WebXR with emulated controllers and hands |
 | `npm run test:parties` | Three-client bridal and runway bookings, reload, change warning and awards |
 | `npm run test:restore` | Import, export, photo restoration and interrupted saves in Chrome |
-| `npm run test:audio` | Browser decode, levels, onsets, spatial tools and ambience switching |
+| `npm run test:audio` | Browser decode, levels, onsets, spatial tools, the new stereo loop and fades |
+| `npm run test:mix` | Measure the game output through mouse, touch, focus changes, missing audio and stereo XR |
 | `npm run test:profile` | Frame workload and WebGL timer samples on the local GPU |
 | `npm run test:engine` | The upstream Blood XR engine and JavaScript XR host test suites |
 | `npm run test:native` | Linux native game ABI and synthetic stereo frames |

@@ -840,6 +840,7 @@ export class Tablet {
           pct(p.panelSize),
         ),
         ...step('Volume', (n) => g.preference('volume', clamp(p.volume + n)), 0.1, pct(p.volume)),
+        ...step('Effects', (n) => g.preference('effects', clamp(p.effects + n)), 0.1, pct(p.effects)),
         choose('music', 'Radio', records),
         ...step('Music', (n) => g.preference('score', clamp(p.score + n)), 0.1, pct(p.score)),
         choose('ambience', 'Background', ambienceNames),
@@ -971,12 +972,13 @@ export class Tablet {
     if (timed) this.text(clock(Math.ceil(g.visit.limit - g.studio.grade.seconds)), 627, 54, 29, gold, 121)
     const small = state.image && !state.large
     this.text(state.title, 36, 116, 42, paper, small ? 482 : 698, 590)
-    const info = this.message || state.subtitle
+    const caption = g.desk.caption
+    const info = caption ? 'Front desk · ' + caption.text : this.message || state.subtitle
     const width = small ? 472 : 694
     const line = info.lastIndexOf(' ', small ? 37 : 54)
     const split = info.length > (small ? 37 : 54) && line > 10 ? line : info.length
-    this.text(info.slice(0, split), 36, 164, 25, this.message ? gold : dim, width)
-    this.text(info.slice(split).trim(), 36, 199, 25, this.message ? gold : dim, width)
+    this.text(info.slice(0, split), 36, 164, 25, caption || this.message ? gold : dim, width)
+    this.text(info.slice(split).trim(), 36, 199, 25, caption || this.message ? gold : dim, width)
     if (state.image) {
       if (!this.known.has(state.image)) {
         const img = new Image()

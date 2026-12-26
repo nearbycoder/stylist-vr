@@ -1,4 +1,5 @@
 import { validShelf } from './formulas.js'
+import { records } from './sound.js'
 import { Studio, validVisit, decodeStyle } from './studio.js'
 import { portfolio } from './portfolio.js'
 import { Experience } from '../../vendor/blood-xr/host/core.js'
@@ -92,7 +93,8 @@ function preferences(values, defaults) {
   requireValid(
     (!('ambience' in values) || bounded(values.ambience, 2)) &&
       (!('stature' in values) || number(values.stature, 0.6, -0.4)) &&
-      (!('music' in values) || (Number.isInteger(values.music) && number(values.music, 3))) &&
+      (!('music' in values) || index(records, values.music)) &&
+      (!('effects' in values) || number(values.effects, 1)) &&
       (!('score' in values) || number(values.score, 1)) &&
       (!('arm' in values) || number(values.arm, 0.4)) &&
       (!('skin' in values) || bounded(values.skin, 5)) &&

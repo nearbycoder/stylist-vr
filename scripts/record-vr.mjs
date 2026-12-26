@@ -90,7 +90,9 @@ await page.evaluate(async () => {
     if (over(s.talk)) s.talk = null
     return loudness(s.talk)
   }
-  s.speak = async (id) => {
+  s.speak = async (id, desk) => {
+    // This short follows its scripted Odette and client dialogue only.
+    if (desk) return
     const audio = await load('voice/' + id)
     s.line = { audio, pitch: 1, from: at(), open: 0, meter: true }
     cues.push({ t: at(), file: 'voice/' + id, rate: 1, gain: 1 })

@@ -51,6 +51,7 @@ export const PROPS = {
   hair: 256,
   buttons: 512,
   radio: 1024,
+  caption: 2048,
 }
 export const EVERYTHING =
   PROPS.rack |
@@ -107,6 +108,7 @@ export class Hands {
     if (this.g.opening) return 0
     let mask = lesson?.running ? lesson.props : EVERYTHING
     if (this.board.visible) mask |= PROPS.board
+    if (this.board.prompt) mask |= PROPS.caption
     if (lesson?.running) mask |= PROPS.buttons
     // The mirror gets a clear view. Only the board stays, to add things up.
     if (this.g.reveal?.on) mask &= ~(PROPS.slate | PROPS.palette | PROPS.hair | PROPS.chair | PROPS.buttons)
@@ -122,6 +124,7 @@ export class Hands {
   // ---- what is in each hand
   hold(h, settings) {
     this.end(h)
+    this.g.sound.release(h)
     if (this.held[h]?.tool !== settings?.tool) this.dipped[h] = 0
     if (settings?.tool === CAMERA) {
       if (this.held[1 - h]?.tool === CAMERA) this.clear(1 - h)
@@ -146,6 +149,7 @@ export class Hands {
   }
   clear(h) {
     this.end(h)
+    this.g.sound.release(h)
     const old = this.held[h]
     if (old) this.last[h] = old
     this.held[h] = null
@@ -314,6 +318,7 @@ export class Hands {
     }
     if (n > 0) {
       s.worked = true
+      s.tool = settings.tool
       s.total += n
       g.input.effect(Array.from(b.subarray(10, 13)), h, n, settings.tool, [b[14], b[15], b[16]])
       g.emit('stroke', {
@@ -334,19 +339,19 @@ export class Hands {
     const holding = this.g.e.feedback[64 + (1 - h) * 32 + 19] > 0
     if (holding) setTimeout(() => this.buzz(1 - h, 0.42 * weight, 34), 58)
   }
-  end(h) {
+  end(h, release = true) {
     const s = this.strokes[h]
     if (!s.on) return
     s.on = false
     s.contact = null
     const changed = this.g.studio.end(h)
     const learned = this.g.studio.learned
-    this.g.sound.release()
+    if (release) this.g.sound.release(h)
     if (!changed) {
       if (!s.refused && !s.worked && this.held[h] && !touching.has(this.held[h].tool)) this.g.warn(0)
       return
     }
-    this.g.edited()
+    this.g.edited(s.worked ? s.tool : undefined)
     if (learned >= 0) this.g.markTechnique(learned)
     this.advance(h)
   }
@@ -653,11 +658,13 @@ export class Hands {
         s.contact = null
         s.refused = false
         const wait = touching.has(this.held[h]?.tool) ? 380 : 90
-        if (s.on && now - s.quiet > wait) this.end(h)
-        // A dryer or clipper runs in the air too.
+        // Crossing the ends of the hair with the trigger still down keeps
+        // one motor alive. The switch follows this hand, including in air.
         const tool = this.held[h]?.tool
-        if (motors.has(tool) && b[at + 20] > 0.6 && !focus)
-          g.sound.play(tools[tool].sound, Array.from(b.subarray(at + 10, at + 13)), 0.34, 0.1)
+        const running = motors.has(tool) && b[at + 20] > 0.6 && !focus
+        if (s.on && now - s.quiet > wait) this.end(h, !running)
+        if (running) g.sound.play(tools[tool].sound, Array.from(b.subarray(at + 10, at + 13)), 0.34, 0.1, h)
+        else if (!s.on && motors.has(tool)) g.sound.release(h)
       }
       // Fingers brushing past loose hair.
       if (b[at + 24] > 0.02 && now - this.pulses[h] > 90) {
