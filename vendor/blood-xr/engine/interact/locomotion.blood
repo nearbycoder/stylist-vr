@@ -410,6 +410,9 @@ priv fn Locomotion.in_headset(
     let tips: [math.Vec3; 2] = [math.Vec3.ZERO; 2]
     for h in 0..2u64 {
         l.shown[h].step(t, f, h, dt)
+        // A teleport or the other hand's turn can skip this thumb in lean_turn.
+        // Forget its tilt even on those frames, before either hand can steer.
+        if !l.shown[h].observed { l.lean[h] = Lean {} }
         free[h] = !l.mute[h] && t.hands[h].live && t.hands[h].source == .Hand
         tips[h] = acts[h].tip
         // A hand with fingers has a better way than holding a pinch.
@@ -490,7 +493,7 @@ priv fn Locomotion.lean_turn(
     for h in 0..2u64 {
         let k = l.lean[h]
         let s = l.shown[h]
-        let lean: Option<f32> = if free[h] && l.may(.Turn) && !l.swing.running && s.sign == .Thumb { s.lean(look) } else { .None }
+        let lean: Option<f32> = if free[h] && t.hands[h].tracked && l.may(.Turn) && !l.swing.running && s.sign == .Thumb { s.lean(look) } else { .None }
         let .Some(angle) = lean else { l.lean[h] = Lean {}; continue }
         k.until = std.f32.max(k.until - dt, 0.0)
         if angle.abs() < UPRIGHT {

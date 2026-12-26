@@ -1,5 +1,5 @@
 {
   "target": "wasm32-unknown-unknown",
-  "inputsSHA256": "31bb9e824e827cff0eb5e09c6003146d1efda4200df9f3f943ca8803042f78ff",
-  "moduleSHA256": "c04aa5392e818f2bc79a66f76a592cd534ea66f61a27fecb43298427057022bd"
+  "inputsSHA256": "4501d73f99e8efc80204d538c3d932c5a0dc1e43c0188f9437ebfa3e1dd18184",
+  "moduleSHA256": "130b8a3c792fa2c8a246d2572c4cc40b98be7abb997e2fef77ae5cb363517fb3"
 }

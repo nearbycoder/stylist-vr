@@ -39,6 +39,12 @@ try {
   })
   await page.evaluate(() => {
     window.missing = {}
+    const fillPoses = XRFrame.prototype.fillPoses
+    XRFrame.prototype.fillPoses = function (joints, base, out) {
+      if (missing.right?.joints && joints[0] === headset.hands.right.inputSource.hand.get('wrist'))
+        return false
+      return fillPoses.call(this, joints, base, out)
+    }
     const getPose = XRFrame.prototype.getPose
     XRFrame.prototype.getPose = function (space, base) {
       for (const source of this.session.inputSources) {
@@ -159,8 +165,103 @@ try {
   await t.stick('left', 0, 0)
   await t.stick('right', 0, 0)
   await hide('right', false, false)
-  assert.deepEqual(t.errors, [])
   console.log('Comb held through one missed frame, no untracked drift, aim and grip recovery passed')
+
+  // From a distance, a bare hand can point an L at the floor beside the
+  // chair. Use the emulator's joints, keeping the source through a dropout.
+  await t.look(0)
+  await t.use('hands')
+  await seat(false)
+  await game((g) => {
+    g.preference('movement', 0)
+    g.preference('turn', 2)
+    g.recenter()
+  })
+  const show = async (pose, pitch = 0, lean = 0, side = 'right') => {
+    await page.evaluate(
+      ([side, pose, x, z]) => {
+        missing[side] = null
+        const hand = headset.hands[side]
+        hand.poseId = pose
+        const a = Math.sin(x),
+          b = Math.cos(x),
+          c = Math.sin(z),
+          d = Math.cos(z)
+        hand.setPin({
+          anchor: 'wrist',
+          target: [side === 'right' ? 0.47 : -0.47, 1.03, -0.2],
+          wristRotation: [a * d, -a * c, b * c, b * d],
+        })
+      },
+      [side, pose, pitch / 2, ((side === 'right' ? -1 : 1) * (Math.PI / 2 + lean)) / 2],
+    )
+    await frames(30)
+  }
+  const aim = () => show('finger-gun', -1.02)
+  const close = () => show('fist', -1.02)
+  await show('open')
+  const chair = await pos()
+  await aim()
+  await page.evaluate(() => {
+    headset.hands.right.poseId = 'fist'
+    // Only one closed sample reaches the tracker.
+    headset.activeSession.requestAnimationFrame(() => {
+      missing.right = { grip: true, aim: true, joints: true }
+    })
+  })
+  await frames(10)
+  assert.deepEqual((await input(1)).slice(0, 2), [A.HAND_TRACKED_HAND, 0])
+  assert.deepEqual(await pos(), chair, 'missing samples cannot finish a teleport')
+  await show('open')
+  await aim()
+  await close()
+  assert.ok((await pos())[2] < chair[2] - 0.4, 'an observed close still lands beside the chair')
+  await game((g) => g.recenter())
+  await show('open')
+  const forward = await facing()
+  await show('thumbs-up')
+  await show('thumbs-up', 0, 0.95)
+  await page.evaluate(() => {
+    missing.right = { grip: true, aim: true, joints: true }
+  })
+  await frames(2)
+  const lost = await facing()
+  assert.notDeepEqual(lost, forward, 'a raised then tilted thumb turns')
+  await frames(7)
+  assert.deepEqual(await facing(), lost)
+  await show('thumbs-up', 0, 0.95)
+  assert.deepEqual(await facing(), lost, 'a returning thumb needs a fresh upright gesture')
+  await show('thumbs-up')
+  await show('thumbs-up', 0, 0.95)
+  assert.notDeepEqual(await facing(), lost, 'a fresh upright gesture restores steering')
+  // Steering with the left hand can consume the entire turn. The right hand
+  // must still lose its old gesture while it is out of sight.
+  await show('thumbs-up', 0, 0, 'left')
+  await show('thumbs-up', 0, 0.95, 'left')
+  const both = await facing()
+  await page.evaluate(() => {
+    missing.right = { grip: true, aim: true, joints: true }
+  })
+  await frames(10)
+  assert.notDeepEqual(await facing(), both, 'the tracked left thumb keeps steering')
+  await show('thumbs-up', 0, 0.95)
+  await show('open', 0, 0, 'left')
+  const released = await facing()
+  await frames(10)
+  assert.deepEqual(await facing(), released, 'a returning thumb cannot take over the turn')
+  await show('open')
+  await game((g) => {
+    g.preference('handsOn', true)
+    g.recenter()
+  })
+  await aim()
+  await close()
+  await show('thumbs-up')
+  await show('thumbs-up', 0, 0.95)
+  assert.deepEqual(await pos(), chair, 'hands-on styling keeps the chair within reach')
+  assert.deepEqual(await facing(), forward, 'hands-on gestures cannot turn the player')
+  assert.deepEqual(t.errors, [])
+  console.log('Hand teleport, lost joints, thumb steering and seated hands-on safeguards passed')
 } catch (error) {
   await t.snap('tracking-failure').catch(() => {})
   throw error
