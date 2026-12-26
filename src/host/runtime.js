@@ -310,7 +310,6 @@ export class Runtime {
       this.emit('training', next.tool)
       return
     }
-    const last = this.settings
     const s = this.adopt({ ...toolDefault(next.tool), ...next })
     if (this.handsOn) {
       this.hands.hold(this.hands.target ?? this.hands.main, s)
@@ -325,7 +324,7 @@ export class Runtime {
       this.e.controls[2] = -0.32
     }
     if (!rinse && atBasin) this.e.controls[2] = this.oldPitch || 0
-    if (!last || last.tool !== s.tool || last.color !== s.color || last.length !== s.length) equip(this.e, s)
+    equip(this.e, s)
     this.rack?.sync()
     if (redraw) this.emit('tool')
   }
@@ -734,7 +733,6 @@ export class Runtime {
     this.panelOpen = true
     this.e.controls[43] = this.e.controls[50] = this.e.controls[64] = 0
     this.choose(this.settings, false)
-    equip(this.e, this.settings)
     this.quality = null
     this.lastFrame = 0
     this.e.controls.set(this.flatPose, 0)

@@ -88,7 +88,7 @@ pub fn Hair.unpack(mut h: Hair, b: [f32]) -> bool {
         if s.braid > 0 && !h.locks[i].can_weave(i,s.braid,s.length) { s.braid = 0 }
         if i >= SCALP && s.length > 0.0 { h.beard = true }
         h.locks[i].style = s
-        h.locks[i].last = 0
+        h.locks[i].last = [0u32;2]
         h.locks[i].kick = math.Vec3.ZERO
         h.locks[i].shape(i,true)
     }

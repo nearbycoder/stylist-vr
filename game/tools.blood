@@ -93,7 +93,7 @@ fn applies(l: Lock, a: Stroke) -> bool {
     if a.tool == DETAIL && l.zone != 6 { return false }
     if l.style.clipped && a.tool != CLIP && a.tool != UNPIN { return false }
     if l.style.foil && a.tool != FOIL && a.tool != RINSE && a.tool != UNPIN { return false }
-    !(a.serial != 0 && l.last == a.serial && once(a.tool))
+    !(a.serial != 0 && l.last[a.hand] == a.serial && once(a.tool))
 }
 
 /// The tools that take one pass per press, even when the player holds still.
@@ -129,7 +129,6 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
     let s = l.style
     let f = sat(a.force)
     let layers = sat((l.root.y + 0.07) * 5.7)
-    let pushed = false
     if tool == SHEARS || tool == CLIPPERS || tool == RAZOR || tool == DETAIL {
         let cut = if a.length > 0.0 { a.length } else { s.length * t }
         if tool == RAZOR { cut = MIN_LENGTH }
@@ -161,7 +160,6 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
         s.lift = sat(s.lift + a.drag.y * 4.2)
         if tool == COMB { s.braid = 0 }
         l.kick = if l.held_node > 0 { math.Vec3.ZERO } else { a.drag.scale(0.083) }
-        pushed = a.drag.length_sq() > 0.0000000001
     } else if tool == MIST {
         s.wet = sat(s.wet + f)
         s.heat = sat(s.heat - f)
@@ -187,7 +185,6 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
         s.lift = sat(s.lift + f * 0.19)
         if tool == DIFFUSER { s.curl = sat(s.curl + 0.17 * f) }
         l.kick = v(std.f32.sin(l.phase + t) * 0.00094,0.0014,-0.0017).add(a.drag.scale(0.03))
-        pushed = true
     } else if tool == CURLER || tool == IRON {
         let goal = if tool == IRON { 0.0f32 } else { std.f32.clamp(a.length,0.24,1.0) }
         // Open the plates when this particular lock reaches the setting.
@@ -223,10 +220,10 @@ fn Lock.apply(mut l: Lock, i: u64, a: Stroke, t: f32) -> bool {
     } else if tool == TINT || tool == FOIL {
         l.paint(mut s, i, a, f)
     }
-    if s == l.style && !pushed { return false }
+    if s == l.style { return false }
     let old = l.style
     l.style = s
-    l.last = a.serial
+    l.last[a.hand] = a.serial
     if old.length != s.length || old.curl != s.curl || old.braid != s.braid || old.clipped != s.clipped
         || old.wet != s.wet || old.sweep != s.sweep || old.lift != s.lift {
         let bristles = tool == COMB || tool == BRUSH || tool == GATHER
@@ -267,6 +264,7 @@ fn Lock.paint(l: Lock, mut s: Style, i: u64, a: Stroke, f: f32) {
 pub fn Hair.touch(mut h: Hair, a: Stroke) -> u64 {
     h.tufts.total = 0
     let count: u64 = 0
+    let stirred = false
     let detail = a.tool == RAZOR && !a.whole && a.radius > 0.0 && a.radius < 0.027
     let restricted = !a.whole && h.grip.latched
     if detail && !restricted && a.zone != 6 && h.line(a) { count += 1 }
@@ -286,7 +284,7 @@ pub fn Hair.touch(mut h: Hair, a: Stroke) -> u64 {
         let t = if lifted { h.locks[i].held_node.to_f32() / STEPS.to_f32() } else { contact(h.locks[i],a) }
         let length = h.locks[i].style.length
         if t < 0.0 { continue }
-        let first = a.serial == 0 || a.serial != h.locks[i].last
+        let first = a.serial == 0 || a.serial != h.locks[i].last[a.hand]
         let piece = Tuft {}
         if cut_tool(a.tool) {
             // Position before applying a structural edit. The stroke itself
@@ -310,9 +308,13 @@ pub fn Hair.touch(mut h: Hair, a: Stroke) -> u64 {
             // Multiple samples move the hair, but a fast display must not
             // receive more work credit for the same single gesture.
             if first { h.credit += 1 }
+        } else if h.locks[i].kick.length_sq() > 0.0 {
+            // A comb can still move a finished section. A temporary impulse
+            // alone earns no work, product charge, technique mark or undo.
+            stirred = true
         }
     }
-    if count > 0 {
+    if count > 0 || stirred {
         if a.serial != 0 && (a.tool == COMB || a.tool == BRUSH || a.tool == GATHER) { h.pending_comb = true }
         h.wake()
     }

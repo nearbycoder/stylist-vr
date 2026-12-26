@@ -268,8 +268,11 @@ fn Game.display_tool(g: Game, mut w: bxr.World, pose: bxr.input.Pose, pos: math.
     let roll = if brusher { -0.59 + swing * 0.27 } else { -0.31 + 0.045 * swing }
     let rot = pointer.mul(math.Quat.from_euler(.Yxz,hand * -0.52,0.06,roll * hand))
     let scale = v(hand,1.0,1.0)
+    // Keep the working end over the picked lock as the handle swings.
+    // On a ray the bottles have a pump, while direct washing uses the palms.
+    let tip = if lathers(tool) { v(-0.036,0.0,0.0) } else { heft(tool).head }
     let mount = bxr.input.Pose {
-        pos: pos.sub(ray.scale(0.014)).add(rot.mul_vec3(v(hand * 0.046,0.0,0.0)))
+        pos: pos.sub(ray.scale(0.004)).sub(rot.mul_vec3(tip.mul(scale)))
         rot
     }
     place(mut w,g.items[TOOL],mount,scale,c[13],true)

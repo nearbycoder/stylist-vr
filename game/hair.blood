@@ -76,7 +76,7 @@ pub struct Lock {
     binding: u64 = 0
     pub held_node: u64 = 0
     pub captured: math.Vec3 = math.Vec3.ZERO
-    pub last: u32 = 0
+    pub last: [u32;2] = [0u32;2]
     pub kick: math.Vec3 = math.Vec3.ZERO
 }
 
@@ -507,6 +507,7 @@ pub fn Hair.advance(mut h: Hair, dt: f32, yaw: f32, pitch: f32, quality: u32) {
 @derive(Copy)
 pub struct Stroke {
     pub tool: u32
+    pub hand: u64 = 0
     pub center: math.Vec3 = math.Vec3.ZERO
     pub radius: f32 = 0.03
     pub length: f32 = 0.0

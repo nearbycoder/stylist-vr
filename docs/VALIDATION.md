@@ -16,6 +16,7 @@ The browser target was exercised on Linux with Chrome 154, WebGL 2 and a Radeon 
 | `npm run test:restore` | Download and import a backup with editable portfolio, recover a damaged local save |
 | `npm run test:site` | Responsive layout, campaign controls, both films with captions and seeking, WebGL looks, tools, rooms, comparison sliders, all mode links and launch |
 | `npm run test:hands` | Odette's whole lesson in the stereo emulator, once with controllers and once with tracked hands. Height, reach, walking, two-hand cutting, wrist undo, palette, bell and camera |
+| `npm run test:contact` | Transfer a brush, dip in copper, test face and side contact, stow shampoo while combing and switch between ray and hand tools in the stereo emulator |
 | `npm run test:presence` | The opening sign, a client's voice, lips and flinch, the radio, and the lights between two guests |
 | `npm run test:xr` | Working from a distance. Stereo emulator, controller, hand, virtual tablet, camera picture checks, payment, a three-guest wedding, award and desktop return |
 | `npm run test:profile` | Workload report in `test-results/profile.json` |
@@ -34,6 +35,16 @@ The input suite varies display rates from 30 to 144 Hz and pointer samples up to
 The geometry tests reconstruct shoulder clearance from the rendered rings and check coverage in the backwash basin, release, a short occipital cut, signed treatment layers, projected shadows and a settled chair. The profile uses active hair for its timing.
 
 Use `SOFTWARE_GL=1 npm run test:smoke` to check a release on a GPU-less Linux machine. The app requires WebGL 2. Set `SITE_URL=https://nearbycoder.github.io/stylist-vr/` to run the smoke or site test against the deployed site. Use a trailing slash. The default tests use an ephemeral local HTTP listener and temporary browser storage.
+
+## Appointment playtests
+
+### 1. Tool contact
+
+An aimed stroke at Amina's jaw could tint 25 locks behind her head. A second hand brushing through closed scissors let them recut 41 locks in one press. The [contact tests](../tests/contact.test.mjs) check sightlines, exposed hair after a turn, renderer data for scissors, comb, shampoo and tint, a finished comb pass and overlapping strokes in either order. The [stereo test](../tests/contact.mjs) repeats the handoff and wash drawer with both input types.
+
+On the corrected build, a separate sweep of 9,408 rays over all 28 clients, four tools and four angles produced 5,023 edits. Every tool and angle found hair on every client and no edit earned work with an unchanged saved style. A seven-client grid projected far-side picks onto the face mesh. No guide more than 25 mm past center was over 6 cm behind the visible surface in 120,064 frontal rays and 155,232 angled rays. All eight bearded clients still took a moustache and chin trim without scalp edits. These sampled paths do not establish physical reach or contact feel.
+
+The first appointment paid $107 after three services on GPU and software WebGL. `verify` passed 32 Blood and 80 Node tests. The full browser, engine (210 Blood and 50 host tests), native (300 stereo frames) and profile runs passed. Each of the four profile configurations hit 360 of 360 basin samples, reused the idle field and reported zero memory growth and GL errors. A separate left-handed run kept the chosen pigment across a switch between controllers and tracked hands in both directions.
 
 ## Desktop workload measurements
 

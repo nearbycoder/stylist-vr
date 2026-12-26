@@ -177,7 +177,10 @@ pub fn salon_unpack(h: u64, data: [f32]) -> u32 {
 @export("salon_touch")
 pub fn salon_touch(h: u64, input: [f32]) -> i32 {
     let (lease, s) = open(h)
+    // A second tool can touch the same lock without restarting the first stroke.
+    let which: u64 = if input.len() >= 17 && input[16] > 0.5 { 1 } else { 0 }
     let stroke = Stroke {
+        hand: which
         tool: input[0].to_u32(), zone: input[1].to_i32(), whole: input[2] > 0.0
         center: take3(input,3), radius: input[6], length: input[7]
         color: rgb(input[8].to_u32()), variant: input[9].to_u32()
@@ -186,7 +189,6 @@ pub fn salon_touch(h: u64, input: [f32]) -> i32 {
     }
     let n = s.game.visit.use_tool(mut s.game.hair,mut s.game.book,stroke)
     // Two hands can work at once, and each stroke is judged by itself.
-    let which: u64 = if input.len() >= 17 && input[16] > 0.5 { 1 } else { 0 }
     s.game.practice[which].record(stroke,n)
     if n > 0 {
         if s.game.hands.work[which].action < 0.09 { s.game.hands.work[which].action = 1.0 }

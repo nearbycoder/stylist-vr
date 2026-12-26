@@ -246,3 +246,24 @@ test "tips reach the dish one by one, once each, and gold leaf never touches the
     }
     assert g.hair.locks[7].pos[9] == before[9]
 }
+
+test "a ray tool meets the selected point at its blades, teeth, nozzle or bristles in either hand" {
+    let w = bxr.World.new()
+    let g = setup(mut w)
+    let aim = bxr.input.Pose { pos: v(-0.1,1.2,0.3),rot: math.Quat.from_euler(.Yxz,-0.23,0.2,0.5) }
+    let chosen = aim.point(v(0.0,0.0,-0.65))
+    for which in [0.0f32,1.0] {
+        for tool in [SHEARS,COMB,BRUSH,SHAMPOO,RINSE,TINT] {
+            for action in [0.0f32,0.5] {
+                g.action = action
+                g.display_tool(mut w,aim,chosen,tool,0.0,which)
+                let item = g.items[TOOL]
+                let at = if tool == SHAMPOO { v(-0.036,0.0,0.0) } else { heft(tool).head }
+                let tip = w.pos(item).add(w.rot(item).mul_vec3(at.mul(w.scale(item))))
+                let gap = tip.sub(chosen)
+                assert gap.dot(aim.forward()).abs() < 0.008
+                assert gap.cross(aim.forward()).length() < 0.001
+            }
+        }
+    }
+}

@@ -68,6 +68,7 @@ export class Hands {
     this.held = [null, null]
     this.last = [null, null]
     this.strokes = [this.rest(), this.rest()]
+    this.dipped = [0, 0]
     this.board = new Board(game)
     this.card = new Card(game)
     this.slate = new Slate(game)
@@ -112,6 +113,7 @@ export class Hands {
   // ---- what is in each hand
   hold(h, settings) {
     this.end(h)
+    if (this.held[h]?.tool !== settings?.tool) this.dipped[h] = 0
     if (settings?.tool === CAMERA) {
       if (this.held[1 - h]?.tool === CAMERA) this.clear(1 - h)
       this.held[h] = settings
@@ -124,6 +126,7 @@ export class Hands {
     if (settings && soap.has(settings.tool)) {
       // Lather covers both palms unless the other hand is busy.
       if (!this.held[1 - h] || soap.has(this.held[1 - h].tool)) {
+        this.end(1 - h)
         this.held[1 - h] = settings
         this.push(1 - h)
       }
@@ -150,12 +153,7 @@ export class Hands {
     c[at + 3] = s?.length ?? 0
     c[at + 4] = s?.variant ?? 0
     if (s && s.tool !== CAMERA && !soap.has(s.tool)) {
-      const key = [s.tool, s.color, s.length].join('/')
-      this.models ??= []
-      if (this.models[h] !== key) {
-        this.models[h] = key
-        c[at + 6] = Number(equip(this.e, s, h ? 12 : 51))
-      }
+      c[at + 6] = Number(equip(this.e, s, h ? 12 : 51))
     }
     this.basin()
   }
@@ -207,7 +205,8 @@ export class Hands {
       return
     }
     this.target = h
-    g.choose(g.lesson?.running ? g.lesson.fit(id) || this.fit(id) : this.fit(id))
+    const transfer = this.held[1 - h]
+    g.choose(transfer?.tool === id ? transfer : (g.lesson?.running && g.lesson.fit(id)) || this.fit(id))
     this.target = null
     this.buzz(h, 0.42, 30)
     g.sound.play(soap.has(id) ? 'pump' : 'clip', this.at(h), 0.42)
@@ -217,7 +216,9 @@ export class Hands {
     const old = this.held[h]
     if (!old) return
     this.clear(h)
-    if (soap.has(old.tool)) this.clear(1 - h)
+    const other = this.held[1 - h]
+    if (soap.has(old.tool) && soap.has(other?.tool)) this.clear(1 - h)
+    else if (other && other.tool !== CAMERA) this.g.adopt(other)
     this.reload()
     this.buzz(h, 0.25, 20)
     this.g.sound.play('clip', this.at(h), 0.27)
@@ -494,17 +495,25 @@ export class Hands {
     if (![17, 18].includes(this.held[h]?.tool)) return
     this.target = h
     this.buzz(h, 0.3, 24)
+    // The other hand may have taken a different tool since this brush
+    // was loaded. Mix into the brush that actually touched the pot.
+    if (g.settings !== this.held[h]) g.adopt(this.held[h])
     const blend = g.formula
     if (pot >= colors.length) g.mixFormula({ ratio: 0 })
     else {
       const { hex } = colors[pot]
-      const fresh = !this.dipped || performance.now() - this.dipped > 9000
+      // Odette asks for one pure pigment. Crossing another pot on the
+      // way there shouldn't turn the lesson into an impossible blend.
+      const fresh =
+        (g.lesson?.running && g.lesson.id === 'dip') ||
+        !this.dipped[h] ||
+        performance.now() - this.dipped[h] > 9000
       if (fresh || hex === blend.a) {
         const more = !fresh && hex === blend.a && blend.ratio > 0
         g.mixFormula(more ? { ratio: blend.ratio - 10 } : { a: hex, ratio: 0 })
       } else g.mixFormula({ b: hex, ratio: blend.b === hex && blend.ratio ? blend.ratio + 10 : 50 })
     }
-    this.dipped = pot >= colors.length ? 0 : performance.now()
+    this.dipped[h] = pot >= colors.length ? 0 : performance.now()
     this.target = null
     const s = g.settings
     const mix = g.formula
@@ -560,7 +569,10 @@ export class Hands {
     c[66] = f?.kind ?? 0
     c[67] = f?.arg ?? 0
     c[68] = Number(!!f?.arrow)
-    c[88] = colors.findIndex((x) => x.hex === g.formula?.a)
+    const brush = [17, 18].includes(g.settings.tool)
+      ? g.settings
+      : this.held.find((s) => s?.tool === 17 || s?.tool === 18)
+    c[88] = brush ? colors.findIndex((x) => x.hex === (brush.bowl?.a ?? brush.color)) : -1
     let taken = 0
     if (g.rack?.page >= 0)
       drawers[g.rack.page].forEach((id, i) => {

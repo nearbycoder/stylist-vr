@@ -189,6 +189,8 @@ fn pot_center(i: u64) -> math.Vec3 {
     v(((i % 6).to_f32() - 2.5) * 0.031 - 0.014,(1.5 - (i / 6).to_f32()) * 0.0305,0.0)
 }
 
+fn paints(tool: i32) -> bool { tool == TINT.to_i32() || tool == FOIL.to_i32() }
+
 /// Where a hand meets a flat screen. A fingertip presses by going through.
 /// Holding a trigger near it, or pointing from further away, works too.
 fn Game.screen(g: Game, h: u64, a: bxr.interact.Actor, pose: bxr.input.Pose, size: math.Vec3, kind: u32, ray: bool) -> Focus {
@@ -295,7 +297,7 @@ fn Game.reach_for(g: Game, h: u64, a: bxr.interact.Actor, side: f32, eye: math.V
         let f = g.screen(h,a,g.hands.slate,v(0.118,0.084,0.0),ON_SLATE,false)
         if f.kind != 0 { return f }
     }
-    if g.hands.palette_on && own == side {
+    if g.hands.palette_on && paints(tool) {
         let q = g.hands.palette.rot.conjugate().mul_vec3(end.sub(g.hands.palette.pos))
         if q.z > -0.035 && q.z < 0.034 {
             for i in 0..=POTS {
@@ -443,11 +445,16 @@ fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bx
         let facing = g.hands.slate.rot.mul_vec3(math.Vec3.Z).dot(f.head.pos.sub(g.hands.slate.pos).normalize_or_zero())
         if facing < 0.12 { g.hands.slate_on = false }
     }
-    let painting = g.has(HAS_PALETTE) && !closed && (c[72 + preferred * 8].to_i32() - 1 == TINT.to_i32() || c[72 + preferred * 8].to_i32() - 1 == FOIL.to_i32())
+    // The tray and wrist stay put. A brush taken in the other hand still
+    // needs the palette, above whichever palm is free.
+    let painter = if paints(c[72 + preferred * 8].to_i32() - 1) { preferred } else { other }
+    let painting = g.has(HAS_PALETTE) && !closed && paints(c[72 + painter * 8].to_i32() - 1)
     g.hands.palette_on = painting
     if painting {
-        let free = worn.live && c[72 + other * 8] < 0.5 && !g.hands.work[other].turning && !(g.hair.grip.latched)
-        let at = if free { worn.middle.add(v(0.0,0.070,-0.012)) } else { g.desk.point(v(-side * 0.13,-0.33,-0.27)) }
+        let spare = 1 - painter
+        let palm = g.hands.palms[spare]
+        let free = palm.live && c[72 + spare * 8] < 0.5 && !g.hands.work[spare].turning && !g.hair.grip.latched
+        let at = if free { palm.middle.add(v(0.0,0.070,-0.012)) } else { g.desk.point(v(if spare == 0 { -0.13 } else { 0.13 },-0.33,-0.27)) }
         let eye = f.head.pos.sub(at)
         let face = math.Quat.from_rotation_y(std.f32.atan2(eye.x,eye.z)).mul(math.Quat.from_rotation_x(-0.80))
         let k = if g.hands.palette.pos.distance(at) > 0.4 { 1.0f32 } else { 1.0 - std.f32.exp(-f.dt * 22.0) }
@@ -468,9 +475,12 @@ fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bx
         let work = g.hands.work[h]
         let wanted = c[at].to_i32() - 1
         if work.tool != wanted {
+            if g.hair.grip.latched && g.hand == h { g.hair.let_go() }
             work.tool = wanted
             work.armed = false
             work.was = false
+            work.aimed = Focus {}
+            work.felt = Pick {}
         }
         work.action = sat(work.action - f.dt * 5.5)
         let palm = g.hands.palms[h]
@@ -507,10 +517,26 @@ fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bx
         let end = if tool >= 0 && !soapy { working_end(hold,tool.to_u32(),own) } else { bxr.input.Pose { pos: palm.tip,rot: hold.rot } }
         if soapy || empty && !palm.bare { end.pos = palm.joints[9].pos.lerp(palm.joints[14].pos,0.5) }
         let local = head.relative(end)
+        let blocked = false
         if local.pos.y > -0.40 && local.pos.length() < 0.52 && tool != CAMERA.to_i32() && !work.turning {
-            let free = g.hair.posture.project(local.pos,if soapy || empty { 0.02 } else { 0.05 })
+            // Projecting a deeply inserted tip radially can teleport it to
+            // the other side of the head. Stop along the shaft instead.
+            let handle = if soapy || empty { palm.joints[0].pos } else { hold.pos }
+            let shaft = head.rot.conjugate().mul_vec3(end.pos.sub(handle))
+            let length = shaft.length()
+            let tip = local.pos
+            if length > 0.001 && local.pos.length_sq() < 0.079 {
+                let dir = shaft.scale(1.0 / length)
+                let reach = length + 0.055
+                let limit = head_stop(tip.sub(dir.scale(reach)),dir)
+                if limit < reach {
+                    blocked = reach - limit > 0.033
+                    tip = tip.sub(dir.scale(reach - limit))
+                }
+            }
+            let free = g.hair.posture.project(tip,if soapy || empty { 0.02 } else { 0.05 })
             let shift = free.sub(local.pos)
-            if shift.length() < 0.13 {
+            if shift.length() < 0.13 || blocked {
                 local.pos = free
                 palm.nudge = palm.nudge.lerp(head.rot.mul_vec3(shift),1.0 - std.f32.exp(-f.dt * 40.0))
             } else { palm.nudge = math.Vec3.ZERO }
@@ -522,7 +548,7 @@ fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bx
         let busy = work.was || work.turning || (g.hair.grip.latched && g.hand == h)
         let focus = if busy { Focus {} } else { g.reach_for(h,a,side,f.head.pos) }
         // A closer lock wins over a screen that is merely behind it.
-        let feel = if closed || !g.has(HAS_HAIR) || focus.kind != 0 && focus.far <= 0.0 { Pick {} }
+        let feel = if closed || blocked || !g.has(HAS_HAIR) || focus.kind != 0 && focus.far <= 0.0 { Pick {} }
             else if empty || soapy { g.hair.near(local.pos,0.046,-1) }
             else { Pick {} }
         if focus.far > 0.0 && feel.zone >= 0 { focus = Focus {} }
@@ -542,7 +568,7 @@ fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bx
                 if work.closing < 0.45 && work.aimed.kind != 0 {
                     focus = work.aimed
                     feel = Pick {}
-                } else if work.closing < 0.45 && work.felt.zone >= 0 {
+                } else if !blocked && work.closing < 0.45 && work.felt.zone >= 0 {
                     focus = Focus {}
                     feel = work.felt
                 } else if work.closing < 0.45 && focus.kind == ON_STOW { focus = Focus {} }
@@ -639,7 +665,7 @@ fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bx
                         work.last = pick.point
                     }
                 }
-            } else {
+            } else if !blocked {
                 let kind = tool.to_u32()
                 let zone = c[at + 1].to_i32()
                 let assist: f32 = if c[26] > 0.5 { 0.036 + c[31] * 0.16 } else { 0.019 }
@@ -681,7 +707,7 @@ fn Game.hold_station(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, head: bx
         g.feedback[base + 9] = if working || lifting { 1.0 } else { 0.0 }
         g.feedback[base + 19] = if lifting { g.hair.grip.count.to_f32() } else { 0.0 }
         if feel.zone >= 0 && !lifting { g.feedback[base + 28] = 1.0 }
-        if empty && !lifting && !work.turning && !closed && c[36] < 0.5 && g.has(HAS_HAIR) && local.pos.length() < 0.42 {
+        if empty && !blocked && !lifting && !work.turning && !closed && c[36] < 0.5 && g.has(HAS_HAIR) && local.pos.length() < 0.42 {
             for k in 0..5u64 {
                 let joint = if k == 0 { 4u64 } else { 4 + k * 5 }
                 balls[count] = head.rot.conjugate().mul_vec3(palm.joints[joint].pos.add(palm.nudge).sub(head.pos))

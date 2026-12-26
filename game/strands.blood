@@ -66,16 +66,37 @@ fn occlusion(from: math.Vec3, ray: math.Vec3, center: math.Vec3, inverse: math.V
     std.f32.max(0.0,(-along - std.f32.sqrt(disc)) / scale) + 0.005
 }
 
+/// The cranium follows the shared follicle surface. The lower face fills
+/// the gap between it and the neck, even on a reclined or turned client.
+fn head_stop(from: math.Vec3, ray: math.Vec3) -> f32 {
+    let skull = occlusion(from,ray,v(0.0,0.001,-0.009),v(11.55,8.70,10.21))
+    let jaw = occlusion(from,ray,v(0.0,-0.043,0.009),v(12.45,12.2,14.25))
+    let stop = std.f32.min(skull,jaw)
+    for side in [-0.078f32,0.078] {
+        stop = std.f32.min(stop,occlusion(from,ray,v(side,-0.019,-0.007),v(62.5,27.0,42.0)))
+    }
+    stop
+}
+
 /// Shorten the ray at the face, neck and cape. A stroke across a gap between
 /// long sections cannot reach through the client and remove hair at the back.
+fn Posture.stop(p: Posture, from: math.Vec3, ray: math.Vec3) -> f32 {
+    let limit = head_stop(from,ray)
+    // In profile the nose and chin project beyond the skull. Shield the
+    // far side while keeping the near lip and jaw open for a close shave.
+    let profile = occlusion(from,ray,v(0.0,-0.051,0.049),v(18.5,12.0,17.25))
+    limit = std.f32.min(limit,std.f32.max(-from.dot(ray),profile))
+    let seat = p.body(from)
+    let direction = p.to_chair(ray)
+    limit = std.f32.min(limit,occlusion(seat,direction,v(0.0,-0.126,-0.017),v(19.1,13.5,19.1)))
+    limit = std.f32.min(limit,occlusion(seat,direction,v(0.0,-0.268,-0.017),v(4.33,9.22,8.7)))
+    std.f32.min(limit,occlusion(seat,direction,v(0.0,-0.525,0.023),v(3.93,3.15,5.56)))
+}
+
 fn Hair.hit(h: Hair, from: math.Vec3, ray: math.Vec3, tolerance: f32, zone: i32) -> Pick {
     let best = Pick {}
-    let limit = occlusion(from,ray,v(0.0,0.001,-0.01),v(13.4,9.3,11.8))
-    let seat = h.posture.body(from)
-    let direction = h.posture.to_chair(ray)
-    limit = std.f32.min(limit,occlusion(seat,direction,v(0.0,-0.126,-0.017),v(22.6,13.5,22.6)))
-    limit = std.f32.min(limit,occlusion(seat,direction,v(0.0,-0.268,-0.017),v(4.33,9.22,8.7)))
-    limit = std.f32.min(limit,occlusion(seat,direction,v(0.0,-0.525,0.023),v(3.93,3.15,5.56)))
+    let limit = h.posture.stop(from,ray)
+    let center = -from.dot(ray)
     best.distance = limit
     let width = tolerance * tolerance
     let rank: f32 = 1000.0
@@ -107,10 +128,18 @@ fn Hair.hit(h: Hair, from: math.Vec3, ray: math.Vec3, tolerance: f32, zone: i32)
             if r > width { continue }
             let cost = d + r * 38.0
             if cost < rank {
+                let point = l.pos[j].lerp(l.pos[j + 1],u)
+                // Assistance can put the lock to one side of the ray.
+                // Check the actual sightline to a far-side candidate too.
+                if d > center && r > 0.000001 {
+                    let path = point.sub(from)
+                    let length = path.length()
+                    if length > 0.001 && length > h.posture.stop(from,path.scale(1.0 / length)) { continue }
+                }
                 rank = cost
                 best.guide = index
                 best.distance = d
-                best.point = l.pos[j].lerp(l.pos[j + 1],u)
+                best.point = point
                 best.zone = l.zone.to_i32()
                 best.length = (j.to_f32() + u) * step
             }

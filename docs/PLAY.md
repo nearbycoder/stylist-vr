@@ -62,7 +62,9 @@ Your first booking teaches you to play. Each step waits until you have done it, 
 | Finish, or call the next client | Tap the bell. It asks once more if requests are left | The same |
 | Open the menu | B or Y, or **Menu** on your wrist | **Menu** on your wrist |
 
-Each hand can hold its own tool, or one can hold a lock while the other cuts it. Tap a line on the client's card to have its tool set out for you.
+Each hand can hold its own tool, or one can hold a lock while the other cuts it. Tap a line on the client's card to have its tool set out for you. To switch hands, take the same tool from the tray with your other hand. It keeps its settings. The palette follows your free palm. If you wash with one hand and comb with the other, putting the shampoo back leaves the comb in place.
+
+Turn the chair to reach hair behind the face. Close the scissors once per cut. To shorten the same lock again, release and close again. If both hands work together, one undo restores the style from before the first hand started.
 
 ### The mirror
 
