@@ -14,25 +14,25 @@ pub fn Posture.at(pitch: f32, basin: bool) -> Posture {
     Posture { sine: std.f32.sin(pitch), cosine: std.f32.cos(pitch), basin }
 }
 
-@inline
+@inline(always)
 pub fn neck() -> math.Vec3 { v(0.0,-0.107,-0.017) }
 
-@inline
+@inline(always)
 fn Posture.to_head(p: Posture, d: math.Vec3) -> math.Vec3 {
     v(d.x,p.cosine * d.y + p.sine * d.z,p.cosine * d.z - p.sine * d.y)
 }
 
-@inline
+@inline(always)
 fn Posture.to_chair(p: Posture, d: math.Vec3) -> math.Vec3 {
     v(d.x,p.cosine * d.y - p.sine * d.z,p.cosine * d.z + p.sine * d.y)
 }
 
-@inline
+@inline(always)
 fn Posture.body(p: Posture, x: math.Vec3) -> math.Vec3 {
     p.to_chair(x.sub(neck())).add(neck())
 }
 
-@inline
+@inline(always)
 fn Posture.local(p: Posture, x: math.Vec3) -> math.Vec3 {
     p.to_head(x.sub(neck())).add(neck())
 }
@@ -40,7 +40,7 @@ fn Posture.local(p: Posture, x: math.Vec3) -> math.Vec3 {
 /// Keep roots and the parting attached. Beyond the bend over the ears,
 /// integrate the existing curl tangents in an increasingly vertical frame.
 /// Accumulating from the previous sample preserves the strand's arc.
-@inline
+@inline(always)
 fn Lock.drape(l: Lock, p: Posture, j: u64, start: math.Vec3) -> math.Vec3 {
     let point = l.rest[j]
     if p.sine == 0.0 || l.bath < 1.1 || l.style.clipped || rolled(l.style.braid) || l.zone == 6 { return point }
@@ -48,7 +48,7 @@ fn Lock.drape(l: Lock, p: Posture, j: u64, start: math.Vec3) -> math.Vec3 {
     let a = sat((arc - 0.034) * 13.0) * sat((0.049 - point.y) * 8.7)
     let w = a * a * (3.0 - 2.0 * a)
     let d = point.sub(l.rest[j - 1])
-    let drop = d.lerp(p.to_head(d),w)
+    let drop = mix(d,p.to_head(d),w)
     // The interpolation of two rotations contracts a vector slightly.
     let gain = 1.0 + (1.0 - p.cosine) * w * (1.0 - w)
     start.add(v(d.x,drop.y * gain,drop.z * gain))
@@ -56,7 +56,7 @@ fn Lock.drape(l: Lock, p: Posture, j: u64, start: math.Vec3) -> math.Vec3 {
 
 /// Test the skull in its own frame, and project the neck and shoulders in
 /// chair space. The inside of the wash basin is a shallow elliptical bowl.
-@inline
+@inline(always)
 fn Posture.project(p: Posture, x: math.Vec3, extra: f32) -> math.Vec3 {
     if p.sine == 0.0 && !p.basin { return outside(x,extra) }
     let head = if x.y < -0.112 { x } else { outside(x,extra) }

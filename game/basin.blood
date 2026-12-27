@@ -28,11 +28,11 @@ fn Lock.bathe(mut l: Lock, i: u64, pose: Posture) {
         let dest = if k <= 12 {
             let t = k.to_f32() / 12.0
             let arc_side = std.f32.sin(t * std.f32.PI)
-            let radial = l.normal.lerp(comb,t).lerp(comb.lerp(axis,t),t).normalize_or_zero()
+            let radial = mix(mix(l.normal,comb,t),mix(comb,axis,t),t).normalize_or_zero()
             let shell = radial.mul(v(0.086,0.115,0.098)).add(v(0.0,0.001,-0.009))
                 .add(radial.scale(vol * arc_side))
             let w = sat((t - 0.62) * 2.64)
-            shell.lerp(pose.local(entry),w * w * (3.0 - 2.0 * w))
+            mix(shell,pose.local(entry),w * w * (3.0 - 2.0 * w))
         } else {
             // Loosely coil excess length around the drain. The innermost
             // ring stays clear of the plug and the high outer lip.
@@ -44,12 +44,12 @@ fn Lock.bathe(mut l: Lock, i: u64, pose: Posture) {
                 -0.194 + 0.012 * std.f32.sin(a * 2.0) + 0.006 * variation,
                 -0.218 - (0.039 + 0.015 * spread) * std.f32.sin(a)
             )
-            pose.local(entry.lerp(target,sat(t * 0.2)))
+            pose.local(mix(entry,target,sat(t * 0.2)))
         }
         let dist = prev.distance(dest)
         while j <= STEPS && j.to_f32() * step <= arc + dist {
             let t = sat((j.to_f32() * step - arc) / std.f32.max(0.000001,dist))
-            l.rest[j] = pose.project(prev.lerp(dest,t),0.026 * sat(j.to_f32() * step * 26.0))
+            l.rest[j] = pose.project(mix(prev,dest,t),0.026 * sat(j.to_f32() * step * 26.0))
             j += 1
         }
         if j > STEPS { break }

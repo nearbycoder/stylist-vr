@@ -351,7 +351,7 @@ pub fn tool_info(id: u32) -> (u32, i32) {
 }
 
 /// X and Z radii, Z centre for the cape at depth below the head.
-@inline
+@inline(always)
 fn cape_at(depth: f32) -> math.Vec3 {
     if depth <= 0.12300 { return v(0.04700,0.04800,-0.01700) }
     if depth <= 0.13000 { return v(0.04700,0.04800,-0.01700).add(v(0.71429,1.00000,0.00000).scale(depth - 0.12300)) }

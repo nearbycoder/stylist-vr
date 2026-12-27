@@ -14,6 +14,12 @@ pub fn v(x: f32, y: f32, z: f32) -> math.Vec3 { math.Vec3.new(x, y, z) }
 @inline
 pub fn sat(x: f32) -> f32 { std.f32.clamp(x, 0.0, 1.0) }
 
+/// Blend two nearby points in the loops that visit every particle. Since Blood
+/// 0.0.24 `Vec3.lerp` also handles infinities and overflow, through a call for
+/// each coordinate that the solver would make thousands of times a frame.
+@inline(always)
+pub fn mix(a: math.Vec3, b: math.Vec3, t: f32) -> math.Vec3 { a.add(b.sub(a).scale(t)) }
+
 @overflow(wrap)
 pub fn mix_seed(seed: u32) -> u32 {
     let r = seed + 0x9e37_79b9
@@ -222,7 +228,7 @@ pub fn Lock.perimeter(l: Lock, cut: f32) -> f32 {
 }
 
 /// Contact with the skull, the neck and the sloped shoulders of the cape.
-@inline
+@inline(always)
 fn outside(p: math.Vec3, extra: f32) -> math.Vec3 {
     if p.y < -0.112 {
         let shell = cape_at(-p.y)
@@ -407,7 +413,7 @@ fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32, posture: P
         let release = std.f32.min(1.0, 27.0 * dt)
         for j in 1..=STEPS {
             let want = l.rest[j].add(l.kick.scale(j.to_f32() * s.length))
-            l.pos[j] = l.pos[j].lerp(want,release)
+            l.pos[j] = mix(l.pos[j],want,release)
             l.old[j] = l.pos[j]
         }
         l.kick = l.kick.scale(1.0 - release)
@@ -441,7 +447,7 @@ fn Lock.step(mut l: Lock, dt: f32, yaw: f32, pitch: f32, passes: u32, posture: P
             .add(drift.scale(0.5 * t)).add(grab.scale(k * t))
             .add(gravity.scale(1.0 - support))
         let restoring = if l.binding > 0 && j > l.binding + 1 { spring * 0.18 } else { spring }
-        l.pos[j] = p.add(ballistic).lerp(target, std.f32.min(restoring + 0.19 * support * k * k, 0.9))
+        l.pos[j] = mix(p.add(ballistic), target, std.f32.min(restoring + 0.19 * support * k * k, 0.9))
     }
     for pass in 0..passes {
         for j in 1..=STEPS {

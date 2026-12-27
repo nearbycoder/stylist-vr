@@ -6,7 +6,7 @@ The [MIT license](LICENSE) covers Velour's original code and our rights in the o
 
 The scene, input, interaction, geometry and host renderer are based on [Blood XR at 5dfcc100f41668ed5d7a519832dc43625283fdbc](https://github.com/nearbycoder/blood-xr/tree/5dfcc100f41668ed5d7a519832dc43625283fdbc) by Josh Hamilton. See its [MIT notice](vendor/blood-xr/LICENSE). The pinned installer in `.github` and Android compiler shim in `native` also come from that distribution. [ENGINE.md](docs/ENGINE.md) describes the host changes.
 
-[Blood](https://github.com/anomalyco/blood/tree/v0.0.19) is a build dependency. The game imports its math package using [package.lock](package.lock). The [MIT notice](docs/BLOOD-LICENSE.txt) is also included in the site distribution.
+[Blood](https://github.com/anomalyco/blood/tree/v0.0.24) is a build dependency. The game imports its math package using [package.lock](package.lock). The [MIT notice](docs/BLOOD-LICENSE.txt) is also included in the site distribution.
 
 ## Human head data
 

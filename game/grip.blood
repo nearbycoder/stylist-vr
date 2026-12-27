@@ -63,7 +63,7 @@ fn Lock.pull(mut l: Lock, delta: math.Vec3, p: Posture) {
         }
     }
     for j in 1..=STEPS {
-        l.old[j] = l.pos[j].lerp(old[j],if j <= pin { 0.095 } else { 0.31 })
+        l.old[j] = mix(l.pos[j],old[j],if j <= pin { 0.095 } else { 0.31 })
     }
 }
 

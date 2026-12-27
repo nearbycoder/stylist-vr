@@ -121,7 +121,7 @@ for (const m of modes) assert(recipes.some((r) => r.modes.includes(m.id)))
 // use scalar multiplies and adds, with no search or allocation per particle.
 const shoulder = capeRings.slice(0, -1).reverse()
 out +=
-  '/// X and Z radii, Z centre for the cape at depth below the head.\n@inline\nfn cape_at(depth: f32) -> math.Vec3 {\n'
+  '/// X and Z radii, Z centre for the cape at depth below the head.\n@inline(always)\nfn cape_at(depth: f32) -> math.Vec3 {\n'
 const section = ([x, , z, offset]) => 'v(' + [x, z, offset].map(f).join(',') + ')'
 out += '    if depth <= ' + f(-shoulder[0][1]) + ' { return ' + section(shoulder[0]) + ' }\n'
 for (let i = 1; i < shoulder.length; i++) {

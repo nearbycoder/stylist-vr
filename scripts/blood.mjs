@@ -22,6 +22,9 @@ if (cmd === 'build') {
       'build',
       'game',
       '--release',
+      // Inlines the strand solver across Blood's compile units.
+      '--lto',
+      'full',
       '--target',
       'wasm32-unknown-unknown',
       '--emit',
