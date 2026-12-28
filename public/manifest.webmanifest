@@ -1,0 +1,29 @@
+{
+  "id": "/stylist-vr/play.html",
+  "name": "Velour Hair Studio",
+  "short_name": "Velour",
+  "description": "Cut, wash, color and style living 3D hair in your own salon.",
+  "start_url": "./play.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#251018",
+  "theme_color": "#251018",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
